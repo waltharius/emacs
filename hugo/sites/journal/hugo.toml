@@ -3,7 +3,7 @@
 # Laptop-only site: `hugo server' listens on 127.0.0.1.
 
 baseURL = 'http://localhost:1314/'
-languageCode = 'pl-PL'
+locale = 'pl-PL'
 defaultContentLanguage = 'pl'
 title = 'Notatki'
 theme = 'PaperMod'

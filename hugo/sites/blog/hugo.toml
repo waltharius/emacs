@@ -2,7 +2,7 @@
 # Edit that file, not this one: the next sync replaces this copy.
 
 baseURL = 'http://localhost:1313/'
-languageCode = 'pl-PL'
+locale = 'pl-PL'
 defaultContentLanguage = 'pl'
 title = 'Blog'
 theme = 'PaperMod'
