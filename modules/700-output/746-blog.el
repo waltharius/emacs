@@ -1820,7 +1820,7 @@ using TARGET is restarted (`my/blog--restart-servers-of-theme')."
                                            (my/blog--directory site)))))
         (let* ((proc (get-buffer-process (my/blog--preview-buffer name)))
                (follow (member "--navigateToChanged" (process-command proc))))
-          (delete-process proc)
+          (my/hugo-server-stop proc)
           ;; A moment for the port to be free again.
           (run-at-time 1 nil #'my/blog--serve name (and follow t))
           (message "%s: theme reinstalled, Hugo server restarted" name))))))
@@ -2086,7 +2086,7 @@ all day."
     (unless (my/blog--serving-p site-name)
       (make-process
        :name (format "blog-preview-%s" site-name)
-       :buffer (get-buffer-create (my/blog--preview-buffer site-name))
+       :buffer (my/hugo-server-buffer (my/blog--preview-buffer site-name))
        :command (append (list my/blog-hugo-program "server"
                               "--source" (my/blog--directory site)
                               "--port" (number-to-string
@@ -2142,7 +2142,7 @@ With several running, ask which."
       (let ((name (if (cdr running)
                       (completing-read "Stop preview of: " running nil t)
                     (car running))))
-        (delete-process (get-buffer-process (my/blog--preview-buffer name)))
+        (my/hugo-server-stop (get-buffer-process (my/blog--preview-buffer name)))
         (message "Hugo server for %s stopped" name)))))
 
 (defun my/blog--publish-sentinel (proc _event)
@@ -2317,7 +2317,7 @@ served now; turned off, its server is stopped after a question."
       (message "%s: autostart off for this machine" site-name)
       (when (and (my/blog--serving-p site-name)
                  (y-or-n-p (format "Stop the server of %s now? " site-name)))
-        (delete-process (get-buffer-process (my/blog--preview-buffer site-name)))
+        (my/hugo-server-stop (get-buffer-process (my/blog--preview-buffer site-name)))
         (message "Hugo server for %s stopped" site-name)))))
 
 (defun my/blog--autostart-site (site)
@@ -2436,7 +2436,7 @@ Returns the names of the sites whose server was stopped."
   (let ((stopped (my/blog--running-previews)))
     (dolist (name stopped)
       (let ((proc (get-buffer-process (my/blog--preview-buffer name))))
-        (when proc (delete-process proc))))
+        (when proc (my/hugo-server-stop proc))))
     stopped))
 
 (define-minor-mode my/blog-mode

@@ -1251,7 +1251,7 @@ the message \"starting on ...\" stood while the browser found nothing."
                   my/repo-docs-hugo-program))
     (make-process
      :name "repo-docs-server"
-     :buffer (get-buffer-create my/repo-docs--server-buffer)
+     :buffer (my/hugo-server-buffer my/repo-docs--server-buffer)
      :command (my/repo-docs--server-command)
      :noquery t
      :sentinel #'my/repo-docs--server-sentinel)
@@ -1354,7 +1354,7 @@ home page otherwise.  The theme is installed on first use."
   "Stop the preview server."
   (interactive)
   (if (my/repo-docs--serving-p)
-      (progn (delete-process (get-buffer-process my/repo-docs--server-buffer))
+      (progn (my/hugo-server-stop (get-buffer-process my/repo-docs--server-buffer))
              (message "Repo docs server stopped"))
     (message "Repo docs server is not running")))
 
@@ -1532,7 +1532,7 @@ settings."
       (add-hook 'after-save-hook #'my/repo-docs--after-save)
     (remove-hook 'after-save-hook #'my/repo-docs--after-save)
     (when (my/repo-docs--serving-p)
-      (delete-process (get-buffer-process my/repo-docs--server-buffer))
+      (my/hugo-server-stop (get-buffer-process my/repo-docs--server-buffer))
       (message "Repo docs off: preview server stopped")))
   (with-eval-after-load '212-transient
     (when (fboundp 'my/transient-entries)

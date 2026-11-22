@@ -3183,6 +3183,16 @@ is recorded: nothing is checked and nil is returned; otherwise t."
 ;; and the browser said the connection was refused (the owner's docs
 ;; site, a relref Hugo could not resolve).  The sentinel of each server
 ;; now says what Hugo said.
+;;
+;; Only a server that stopped by itself is reported.  Until 2026-11-22
+;; every end was: `delete-process' kills the server with SIGKILL, which
+;; the sentinel saw as "exit 9", so turning the blog off, `s' in its
+;; menu or a theme reinstalled raised a warning -- with the deprecation
+;; lines of an earlier run of the same buffer as if they were the
+;; reason.  A stop asked for goes through `my/hugo-server-stop', which
+;; marks the process first; a server whose buffer was killed was closed
+;; by hand too.  Each start empties the buffer (`my/hugo-server-buffer'),
+;; so the lines quoted are those of the run that stopped.
 
 (defun my/hugo-escape-shortcodes (text)
   "Return TEXT with every Hugo shortcode call escaped, to show as written.
@@ -3238,22 +3248,50 @@ TEMPLATES is the argument list of `org-macro--set-templates'."
      "org-macro--set-templates is gone from this Org: macros of the form (eval ...) are NOT blocked in site exports (000-core.el)"
      :warning)))
 
+(defun my/hugo-server-buffer (name)
+  "Return the buffer NAME, emptied, for the output of a new `hugo server'.
+The buffer is kept between runs of the same site; without emptying, the
+lines `my/hugo-server-report-exit' quotes could be an earlier run's."
+  (let ((buffer (get-buffer-create name)))
+    (with-current-buffer buffer
+      (let ((inhibit-read-only t))
+        (erase-buffer)))
+    buffer))
+
+(defun my/hugo-server-stop (process)
+  "Stop the `hugo server' PROCESS on purpose, without a warning.
+The mark makes `my/hugo-server-report-exit' leave the end unreported:
+`delete-process' kills the server with SIGKILL, which its sentinel
+would otherwise take for a failure."
+  (when (processp process)
+    (process-put process 'my/hugo-stopped-on-purpose t)
+    (delete-process process)))
+
 (defun my/hugo-server-report-exit (process what buffer)
   "Warn that the `hugo server' PROCESS stopped, with its last lines.
-WHAT names the server; BUFFER is where its output is."
-  (let* ((status (process-exit-status process))
-         (lines (and (buffer-live-p (get-buffer buffer))
-                     (with-current-buffer buffer
-                       (seq-filter (lambda (l) (string-match-p "\\`\\(ERROR\\|Error\\|WARN\\)" l))
-                                   (split-string (buffer-string) "\n" t)))))
-         (said (string-join (seq-take (last lines 4) 4) "\n")))
-    (display-warning
-     'hugo
-     (format "%s stopped (exit %s).%s\n\nThe whole output is in %s."
-             what status
-             (if (string-empty-p said) "" (concat "\n\n" said))
-             buffer)
-     :warning)))
+WHAT names the server; BUFFER is where its output is.  Silent for a
+server stopped with `my/hugo-server-stop' and for one whose buffer was
+killed: both ends were asked for."
+  (unless (or (process-get process 'my/hugo-stopped-on-purpose)
+              (not (buffer-live-p (process-buffer process))))
+    (let* ((status (process-exit-status process))
+           (lines (and (buffer-live-p (get-buffer buffer))
+                       (with-current-buffer buffer
+                         (seq-filter (lambda (l) (string-match-p "\\`\\(ERROR\\|Error\\|WARN\\)" l))
+                                     (split-string (buffer-string) "\n" t)))))
+           (said (string-join (seq-take (last lines 4) 4) "\n")))
+      (display-warning
+       'hugo
+       (format "%s stopped (%s).%s\n\nThe whole output is in %s."
+               what
+               ;; For a process ended by a signal, the status is the
+               ;; signal's number, not an exit code.
+               (if (eq (process-status process) 'signal)
+                   (format "killed by signal %s" status)
+                 (format "exit %s" status))
+               (if (string-empty-p said) "" (concat "\n\n" said))
+               buffer)
+       :warning))))
 
 ;; ============================================================
 ;; UPLOADS MIRRORED WITH RSYNC

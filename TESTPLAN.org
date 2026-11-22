@@ -645,6 +645,17 @@ first: on exit it still writes to the old places.
 - [ ] =M-x my/repo-docs-mode= off: the preview server stops and Export
       has no =r=; on again: =r= back.
 
+** R60. A Hugo server stopped on purpose is not reported [0/4]
+- [ ] =C-c n x b v= on the blog site, then =C-c n x b s=: "Hugo server
+      for blog stopped" in the echo area, and no =*Warnings*= buffer.
+- [ ] With the journal site running, =C-c n , m= → =746-blog= off: "Off
+      on this machine: 746-blog ..." and no warning about any server;
+      =pgrep -a hugo= lists none of the blog's.  Back on.
+- [ ] A preview running, =C-x k= on =*Blog preview: blog*=: no warning.
+- [ ] =pkill -TERM -f 'hugo server --source .*blog'= while the blog's
+      preview runs: a warning "Hugo server for blog stopped (killed by
+      signal 15)", quoting only lines of that run.
+
 ** R59. Automatic commits: the switch, git identity, away from the server [0/7]
 - [ ] =C-c n , ,= → Tools → Git: the option =my/auto-commit-mode= on.  Toggle,
       Apply and Save; =C-h v my/auto-commit-mode= → nil, and this

@@ -311,6 +311,34 @@ and exits 1."
         (kill-buffer my/repo-docs--server-buffer))
       (delete-directory dir t))))
 
+(ert-deftest my/rd-test-server-stopped-on-purpose-is-not-reported ()
+  "`s' in the menu stops the server without a warning; until 2026-11-22
+the sentinel took SIGKILL from `delete-process' for a failure (exit 9)."
+  (skip-unless (executable-find "sh"))
+  (let* ((dir (file-name-as-directory (make-temp-file "mypks-hugo-" t)))
+         (fake (expand-file-name "hugo" dir))
+         (my/repo-docs-site-directory dir)
+         (my/repo-docs-port 1316)
+         (my/repo-docs-lan-host nil)
+         (my/repo-docs-hugo-program fake)
+         (warned nil))
+    (unwind-protect
+        (progn
+          (with-temp-file fake (insert "#!/bin/sh\nexec sleep 30\n"))
+          (set-file-modes fake #o755)
+          (cl-letf (((symbol-function 'display-warning)
+                     (lambda (_type message &rest _) (push message warned))))
+            (should (my/repo-docs--serve))
+            (my/repo-docs-stop)
+            (with-timeout (5 (error "The stand-in did not stop"))
+              (while (my/repo-docs--serving-p)
+                (accept-process-output nil 0.05)))
+            (accept-process-output nil 0.2))
+          (should-not warned))
+      (when (get-buffer my/repo-docs--server-buffer)
+        (kill-buffer my/repo-docs--server-buffer))
+      (delete-directory dir t))))
+
 ;; ============================================================
 ;; LINKS
 ;; ============================================================

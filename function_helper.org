@@ -9715,7 +9715,13 @@ or a missing Hugo leaves one line in =*Messages*= and nothing else. The
 server ends with Emacs.  A server that stops on its own -- its first
 build failed -- is reported with Hugo's error lines (since 2026-10-28g;
 =my/hugo-server-report-exit=, 000-core.el), the whole output being in
-the site's preview buffer.
+the site's preview buffer.  A stop asked for -- =s= in the menu, the
+module turned off, a theme reinstalled, the preview buffer killed -- is
+not reported (=my/hugo-server-stop=, since 2026-11-22a); until then it
+raised a warning "stopped (exit 9)", 9 being the SIGKILL Emacs ends a
+process with.  Each start empties the preview buffer, so the lines a
+warning quotes are those of the run that stopped.  A server killed by
+something else reads "killed by signal N".
 
 *The module's switch.*  All of the above happens only while
 =my/blog-mode= is on ([[#module-switch][A module's switch]]).  Off, saving a note
@@ -10251,6 +10257,8 @@ its first build failed -- is reported with Hugo's error lines
 (=my/hugo-server-report-exit=, 000-core.el; the whole output is in
 =*Repo docs server*=); until 2026-10-28g it exited unseen behind the
 "starting on" message, and the browser said the connection was refused.
+A server stopped with =s= or by turning the module off is not reported
+(since 2026-11-22a, =my/hugo-server-stop=).
 
 Function: =my/repo-docs-preview= | Module: =modules/700-output/747-repo-docs.el=
 
