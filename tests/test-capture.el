@@ -625,5 +625,53 @@ not three fixed keys (B7, 2026-11-26)."
       (should (member "extra" offered))
       (should (directory-files (my/silo-dir 'extra) nil "\\.org\\'")))))
 
+(ert-deftest my/capture-test-window-from-side-window ()
+  "Started from a side window, the capture opens right of the main
+window instead of aborting (B9, 2026-11-26)."
+  (my/capture-test--with-notes
+    (let* ((note (find-file-noselect
+                  (my/capture-test--write
+                   (expand-file-name "20261126T100014--l.org" my-notes-pks)
+                   "#+title: Mu\n")))
+           (side (display-buffer-in-side-window
+                  (get-buffer-create "*side*") '((side . left) (window-width . 20)))))
+      (unwind-protect
+          (progn
+            (switch-to-buffer (get-buffer-create "*main*"))
+            (set-window-buffer side note)
+            (select-window side)
+            (my/capture-test--capture "From the side" ""))
+        (when (window-live-p side) (delete-window side)))
+      (should (string-search "From the side" (my/capture-test--read my-journal-captures)))
+      ;; The link names the note of the side window, not the main one's.
+      (should (equal (my/capture-test--source)
+                     "[[denote:20261126T100014][Mu]]")))))
+
+(ert-deftest my/capture-test-window-failure-keeps-capture ()
+  "When the window cannot be placed, the capture goes on, shown where
+Org put it."
+  (my/capture-test--with-notes
+    (let ((note (my/capture-test--write
+                 (expand-file-name "20261126T100015--m.org" my-notes-pks)
+                 "#+title: Nu\n"))
+          (shown nil))
+      (with-current-buffer (find-file-noselect note)
+        (cl-letf* ((real-capture (symbol-function 'org-capture-finalize))
+                   (real-show (symbol-function 'my/capture--show-right))
+                   ;; Splitting fails inside the hook only: Org's own
+                   ;; display of the capture is left alone.
+                   ((symbol-function 'my/capture--show-right)
+                    (lambda ()
+                      (cl-letf (((symbol-function 'split-window)
+                                 (lambda (&rest _) (error "Window too small for splitting"))))
+                        (funcall real-show))))
+                   ((symbol-function 'org-capture-finalize)
+                    (lambda (&rest args)
+                      (setq shown (get-buffer-window (current-buffer)))
+                      (apply real-capture args))))
+          (my/capture-test--capture "Still kept" "")))
+      (should shown)
+      (should (string-search "Still kept" (my/capture-test--read my-journal-captures))))))
+
 (provide 'test-capture)
 ;;; test-capture.el ends here

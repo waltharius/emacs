@@ -645,6 +645,12 @@ first: on exit it still writes to the old places.
 - [ ] =M-x my/repo-docs-mode= off: the preview server stops and Export
       has no =r=; on again: =r= back.
 
+** R72. Capture from a side window [0/1]
+- [ ] Open a panel at the side of the frame showing a note (the Denote
+      backlinks panel, or any side window), put point in it, =C-c n c
+      i=: the capture opens right of the main window; its =:SOURCE:=
+      names the note of the panel.  The same with =F8=.
+
 ** R71. Promotion asks for the silo like a new note [0/1]
 - [ ] =~/notes2=: =C-c n c m= on a capture: after the title and
       keywords, "Save in:" lists the silos of the settings, the notes

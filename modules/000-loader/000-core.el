@@ -1131,7 +1131,21 @@ The record is cleared once `org-capture' returns, whichever way.  Until
 2026-11-26 each caller set it and only 306-capture's hook cleared it,
 so a capture that failed before its buffer opened -- a template gone
 with its module turned off -- left it set, and the next capture of any
-template closed the other windows (outside review of 2026-11-26, B6)."
+template closed the other windows (outside review of 2026-11-26, B6).
+
+From a side window (a panel at the edge of the frame), the frame's main
+window is selected first, the buffer that was current kept current for
+Org, so that the link still names it.  Org closes the other windows of
+the selected one before it shows a capture, and a side window cannot be
+the only window: the capture stopped with \"Cannot make side window the
+only window\" (B9).  The generic `org-capture' menu, which does not go
+through here, still cannot start from a side window."
+  (when (window-parameter (selected-window) 'window-side)
+    (let ((buffer (current-buffer)))
+      (select-window (window-main-window))
+      ;; `set-buffer', not `with-current-buffer': the capture buffer
+      ;; Org makes current must stay current after it returns.
+      (set-buffer buffer)))
   (setq my/capture-origin-window (selected-window))
   (unwind-protect
       (org-capture nil key)

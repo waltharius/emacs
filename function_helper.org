@@ -5274,6 +5274,16 @@ when =org-capture= returns, whichever way (since 2026-11-26: a capture
 that failed before its buffer opened left it set, and the next capture
 from =C-c c= closed the other windows).
 
+Started from a side window (a panel at the edge of the frame), the
+capture goes beside the frame's main window, its link still naming the
+side window's note: Org closes the other windows before it shows a
+capture, and a side window cannot be the only one, so the capture used
+to stop with "Cannot make side window the only window".  The generic
+=C-c c= menu still cannot start from a side window -- that is Org's own
+behaviour.  If the window cannot be placed (a frame too narrow to
+split), the capture goes on where Org showed it, with a message (both
+since 2026-11-26).
+
 Function: =my/org-capture-beside=, =my/capture--show-right= | Module: =modules/000-loader/000-core.el=, =modules/300-notes-core/306-capture.el=
 
 *On and off* (since 2026-10-22): =my/capture-mode= ([[#module-switch][A module's switch]])

@@ -84,12 +84,25 @@ capture was started through `my/org-capture-beside' (the ideas, task
 and habit commands), not from the generic org-capture menu."
   (when (and my/capture-origin-window
              (window-live-p my/capture-origin-window))
-    (let ((cap-buf (current-buffer)))
-      (delete-other-windows my/capture-origin-window)
-      (let ((right-win (split-window my/capture-origin-window nil 'right)))
-        (set-window-buffer right-win cap-buf)
-        (select-window right-win))
-      (setq my/capture-origin-window nil))))
+    (let ((cap-buf (current-buffer))
+          (origin  my/capture-origin-window))
+      (setq my/capture-origin-window nil)
+      ;; Placing the window is a convenience: if it fails -- a frame
+      ;; too narrow to split -- the capture goes on where Org showed
+      ;; it.  An error in `org-capture-mode-hook' aborts the capture
+      ;; itself (outside review of 2026-11-26, B9; the side-window case
+      ;; of that finding is handled in `my/org-capture-beside').
+      (condition-case err
+          (progn
+            (delete-other-windows origin)
+            (let ((right-win (split-window origin nil 'right)))
+              (set-window-buffer right-win cap-buf)
+              (select-window right-win)))
+        (error
+         (unless (get-buffer-window cap-buf)
+           (pop-to-buffer cap-buf))
+         (message "Capture not placed on the right: %s"
+                  (error-message-string err)))))))
 
 ;; Added and removed by `my/capture-mode' (ON AND OFF, at the end).
 
