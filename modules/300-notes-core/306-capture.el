@@ -318,6 +318,35 @@ threads, so the choice stays free)."
                           annotations))))))))
     annotations))
 
+(defun my/capture--find-child (parent title)
+  "Return a marker on the first direct subheading of PARENT titled TITLE.
+Nil when there is none.  PARENT is a position on a heading.  A
+subheading matches when TITLE equals its text as listed at \"File
+under\" (everything after the stars) or its bare title (without TODO
+keyword, priority or tags).
+
+Direct subheadings only.  Until 2026-11-26 the heading chosen at \"File
+under\" was found by name anywhere in the file, so a `*** Foo' standing
+before `** Foo' would have received the capture; with titled captures
+filed as subheadings, such a `***' became likely."
+  (save-excursion
+    (goto-char parent)
+    (let (found)
+      (when (org-goto-first-child)
+        (while (and (not found)
+                    (progn
+                      (when (or (equal title (string-trim
+                                              (buffer-substring-no-properties
+                                               (progn (skip-chars-forward "*")
+                                                      (skip-chars-forward " ")
+                                                      (point))
+                                               (line-end-position))))
+                                (equal title (org-get-heading t t t t)))
+                        (setq found (copy-marker (line-beginning-position))))
+                      (beginning-of-line)
+                      (and (not found) (org-get-next-sibling))))))
+      found)))
+
 (defun my/capture--last-entry-position (bounds)
   "Return the position of the last level-2 heading within BOUNDS, or nil."
   (save-excursion
@@ -399,7 +428,9 @@ The answer and whether the capture's `**' line was given a title
 decide the outcome (the move itself is `my/capture--attach-last-entry'):
 
   answer               untitled capture         titled capture
-  existing heading     text into its own text   `*** title' under it
+  existing heading     text into its own text   `*** title' under it, or
+                                                its text into the `***'
+                                                of that title already there
   new text             `** text'                `** text' > `*** title'
   nothing              `**' untitled            `** title'
 
@@ -602,8 +633,8 @@ With BLANK, one blank line goes between them -- unless that last line
 is a headline or the end of a drawer, that is a heading with no text
 under it (asked by the owner 2026-11-26: `** New thread' directly over
 `*** Test 2').  The whitespace before point is skipped, so whatever
-follows keeps its separation; a file left without a final newline gets
-one."
+follows keeps its separation, and a heading directly below gets a blank
+line above it; a file left without a final newline gets one."
   (skip-chars-backward " \t\n")
   (end-of-line)
   (let ((after-heading (save-excursion
@@ -611,6 +642,10 @@ one."
                          (or (org-at-heading-p)
                              (looking-at-p "[ \t]*:END:[ \t]*$")))))
     (insert (if (and blank (not after-heading)) "\n\n" "\n") text))
+  ;; Text now ending right above a heading -- written under a heading
+  ;; that had none -- gets the blank line text has above a heading.
+  (when (save-excursion (forward-line 1) (org-at-heading-p))
+    (insert "\n"))
   (when (eobp) (insert "\n")))
 
 (defun my/capture--attach-last-entry ()
@@ -623,8 +658,9 @@ title on its `**' line (since 2026-11-26):
 
   untitled, existing heading   its text into that heading's own text,
                                before any subheading
-  titled, existing heading     a subheading `*** title', the last one
-                               of that heading
+  titled, existing heading     its text into the subheading of that
+                               title if the heading has one, else a
+                               subheading `*** title', the last one
   titled, new heading          `** NAME' under Ideas holding the
                                subheading `*** title'
 
@@ -654,18 +690,22 @@ where org-capture put it."
                (let* ((title       (string-trim (or (org-get-heading t t t t) "")))
                       (new-name    (and (consp target) (cdr target)))
                       (destination (unless new-name
-                                     (org-find-exact-headline-in-buffer
-                                      target (current-buffer))))
+                                     (my/capture--find-child (car bounds) target)))
                       (level       (if destination
                                        (save-excursion
                                          (goto-char destination)
                                          (1+ (org-outline-level)))
                                      3))
-                      (text        (if (string-empty-p title)
+                      ;; A subheading of that title already there takes
+                      ;; the text, as a `**' does (asked by the owner
+                      ;; 2026-11-26: no second `*** T1').
+                      (child       (and destination
+                                        (not (string-empty-p title))
+                                        (my/capture--find-child destination title)))
+                      (into        (if (string-empty-p title) destination child))
+                      (text        (if into
                                        (my/capture--fragment-from-entry
-                                        (and destination
-                                             (my/capture--subtree-last-source
-                                              destination)))
+                                        (my/capture--subtree-last-source into))
                                      (my/capture--subheading-from-entry level title)))
                       (entry-end   (save-excursion (org-end-of-subtree t t) (point))))
                  (cond
@@ -689,7 +729,7 @@ where org-capture put it."
                    ;; the deletion below however the two regions are
                    ;; ordered in the file.
                    (delete-region entry entry-end)
-                   (if (string-empty-p title)
+                   (if into
                        (progn
                          ;; The end of the heading's own text: before its
                          ;; first subheading, if it has one.  Directly
@@ -698,7 +738,7 @@ where org-capture put it."
                          ;; into (C-u C-u C-c C-c renumbers it); a blank
                          ;; line above a source line, so that a new
                          ;; origin stands out.
-                         (goto-char (my/capture--body-end destination))
+                         (goto-char (my/capture--body-end into))
                          (my/capture--insert-after-last-line
                           text (string-prefix-p "Source:" text)))
                      ;; A titled capture is a subheading, after the
@@ -708,7 +748,10 @@ where org-capture put it."
                      (my/capture--insert-after-last-line text t))
                    (save-buffer)
                    (set-marker destination nil)
-                   (message "✓ Filed under \"%s\"" target))))))))))))))
+                   (when child (set-marker child nil))
+                   (if child
+                       (message "✓ Filed under \"%s\" › \"%s\"" target title)
+                     (message "✓ Filed under \"%s\"" target)))))))))))))))
 
 ;; The three hooks of a capture's end are added by `my/capture-mode'
 ;; (ON AND OFF, at the end): the link question at depth -10, so that by

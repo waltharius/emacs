@@ -497,5 +497,43 @@ none when the link was dropped."
         (my/capture-test--capture "y" "" nil 'no))
       (should-not (my/capture-test--annotation "Foo")))))
 
+(ert-deftest my/capture-test-titled-into-same-titled-subheading ()
+  "A titled capture filed under a heading that already has a subheading
+of that title adds its text there, as an untitled one does under a
+`**' (until 2026-11-26: a second `*** T1').  The next heading keeps a
+blank line above it."
+  (my/capture-test--with-notes
+    (let ((note (my/capture-test--write
+                 (expand-file-name "20261126T100011--i.org" my-notes-pks)
+                 "#+title: Iota\n")))
+      (my/capture-test--write
+       my-journal-captures
+       (concat "#+title: Ideas\n\n* Ideas\n\n** New thread\n*** T1\n*** T2\n"
+               "Source: [[denote:20261126T999999][Other]] — [2026-11-26 Thu 10:00]\nkolejny\n"))
+      (with-current-buffer (find-file-noselect note)
+        (my/capture-test--capture "Doda pod T1" "New thread" "T1")
+        (my/capture-test--capture "Again" "New thread" "T1"))
+      (let ((text (my/capture-test--read my-journal-captures)))
+        (should (= (with-temp-buffer (insert text) (how-many "^\\*\\*\\* T1$" (point-min) (point-max))) 1))
+        (should (string-match-p
+                 (concat "\\*\\*\\* T1\nSource: \\[\\[denote:20261126T100011\\]\\[Iota\\]\\] — \\[[^]\n]+\\]\n"
+                         "Doda pod T1\nAgain\n\n\\*\\*\\* T2\n")
+                 text))))))
+
+(ert-deftest my/capture-test-destination-is-the-level-2-heading ()
+  "The heading chosen is the `**' of that name under Ideas, not a `***'
+of the same name earlier in the file."
+  (my/capture-test--with-notes
+    (let ((note (my/capture-test--write
+                 (expand-file-name "20261126T100012--j.org" my-notes-pks)
+                 "#+title: Kappa\n")))
+      (my/capture-test--write
+       my-journal-captures
+       "#+title: Ideas\n\n* Ideas\n\n** A\n\n*** Foo\n\nx\n\n** Foo\n\ny\n")
+      (with-current-buffer (find-file-noselect note)
+        (my/capture-test--capture "z" "Foo" nil 'no))
+      (should (string-search "*** Foo\n\nx\n\n** Foo\n\ny\nz\n"
+                             (my/capture-test--read my-journal-captures))))))
+
 (provide 'test-capture)
 ;;; test-capture.el ends here

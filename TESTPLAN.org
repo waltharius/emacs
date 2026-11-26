@@ -645,6 +645,17 @@ first: on exit it still writes to the old places.
 - [ ] =M-x my/repo-docs-mode= off: the preview server stops and Export
       has no =r=; on again: =r= back.
 
+** R67. A titled capture joins the subheading of the same title [0/2]
+- [ ] =~/notes2=: =** New thread= holding =*** T1= and =*** T2=.
+      =C-c n c i=, title =T1=, a line, =C-c C-c=, =y=, =TAB= to =New
+      thread=: the line is under the existing =*** T1= (with its
+      =Source:= line), no second =*** T1=; a blank line stays above
+      =*** T2=.  Again from the same note: the line follows with no
+      new =Source:=.
+- [ ] Under some other =**=, add a =*** Foo= by hand, and keep a =** Foo=
+      further down.  An untitled capture filed to =Foo= lands under the
+      =** Foo=, not under the =*** Foo=.
+
 ** R66. Capture: headings holding the note noted, no blank line under an empty heading [4/4]
 - [X] =~/notes2=: from a note already captured under =Foo= with its
       link kept, =C-c n c i=, a line, =C-c C-c=, =y=: in the list =Foo=

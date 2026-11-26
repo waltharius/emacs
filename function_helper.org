@@ -7194,7 +7194,7 @@ decide the result (since 2026-11-26):
 
 | Answer | Untitled capture | Titled capture (=Test 1=) |
 |--------+------------------+---------------------------|
-| =TAB= onto an existing heading, then =RET= | text appended *directly below the last line* of that heading's own text, *no second heading*; a =Source:= line only when the origin differs from the last one recorded there | =*** Test 1= as the *last subheading* of that heading: =Source:= line under the headline, then the text |
+| =TAB= onto an existing heading, then =RET= | text appended *directly below the last line* of that heading's own text, *no second heading*; a =Source:= line only when the origin differs from the last one recorded there | =*** Test 1= as the *last subheading* of that heading: =Source:= line under the headline, then the text; when the heading already has a =*** Test 1=, the text goes into it, as an untitled capture into a =**= |
 | type something, then =RET= | the capture keeps its own heading, named with what was typed | a new =** something= under =Ideas=, holding =*** Test 1= as above |
 | =RET= on an empty prompt | the capture keeps its own heading, untitled | the capture stays =** Test 1= with its drawer |
 
@@ -7202,6 +7202,12 @@ Until 2026-11-26 a titled capture filed under an existing heading lost
 its heading (the title became a paragraph), and a name typed for a
 titled capture replaced the title without a word.  Only level-2
 headings are offered, so a capture is never nested deeper than =***=.
+
+The heading chosen is found among the direct subheadings of =Ideas=,
+and a =***= of the capture's title among those of that heading
+(=my/capture--find-child=, since 2026-11-26): a =*** Foo= elsewhere in
+the file is never taken for =** Foo=.  Titles are compared exactly, as
+at the prompt.
 
 *Headings already holding this note* (since 2026-11-26).  When the link
 was kept (=y=), a heading whose subtree already links to the same note
