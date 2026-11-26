@@ -445,6 +445,11 @@ Function: =org-capture= (built-in)
 
 Promotes heading at point in captures file to a new Denote note.
 
+The silo is asked as for a new note (=my/notes-read-silo-dir=): every
+enabled silo of =my/silos=, the notes silo first, =RET= takes it.  Until
+2026-11-26 the question was =[j]ournal [p]ks [d]ocu=, one key each,
+whatever silos were set up.
+
 Two guards, checked before any question (since 2026-11-26):
 - In the captures file a top-level heading (=* Ideas=) is refused: it
   holds the captures and is not one.  Point on it, or on the blank lines

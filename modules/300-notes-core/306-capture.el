@@ -1146,17 +1146,13 @@ had."
          (heading-title (plist-get target-data :title))
          (title         (read-string "Note title: " heading-title))
          (keywords      (my/notes-read-keywords))
-         (silo-key      (read-char-choice
-                         "Save in: [j]ournal [p]ks [d]ocu: "
-                         '(?j ?p ?d)))
-         (silo          (pcase silo-key
-                          (?j "journal")
-                          (?d "docu")
-                          (_  "pks")))
-         (target-dir    (pcase silo
-                          ("journal" my-notes-journal)
-                          ("docu"    my-notes-docu)
-                          (_         my-notes-pks)))
+         ;; The prompt of a new note (205-notes.el): every enabled silo
+         ;; of `my/silos', the notes silo first.  Until 2026-11-26 the
+         ;; three historical silos, by one key each, whatever silos
+         ;; were set up (outside review of 2026-11-26, B7).
+         (target-dir    (my/notes-read-silo-dir "Save in: "))
+         (silo          (file-name-nondirectory
+                         (directory-file-name target-dir)))
          (segments      (plist-get target-data :segments))
          (captures-buf  (current-buffer))
          (heading-beg   (plist-get target-data :beg))

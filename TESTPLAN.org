@@ -645,6 +645,11 @@ first: on exit it still writes to the old places.
 - [ ] =M-x my/repo-docs-mode= off: the preview server stops and Export
       has no =r=; on again: =r= back.
 
+** R71. Promotion asks for the silo like a new note [0/1]
+- [ ] =~/notes2=: =C-c n c m= on a capture: after the title and
+      keywords, "Save in:" lists the silos of the settings, the notes
+      silo first; =RET= puts the note there.  Another silo by its name.
+
 ** R70. The Ideas template under i [0/2]
 - [ ] =C-c c=: the Ideas capture is under =i=, beside =t= (task) and =h=
       (habit); no =j=.  =C-c n c i= works as before.

@@ -176,7 +176,12 @@ is gone while the other stays."
       (re-search-forward "^First idea")
       (cl-letf (((symbol-function 'read-string) (lambda (_prompt &optional initial &rest _) initial))
                 ((symbol-function 'my/notes-read-keywords) (lambda (&rest _) nil))
-                ((symbol-function 'read-char-choice) (lambda (&rest _) ?p))
+                ;; The silo prompt of a new note: RET takes its default,
+                ;; the notes silo.
+                ((symbol-function 'completing-read)
+                 (lambda (prompt _collection &optional _p _r _i _h default &rest _)
+                   (should (equal prompt "Save in: "))
+                   default))
                 ((symbol-function 'y-or-n-p) (lambda (&rest _) (error "Asked"))))
         (my/capture-promote-to-note)))
     (let ((notes (directory-files my-notes-pks t "\\.org\\'")))
@@ -596,6 +601,29 @@ recorded, so the next capture of any template is not placed by it."
       (setq my/capture-key "i")
       (my/capture--register-template))
     (should (equal (mapcar #'car (funcall ideas)) '("i")))))
+
+(ert-deftest my/capture-test-promote-offers-every-silo ()
+  "Promotion offers the silos of `my/silos', a fourth one included,
+not three fixed keys (B7, 2026-11-26)."
+  (my/capture-test--with-notes
+    (my/capture-test--write my-journal-captures my/capture-test--captures)
+    (let* ((my/silos (append my/silos
+                             '((extra :directory "extra" :role nil))))
+           offered)
+      (make-directory (my/silo-dir 'extra) t)
+      (with-current-buffer (find-file-noselect my-journal-captures)
+        (org-mode)
+        (goto-char (point-min))
+        (re-search-forward "^First idea")
+        (cl-letf (((symbol-function 'read-string) (lambda (_prompt &optional initial &rest _) initial))
+                  ((symbol-function 'my/notes-read-keywords) (lambda (&rest _) nil))
+                  ((symbol-function 'completing-read)
+                   (lambda (_prompt collection &rest _)
+                     (setq offered collection)
+                     "extra")))
+          (my/capture-promote-to-note)))
+      (should (member "extra" offered))
+      (should (directory-files (my/silo-dir 'extra) nil "\\.org\\'")))))
 
 (provide 'test-capture)
 ;;; test-capture.el ends here
