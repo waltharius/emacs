@@ -645,6 +645,12 @@ first: on exit it still writes to the old places.
 - [ ] =M-x my/repo-docs-mode= off: the preview server stops and Export
       has no =r=; on again: =r= back.
 
+** R68. The capture being confirmed is not offered [0/1]
+- [ ] =~/notes2=: =C-c n c i= from a note, title =T9= (a title no heading
+      has), a line, =C-c C-c=, =y=: =T9= is not in the "File under"
+      list, and no heading is noted for its link unless another one has
+      it.  =RET=: =** T9= at the end of =Ideas=.
+
 ** R67. A titled capture joins the subheading of the same title [2/2]
 - [X] =~/notes2=: =** New thread= holding =*** T1= and =*** T2=.
       =C-c n c i=, title =T1=, a line, =C-c C-c=, =y=, =TAB= to =New

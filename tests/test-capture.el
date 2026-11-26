@@ -535,5 +535,27 @@ of the same name earlier in the file."
       (should (string-search "*** Foo\n\nx\n\n** Foo\n\ny\nz\n"
                              (my/capture-test--read my-journal-captures))))))
 
+(ert-deftest my/capture-test-own-entry-not-offered ()
+  "The titled capture being finalised is not among the headings offered,
+nor noted as linking to its note (until 2026-11-26 it was, and choosing
+it filed it under the heading before it)."
+  (my/capture-test--with-notes
+    (let ((note (my/capture-test--write
+                 (expand-file-name "20261126T100013--k.org" my-notes-pks)
+                 "#+title: Lambda\n")))
+      (my/capture-test--write
+       my-journal-captures
+       "#+title: Ideas\n\n* Ideas\n\n** New thread\n\n** T3\n\nAn older T3.\n")
+      (with-current-buffer (find-file-noselect note)
+        (my/capture-test--capture "Text" "" "T3"))
+      (should (equal (all-completions "" my/capture-test--collection)
+                     '("New thread" "T3")))
+      (should-not (my/capture-test--annotation "T3"))
+      ;; Org already wrote the entry; it is the last T3, not offered.
+      (should (= (with-temp-buffer
+                   (insert (my/capture-test--read my-journal-captures))
+                   (how-many "^\\*\\* T3$" (point-min) (point-max)))
+                 2)))))
+
 (provide 'test-capture)
 ;;; test-capture.el ends here

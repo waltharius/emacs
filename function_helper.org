@@ -7239,6 +7239,13 @@ which already chooses a destination itself).
 Only headings with text are offered as destinations — an unnamed capture
 was never given a subject and cannot serve as one.
 
+The capture being confirmed is already in captures.org at that moment:
+Org writes the entry into the file's buffer when the capture opens, and
+=C-c C-c= saves it.  The list is read from that buffer, so it sees the
+entry, but leaves it out, with its link (since 2026-11-26: a titled
+capture was offered as a heading of its own, and choosing it filed it
+under the heading before it).
+
 *Placement.* The fragment goes right after the last non-blank line of
 the destination heading's own text -- before its first subheading when
 it has one (=my/capture--body-end=, since 2026-11-26; until then it

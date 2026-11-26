@@ -257,8 +257,19 @@ The name of an existing heading, or (new . NAME) for a new one.")
       (goto-char beg)
       (cons beg (save-excursion (org-end-of-subtree t t) (point))))))
 
-(defun my/capture--existing-headings ()
+(defun my/capture--own-entry-p (exclude)
+  "Non-nil when the heading the last search matched starts at EXCLUDE.
+EXCLUDE is the position of the capture being finalised, or nil."
+  (and exclude (= (match-beginning 0) exclude)))
+
+(defun my/capture--existing-headings (&optional exclude)
   "Return the non-empty capture headings currently under `Ideas'.
+
+EXCLUDE is the position of the capture being finalised, which Org has
+already written into the buffer of captures.org, unsaved: it is not
+offered.  Until 2026-11-26 a titled capture was listed among the
+headings it could be filed under, and choosing itself put it, as a
+subheading, under the heading before it.
 
 Level-2 headings only: a capture is a direct child of `Ideas', and
 anything deeper belongs to a capture rather than being one.  Headings
@@ -273,7 +284,8 @@ serve as a destination for another."
            (goto-char (car bounds))
            (while (re-search-forward "^\\*\\* \\(.*\\)$" (cdr bounds) t)
              (let ((title (string-trim (match-string-no-properties 1))))
-               (unless (string-empty-p title)
+               (unless (or (string-empty-p title)
+                           (my/capture--own-entry-p exclude))
                  (push title headings))))))))
     (nreverse headings)))
 
@@ -285,7 +297,7 @@ capture keeps its identifier."
   (when (and value (string-match "\\[\\[\\([^]]+\\)\\]" value))
     (match-string 1 value)))
 
-(defun my/capture--link-annotations (target)
+(defun my/capture--link-annotations (target &optional exclude)
   "Return a hash of capture heading to the note beside it in the prompt.
 Only headings under `Ideas' whose subtree already links to TARGET (a
 link target such as \"denote:20261126T100000\"): in a SOURCE property or
@@ -293,7 +305,9 @@ a \"Source:\" line, the heading's own or a subheading's.  Shown as in the
 hub prompt of 333-denote-hubs.el, so that a thread already holding
 captures from the same note is seen while choosing, without a question
 of its own (decided with the owner 2026-11-26: a note may feed several
-threads, so the choice stays free)."
+threads, so the choice stays free).  EXCLUDE as in
+`my/capture--existing-headings': the capture's own link is not a sign
+of anything."
   (let ((annotations (make-hash-table :test #'equal))
         (link-re (concat "^\\(?:[ \t]*:SOURCE:[ \t]*\\|Source:[ \t]+\\)\\[\\["
                          (regexp-quote target) "\\]")))
@@ -303,13 +317,14 @@ threads, so the choice stays free)."
          (when-let* ((bounds (my/capture--ideas-bounds)))
            (goto-char (car bounds))
            (while (re-search-forward "^\\*\\* \\(.*\\)$" (cdr bounds) t)
-             (let* ((title (string-trim (match-string-no-properties 1)))
+             (let* ((own (my/capture--own-entry-p exclude))
+                    (title (string-trim (match-string-no-properties 1)))
                     (end (save-excursion (org-end-of-subtree t t) (point)))
                     (count 0))
                (save-excursion
                  (while (re-search-forward link-re end t)
                    (setq count (1+ count))))
-               (when (and (> count 0) (not (string-empty-p title)))
+               (when (and (> count 0) (not own) (not (string-empty-p title)))
                  (puthash title
                           (propertize
                            (concat "  has a link to this note"
@@ -407,6 +422,15 @@ key is installed: a heading may contain a comma."
     (goto-char (point-min))
     (org-entry-get (point) "CAPTURED")))
 
+(defun my/capture--entry-position ()
+  "Return where the capture entry of this buffer starts in captures.org.
+The capture buffer is an indirect buffer narrowed to the entry, and an
+indirect buffer shares its positions with its base buffer."
+  (save-excursion
+    (goto-char (point-min))
+    (skip-chars-forward " \t\n")
+    (line-beginning-position)))
+
 (defun my/capture--buffer-title ()
   "Return the headline of the capture entry in this buffer, trimmed."
   (save-excursion
@@ -451,7 +475,8 @@ entry."
   (when (and (not (bound-and-true-p org-note-abort))
              (not (bound-and-true-p org-capture-is-refiling))
              (equal (org-capture-get :key) "j"))
-    (let* ((headings (my/capture--existing-headings))
+    (let* ((own      (my/capture--entry-position))
+           (headings (my/capture--existing-headings own))
            (title    (my/capture--buffer-title))
            ;; The link as kept by the question before this one: none
            ;; when it was dropped, and so no note beside any heading.
@@ -461,7 +486,7 @@ entry."
                         (org-entry-get (point) "SOURCE"))))
            (answer   (my/capture--read-destination
                       headings title
-                      (and target (my/capture--link-annotations target)))))
+                      (and target (my/capture--link-annotations target own)))))
       (cond
        ((member answer headings)
         (setq my/capture--attach-target answer
