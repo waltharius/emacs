@@ -132,18 +132,46 @@ link to \"Untitled\", removed again at C-c C-c."
                        (org-link-make-string (car origin) (cdr origin)))))
             "\n:CAPTURED: %U\n:END:\n\n%?")))
 
+(defgroup my/capture nil
+  "Ideas capture into `my-journal-captures'."
+  :tag "Capture"
+  :group 'mypks-writing)
+
+(defcustom my/capture-key "i"
+  "Key of the Ideas template inside `org-capture-templates'.
+
+What to press after `C-c c' (the generic capture menu) for an idea;
+`C-c n c i' fires the template directly whatever it is.  Takes effect at
+once.  \"j\" until 2026-11-26, left from an early plan of a journal
+capture; \"i\" for ideas since (asked by the owner)."
+  :type 'string
+  :set (my/settings-apply-on-set #'my/capture--register-template)
+  :group 'my/capture)
+
 (defconst my/capture--template
-  '("j" "Ideas capture" entry
+  '("i" "Ideas capture" entry
     (file+headline my-journal-captures "Ideas")
     (function my/capture--template-string)
     :empty-lines 1
     :prepend nil)
   "The Ideas capture template, added and removed by `my/capture-mode'.
+Its key, the first element, is replaced by `my/capture-key' when it is
+registered (`my/capture--register-template').
 Until 2026-10-22 it was set as the whole of `org-capture-templates' at
 load, which also dropped any template added before this module.")
 
+(defun my/capture--register-template ()
+  "Register the Ideas template under `my/capture-key'.
+Only while `my/capture-mode' is on; otherwise the template is removed.
+A changed key replaces the template rather than adding a second one,
+both being found by their target."
+  (if (bound-and-true-p my/capture-mode)
+      (my/settings-capture-template
+       (cons my/capture-key (cdr my/capture--template)))
+    (my/settings-capture-template-remove (nth 3 my/capture--template))))
+
 ;; ============================================================
-;; DIRECT CAPTURE: C-c n c fires template "j" without menu
+;; DIRECT CAPTURE: C-c n c i fires the template without menu
 ;; ============================================================
 
 
@@ -474,7 +502,7 @@ entry."
         my/capture--attach-stamp nil)
   (when (and (not (bound-and-true-p org-note-abort))
              (not (bound-and-true-p org-capture-is-refiling))
-             (equal (org-capture-get :key) "j"))
+             (equal (org-capture-get :key) my/capture-key))
     (let* ((own      (my/capture--entry-position))
            (headings (my/capture--existing-headings own))
            (title    (my/capture--buffer-title))
@@ -509,11 +537,6 @@ entry."
 ;; the note.  A capture started from a buffer that visits no file has
 ;; nothing to link to: since 2026-11-26 it gets no SOURCE at all, and so
 ;; no question.
-
-(defgroup my/capture nil
-  "Ideas capture into `my-journal-captures'."
-  :tag "Capture"
-  :group 'mypks-writing)
 
 (defcustom my/capture-source-link-default nil
   "Non-nil makes RET at the source-link question keep the link.
@@ -562,7 +585,7 @@ type the capture's title, and the first letter typed answered the
 question instead (found by the owner's test of 2026-11-26)."
   (when (and (not (bound-and-true-p org-note-abort))
              (not (bound-and-true-p org-capture-is-refiling))
-             (equal (org-capture-get :key) "j"))
+             (equal (org-capture-get :key) my/capture-key))
     (let ((source (save-excursion
                     (goto-char (point-min))
                     (and (org-at-heading-p)
@@ -784,7 +807,7 @@ where org-capture put it."
 ;; its SOURCE.
 
 (defun my/capture-idea ()
-  "Directly invoke Ideas capture (template j) — no menu shown.
+  "Directly invoke Ideas capture (`my/capture-key') — no menu shown.
 Opens capture buffer to the RIGHT of the current window.
 Records SOURCE link to the originating note automatically."
   (interactive)
@@ -793,7 +816,7 @@ Records SOURCE link to the originating note automatically."
   (unless my/capture-mode
     (user-error "Ideas capture is off: turn 306-capture on in C-c n , m"))
   (my/capture--ensure-captures-file)
-  (my/org-capture-beside "j"))
+  (my/org-capture-beside my/capture-key))
 
 ;; ============================================================
 ;; HELPERS: Note lookup across silos
@@ -1223,12 +1246,12 @@ saves the position in this machine's settings."
   (if my/capture-mode
       (progn
         (my/capture--ensure-captures-file t)
-        (my/settings-capture-template my/capture--template)
+        (my/capture--register-template)
         (add-hook 'org-capture-mode-hook #'my/capture--show-right)
         (add-hook 'org-capture-prepare-finalize-hook #'my/capture--ask-target)
         (add-hook 'org-capture-prepare-finalize-hook #'my/capture--ask-source -10)
         (add-hook 'org-capture-after-finalize-hook #'my/capture--attach-last-entry))
-    (my/settings-capture-template-remove (nth 3 my/capture--template))
+    (my/capture--register-template)
     (remove-hook 'org-capture-mode-hook #'my/capture--show-right)
     (remove-hook 'org-capture-prepare-finalize-hook #'my/capture--ask-target)
     (remove-hook 'org-capture-prepare-finalize-hook #'my/capture--ask-source)

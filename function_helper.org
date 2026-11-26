@@ -420,7 +420,7 @@ Function: =my/denote-linked-note= | Module: =modules/200-foundation/205-notes.el
 :CUSTOM_ID: fn-my-capture-idea
 :END:
 
-Fires capture template =j= directly, no menu. Opens capture buffer to
+Fires the Ideas capture template (=i=, =my/capture-key=) directly, no menu. Opens capture buffer to
 the right of current window. Records =:SOURCE:= property automatically.
 
 Confirming with =C-c C-c= asks which existing capture heading the entry
@@ -5235,7 +5235,9 @@ Function: =my/csl-apply=, =my/csl-check-setup= | Module: =modules/400-notes-exte
 :END:
 
 Captures land in the file defined by =my-journal-captures= (variable
-in =000-core.el=). Template =j= creates an entry under =* Ideas= with a
+in =000-core.el=). Template =i= (=my/capture-key=; =j= until 2026-11-26,
+left from an early plan of a journal capture) creates an entry under
+=* Ideas= with a
 =:SOURCE:= property linking back to the originating note.
 
 *The link* (since 2026-11-26).  The template is a function,
@@ -5270,7 +5272,7 @@ from =C-c c= closed the other windows).
 Function: =my/org-capture-beside=, =my/capture--show-right= | Module: =modules/000-loader/000-core.el=, =modules/300-notes-core/306-capture.el=
 
 *On and off* (since 2026-10-22): =my/capture-mode= ([[#module-switch][A module's switch]])
-adds the template =j=, =C-c c=, the Capture column of =C-c n c=, the
+adds the template =i=, =C-c c=, the Capture column of =C-c n c=, the
 right-hand window and the two questions at =C-c C-c=, and removes them
 when turned off -- at once, without a restart.  The captures file and
 the commands stay; =M-x my/capture-idea= then says the module is off
@@ -7657,7 +7659,7 @@ module's loading together.
 | =my/maintenance-mode=     | =826-maintenance.el=     | =C-c n != |
 | =my/maintenance-repairs-mode= | =826b-maintenance-repairs.el= | =K= in =C-c n !=, the keyword buttons of =k= |
 | =my/web-links-mode=       | =332-web-links.el=       | Insert → =u= |
-| =my/capture-mode=         | =306-capture.el=         | the Ideas template (=j=), =C-c c=, Create → Capture column, the right-hand window and the questions at =C-c C-c= |
+| =my/capture-mode=         | =306-capture.el=         | the Ideas template (=i=), =C-c c=, Create → Capture column, the right-hand window and the questions at =C-c C-c= |
 | =my/journal-gaps-module-mode= | =835-journal-gaps.el= | Find → =j= |
 | =my/notes-stats-module-mode= | =836-notes-stats.el=  | Find → =s=, =C-c w s= |
 | =my/image-display-mode=   | =644-image-display.el=   | View → =m=, =C-c u i= |

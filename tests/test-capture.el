@@ -579,5 +579,23 @@ recorded, so the next capture of any template is not placed by it."
       (should-error (my/org-capture-beside "zz"))
       (should-not my/capture-origin-window))))
 
+(ert-deftest my/capture-test-template-key ()
+  "The Ideas template is under `i' (`j' until 2026-11-26), and a changed
+`my/capture-key' replaces it rather than adding a second one."
+  (require 'org-capture)
+  (let ((ideas (lambda ()
+                 (seq-filter (lambda (entry)
+                               (equal (nth 3 entry) (nth 3 my/capture--template)))
+                             org-capture-templates))))
+    (should (equal (mapcar #'car (funcall ideas)) '("i")))
+    (unwind-protect
+        (progn
+          (setq my/capture-key "x")
+          (my/capture--register-template)
+          (should (equal (mapcar #'car (funcall ideas)) '("x"))))
+      (setq my/capture-key "i")
+      (my/capture--register-template))
+    (should (equal (mapcar #'car (funcall ideas)) '("i")))))
+
 (provide 'test-capture)
 ;;; test-capture.el ends here
