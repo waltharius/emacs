@@ -651,8 +651,8 @@ first: on exit it still writes to the old places.
       cursor stays at the end of the line written, not on the heading.
 - [ ] =y=: then "File under" opens; the capture keeps its =:SOURCE:=.
 
-** R63. Filing a capture under a heading with a subheading [0/2]
-- [ ] =~/notes2=: open =journal/captures.org= and, *by hand in that
+** R63. Filing a capture under a heading with a subheading [1/2]
+- [X] =~/notes2=: open =journal/captures.org= and, *by hand in that
       file*, give the capture heading =** Foo= a line of text and below
       it a subheading =*** Sub= with a line of its own; save.  Then
       =C-c n c i= from any note, write one line in the body (leave the
