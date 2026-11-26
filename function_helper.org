@@ -7231,7 +7231,11 @@ in a buffer visiting a file, so the origin is visible while writing. At =C-c C-c
 other key drop it. Most captures are thoughts that merely occurred
 while some note was open, and a link to that note is noise in
 captures.org and, after promotion, in the note. =read-key= is used
-rather than =y-or-n-p=, which has no default answer.
+rather than =y-or-n-p=, which has no default answer.  The question is
+asked with the cursor where it was left (since 2026-11-26: it used to
+stand on the capture's heading while Emacs waited, which looked like an
+invitation to type a title there, and the first letter typed answered
+the question).
 
 A capture started from a buffer visiting no file gets no =:SOURCE:= at
 all, and so no question (until 2026-11-26 the template wrote a link to

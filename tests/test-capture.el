@@ -264,6 +264,28 @@ its whole file name."
     (should-not (my/capture-test--source))
     (should (string-search "From nowhere." (my/capture-test--read my-journal-captures)))))
 
+(ert-deftest my/capture-test-link-question-leaves-point ()
+  "The link question is asked with point where the writer left it.
+Until 2026-11-26 the cursor stood on the capture's heading during it,
+which read as an invitation to type a title there, and the first key
+typed answered the question."
+  (my/capture-test--with-notes
+    (let ((note (my/capture-test--write
+                 (expand-file-name "20261126T100005--c.org" my-notes-pks)
+                 "#+title: Gamma\n"))
+          expected seen)
+      (with-current-buffer (find-file-noselect note)
+        (cl-letf (((symbol-function 'read-key)
+                   (lambda (&rest _) (setq seen (point)) ?n))
+                  ((symbol-function 'completing-read) (lambda (&rest _) "")))
+          (my/capture-idea)
+          (insert "A thought.")
+          (setq expected (point))
+          (org-capture-finalize)))
+      (should (equal seen expected))
+      ;; n still drops the link.
+      (should-not (my/capture-test--source)))))
+
 (ert-deftest my/capture-test-origin-of-buffer ()
   "`my/org-capture-origin' (000-core.el): a Denote Org note, a file with
 no identifier, and a buffer with no file."

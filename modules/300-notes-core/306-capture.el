@@ -420,18 +420,26 @@ and the point of the question is that RET skips the link."
   "Drop the SOURCE property of the capture being finalised unless kept.
 Runs from `org-capture-prepare-finalize-hook', before
 `my/capture--ask-target', and stays silent in the same three cases:
-an abort, a template other than the Ideas one, and a refile."
+an abort, a template other than the Ideas one, and a refile.
+
+The question is asked with point where the writer left it.  Until
+2026-11-26 it was asked from inside `save-excursion' on the heading, so
+the cursor stood there while Emacs waited: it read as an invitation to
+type the capture's title, and the first letter typed answered the
+question instead (found by the owner's test of 2026-11-26)."
   (when (and (not (bound-and-true-p org-note-abort))
              (not (bound-and-true-p org-capture-is-refiling))
              (equal (org-capture-get :key) "j"))
-    (save-excursion
-      (goto-char (point-min))
-      (when (org-at-heading-p)
-        (let ((source (org-entry-get (point) "SOURCE")))
-          (when (and source
-                     (not (and (my/capture--source-real-p source)
-                               (my/capture--read-keep-source source))))
-            (org-entry-delete (point) "SOURCE")))))))
+    (let ((source (save-excursion
+                    (goto-char (point-min))
+                    (and (org-at-heading-p)
+                         (org-entry-get (point) "SOURCE")))))
+      (when (and source
+                 (not (and (my/capture--source-real-p source)
+                           (my/capture--read-keep-source source))))
+        (save-excursion
+          (goto-char (point-min))
+          (org-entry-delete (point) "SOURCE"))))))
 
 (defun my/capture--body-end (marker)
   "Return where the text of the heading at MARKER itself ends.

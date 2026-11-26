@@ -645,12 +645,21 @@ first: on exit it still writes to the old places.
 - [ ] =M-x my/repo-docs-mode= off: the preview server stops and Export
       has no =r=; on again: =r= back.
 
-** R63. Filing
-a capture under a heading with a subheading [0/2]
-- [ ] =~/notes2=: under a capture heading =** Foo= with text, add a
-      subheading =*** Sub= with text of its own.  =C-c n c i= from any
-      note, write a line, =C-c C-c=, =TAB= to =Foo=, =RET=: the line is
-      at the end of Foo's own text, above =*** Sub=.
+** R64. The link question leaves the cursor where it was [0/2]
+- [ ] =C-c n c i= from a pks note, write a line, =C-c C-c=: while
+      "Keep source link to «...»? (y/N)" waits in the echo area, the
+      cursor stays at the end of the line written, not on the heading.
+- [ ] =y=: then "File under" opens; the capture keeps its =:SOURCE:=.
+
+** R63. Filing a capture under a heading with a subheading [0/2]
+- [ ] =~/notes2=: open =journal/captures.org= and, *by hand in that
+      file*, give the capture heading =** Foo= a line of text and below
+      it a subheading =*** Sub= with a line of its own; save.  Then
+      =C-c n c i= from any note, write one line in the body (leave the
+      =**= line of the capture empty), =C-c C-c=, =n=, =TAB= to =Foo=,
+      =RET=: the line is at the end of Foo's own text, above =*** Sub=.
+      (Clarified 2026-11-26d: the first reading added the subheading
+      as the capture's title, which is filed as text by design.)
 - [ ] The same from the note Foo's =:SOURCE:= links to: no =Source:=
       line is added; from another note, one is.
 
