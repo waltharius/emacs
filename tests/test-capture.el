@@ -190,24 +190,35 @@ is gone while the other stays."
 ;; THE SOURCE LINK OF A CAPTURE (C-c n c i)
 ;; ============================================================
 
-(defun my/capture-test--capture (text &optional destination)
+(defvar my/capture-test--prompt nil
+  "The \"File under\" prompt of the last `my/capture-test--capture'.")
+
+(defun my/capture-test--capture (text &optional destination title)
   "Capture TEXT from the current buffer with C-c n c i and file it.
 The link is kept (y); DESTINATION is the answer to \"File under\", by
-default empty (the capture stays under its own untitled heading).
-Returns the number of minibuffer questions asked besides the
-destination, which should be none."
+default empty (the capture stays under its own heading).  TITLE, when
+given, is typed on the capture's `**' line first.  Returns the number
+of minibuffer questions asked besides the destination, which should be
+none."
   (let ((extra 0) (asked 0))
     (cl-letf (((symbol-function 'read-key) (lambda (&rest _) ?y))
               ((symbol-function 'read-string)
                (lambda (&rest _) (cl-incf extra) ""))
               ((symbol-function 'completing-read)
                (lambda (prompt &rest _)
-                 (if (string-prefix-p "File under" prompt)
-                     (progn (cl-incf asked) (or destination ""))
+                 (if (string-prefix-p "File " prompt)
+                     (progn (cl-incf asked)
+                            (setq my/capture-test--prompt prompt)
+                            (or destination ""))
                    (cl-incf extra)
                    ""))))
       (my/capture-idea)
       (insert text)
+      (when title
+        (save-excursion
+          (goto-char (point-min))
+          (end-of-line)
+          (insert title)))
       (org-capture-finalize))
     (should (= asked 1))
     extra))
@@ -341,11 +352,87 @@ line, as before; a new source gets its own line."
        "#+title: Ideas\n\n* Ideas\n\n** Foo\n\n- one\n\n** Other\n\nX.\n")
       (with-current-buffer (find-file-noselect note)
         (my/capture-test--capture "- two" "Foo"))
+      ;; A blank line above a new source line, none below it
+      ;; (2026-11-26).
       (should (string-search
-               "- one\nSource: [[denote:20261126T100004][Beta]] — "
+               "- one\n\nSource: [[denote:20261126T100004][Beta]] — "
+               (my/capture-test--read my-journal-captures)))
+      (should (string-match-p
+               "Source: \\[\\[denote:20261126T100004\\]\\[Beta\\]\\] — \\[[^]\n]+\\]\n- two"
                (my/capture-test--read my-journal-captures)))
       (should (string-search "- two\n\n** Other"
                              (my/capture-test--read my-journal-captures))))))
+
+(defconst my/capture-test--threads
+  (concat "#+title: Ideas\n\n* Ideas\n\n** Foo\n\nFirst.\n\n*** Sub\n\nChild text.\n\n"
+          "** Other\n\nX.\n")
+  "A captures file with a thread `Foo' holding a subheading, and `Other'.")
+
+(ert-deftest my/capture-test-titled-under-existing-heading ()
+  "A titled capture filed under an existing heading becomes its last
+subheading, source line under the headline, then the text; the prompt
+names the title.  Until 2026-11-26 the title became a paragraph."
+  (my/capture-test--with-notes
+    (let ((note (my/capture-test--write
+                 (expand-file-name "20261126T100006--d.org" my-notes-pks)
+                 "#+title: Delta\n")))
+      (my/capture-test--write my-journal-captures my/capture-test--threads)
+      (with-current-buffer (find-file-noselect note)
+        (my/capture-test--capture "test1" "Foo" "Test 1"))
+      (should (string-search "«Test 1»" my/capture-test--prompt))
+      (let ((text (my/capture-test--read my-journal-captures)))
+        (should (string-match-p
+                 (concat "Child text\\.\n\n\\*\\*\\* Test 1\n"
+                         "Source: \\[\\[denote:20261126T100006\\]\\[Delta\\]\\] — \\[[^]\n]+\\]\n"
+                         "test1\n\n\\*\\* Other")
+                 text))
+        (should-not (string-match-p "^\\*\\* Test 1" text))
+        (should (string-search "First.\n\n*** Sub" text))))))
+
+(ert-deftest my/capture-test-titled-under-new-heading ()
+  "A titled capture with a new name typed: a new `**' heading of that
+name under Ideas, the capture as its subheading.  Until 2026-11-26 the
+name replaced the title."
+  (my/capture-test--with-notes
+    (let ((note (my/capture-test--write
+                 (expand-file-name "20261126T100007--e.org" my-notes-pks)
+                 "#+title: Epsilon\n")))
+      (my/capture-test--write my-journal-captures my/capture-test--threads)
+      (with-current-buffer (find-file-noselect note)
+        (my/capture-test--capture "test2" "New thread" "Test 2"))
+      (let ((text (my/capture-test--read my-journal-captures)))
+        (should (string-match-p
+                 (concat "X\\.\n\n\\*\\* New thread\n\n\\*\\*\\* Test 2\n"
+                         "Source: \\[\\[denote:20261126T100007\\]\\[Epsilon\\]\\] — \\[[^]\n]+\\]\n"
+                         "test2\n\\'")
+                 text))
+        (should-not (string-match-p "^\\*\\* Test 2" text))))))
+
+(ert-deftest my/capture-test-titled-alone-and-untitled-renamed ()
+  "Unchanged cases: a titled capture with no answer stays `** title'
+with its drawer; an untitled one with a name typed is named with it."
+  (my/capture-test--with-notes
+    (let ((note (my/capture-test--write
+                 (expand-file-name "20261126T100008--f.org" my-notes-pks)
+                 "#+title: Zeta\n")))
+      (my/capture-test--write my-journal-captures my/capture-test--threads)
+      (with-current-buffer (find-file-noselect note)
+        (my/capture-test--capture "alone" "" "Test 3")
+        (should (string-search "«Test 3»" my/capture-test--prompt))
+        (my/capture-test--capture "named" "Named here")
+        (should-not (string-search "«" my/capture-test--prompt)))
+      (let ((text (my/capture-test--read my-journal-captures)))
+        (should (string-match-p "\\*\\* Test 3\n:PROPERTIES:\n:SOURCE: " text))
+        (should (string-match-p "\\*\\* Named here\n:PROPERTIES:\n:SOURCE: " text))))))
+
+(ert-deftest my/capture-test-note-fragment-spacing ()
+  "In a promoted note a source line has a blank line above it and its
+text directly below; the same origin again is not labelled."
+  (should (equal (my/--note-fragment
+                  '(("[[denote:1][A]] — [d1]" . "one")
+                    ("[[denote:1][A]] — [d2]" . "\ntwo")
+                    ("[[denote:2][B]] — [d3]" . "- three")))
+                 "Source: [[denote:1][A]] — [d1]\none\n\ntwo\n\nSource: [[denote:2][B]] — [d3]\n- three\n")))
 
 (provide 'test-capture)
 ;;; test-capture.el ends here

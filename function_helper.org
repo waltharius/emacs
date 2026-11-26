@@ -7188,11 +7188,20 @@ question with three answers:
 
 : File under (TAB for existing, text for a new heading, empty for none):
 
-| Answer | Result |
-|--------+--------|
-| =TAB= onto an existing heading, then =RET= | text is appended *directly below the last line* under it, with *no second heading*; a =Source:= line only when the origin differs from the last one recorded there |
-| type something, then =RET= | the capture keeps its own heading, named with what was typed |
-| =RET= on an empty prompt | the capture keeps its own heading, untitled — exactly as before |
+When the capture was given a title on its =**= line, the prompt names
+it: =File «Test 1» under (...)=.  The answer and the title together
+decide the result (since 2026-11-26):
+
+| Answer | Untitled capture | Titled capture (=Test 1=) |
+|--------+------------------+---------------------------|
+| =TAB= onto an existing heading, then =RET= | text appended *directly below the last line* of that heading's own text, *no second heading*; a =Source:= line only when the origin differs from the last one recorded there | =*** Test 1= as the *last subheading* of that heading: =Source:= line under the headline, then the text |
+| type something, then =RET= | the capture keeps its own heading, named with what was typed | a new =** something= under =Ideas=, holding =*** Test 1= as above |
+| =RET= on an empty prompt | the capture keeps its own heading, untitled | the capture stays =** Test 1= with its drawer |
+
+Until 2026-11-26 a titled capture filed under an existing heading lost
+its heading (the title became a paragraph), and a name typed for a
+titled capture replaced the title without a word.  Only level-2
+headings are offered, so a capture is never nested deeper than =***=.
 
 =RET= submits *what was typed*, not the highlighted candidate, so a new
 heading beginning like an existing one can be entered. =TAB= steps onto
@@ -7202,8 +7211,9 @@ the list. This is the same behaviour as the tag prompts
 name. =C-TAB= inserts without exiting; there is no =,= binding here,
 because this prompt reads one heading and a heading may contain a comma.
 
-Naming happens by editing the capture buffer while it is still open, so
-Org writes the headline out itself.
+Naming an untitled capture happens by editing the capture buffer while
+it is still open, so Org writes the headline out itself.  The other
+moves happen once Org has filed the entry (=my/capture--attach-last-entry=).
 
 The prompt does not appear on =C-c C-k= (abort) or =C-c C-w= (refile,
 which already chooses a destination itself).
@@ -7216,8 +7226,11 @@ the destination heading's own text -- before its first subheading when
 it has one (=my/capture--body-end=, since 2026-11-26; until then it
 landed at the end of the last subheading, so it belonged to that one)
 -- with no blank line in between, so a list item typed as a capture
-continues the list it is filed into. Numbering is not corrected:
-=C-u C-u C-c C-c= on the list renumbers and repairs it.
+continues the list it is filed into; a fragment opening with a new
+=Source:= line gets one blank line above it, so a new origin stands
+out. Numbering is not corrected: =C-u C-u C-c C-c= on the list
+renumbers and repairs it.  A titled capture goes after the heading's
+last subheading instead, one blank line above it.
 
 ** The source-link question
 :PROPERTIES:
@@ -7251,9 +7264,14 @@ Functions: =my/capture--ask-source=, =my/capture--read-keep-source=,
 
 ** The source line
 
-One format, in captures.org and in promoted notes alike:
+One format, in captures.org and in promoted notes alike, with a blank
+line above it and its text directly below (since 2026-11-26; until then
+a blank line stood on both sides):
 
+: Earlier text.
+:
 : Source: [[denote:20260715T101500][Przewodnik po bibliografii]] — [2026-08-02 nie 18:10]
+: The text captured there.
 
 A property drawer is not an option for a fragment filed under an
 existing heading: Org only recognises one directly beneath a heading.

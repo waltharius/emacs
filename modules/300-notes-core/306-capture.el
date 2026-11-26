@@ -16,14 +16,15 @@
 ;; survives; any key other than y drops it, RET included, because a link
 ;; back to the note that happened to be open rarely says anything about
 ;; a fleeting thought.  The second has three answers: TAB onto an
-;; existing capture heading files the text under it, typed text names
-;; the capture's own heading, and an empty answer leaves it untitled
-;; exactly as before.  Filing under an existing heading appends the text
-;; directly below the last line of that heading's body -- a new list
+;; existing capture heading files the capture under it, typed text names
+;; a new heading, and an empty answer leaves the capture where it is.
+;; An untitled capture filed under an existing heading is appended
+;; directly below the last line of that heading's own text -- a new list
 ;; item lands right under the previous one -- with a source line only
 ;; when the origin differs from the last one already recorded there.  A
-;; continuing thread stays one heading rather than becoming two nearly
-;; identical ones.
+;; capture given a title on its `**' line becomes a subheading instead
+;; (`my/capture--ask-target' has the table).  A continuing thread stays
+;; one heading rather than becoming two nearly identical ones.
 ;;
 ;; Processing captures:
 ;; C-c n c m  — Promote heading to Denote note (create or append)
@@ -201,7 +202,9 @@ value.  Returns nil for nil."
 ;; Choosing an existing heading appends the text under it with a source
 ;; line instead of a drawer -- no second heading, nothing to retype, and
 ;; nothing for `my/capture-promote-to-note' to mistake for a separate
-;; subject.
+;; subject.  A capture with a title of its own is a subject of its own,
+;; so it becomes a subheading of the heading chosen (since 2026-11-26),
+;; with the same source line under its headline.
 ;;
 ;; The same prompt names a capture that is starting a new thread, because
 ;; that is the same decision seen from the other side, and because the
@@ -234,7 +237,8 @@ value.  Returns nil for nil."
 Must match the headline named in `org-capture-templates'.")
 
 (defvar my/capture--attach-target nil
-  "Heading chosen at finalize time, or nil to leave the capture alone.")
+  "Where the capture being finalised goes, or nil to leave it alone.
+The name of an existing heading, or (new . NAME) for a new one.")
 
 (defvar my/capture--attach-stamp nil
   "CAPTURED value of the entry being finalised, used to identify it.")
@@ -284,12 +288,14 @@ serve as a destination for another."
 
 (defvar vertico-preselect)
 
-(defun my/capture--read-destination (headings)
+(defun my/capture--read-destination (headings &optional title)
   "Read where the capture being finalised should go.
 
-Returns one of HEADINGS to file it there, a new title to name the
-capture with, or an empty string to leave it untitled where org-capture
-put it.
+Returns one of HEADINGS to file it there, a new heading's name, or an
+empty string to leave the capture where org-capture put it.  TITLE, the
+capture's own headline when it was given one, is shown in the prompt:
+since 2026-11-26 a typed name no longer replaces it but becomes the
+heading above it, which the prompt has to say.
 
 The prompt behaves like the keyword prompts in 205-notes.el, and for the
 same reason: with Vertico's own settings, RET submits the highlighted
@@ -314,7 +320,10 @@ key is installed: a heading may contain a comma."
                       ;; value and may legitimately contain a comma.
                       (my/notes-completion-keys))))
        (completing-read
-        "File under (TAB for existing, text for a new heading, empty for none): "
+        (if (and title (not (string-empty-p title)))
+            (format "File «%s» under (TAB for existing, text for a new heading, empty for none): "
+                    title)
+          "File under (TAB for existing, text for a new heading, empty for none): ")
         headings nil nil)))))
 
 (defun my/capture--buffer-captured ()
@@ -322,6 +331,12 @@ key is installed: a heading may contain a comma."
   (save-excursion
     (goto-char (point-min))
     (org-entry-get (point) "CAPTURED")))
+
+(defun my/capture--buffer-title ()
+  "Return the headline of the capture entry in this buffer, trimmed."
+  (save-excursion
+    (goto-char (point-min))
+    (string-trim (or (and (org-at-heading-p) (org-get-heading t t t t)) ""))))
 
 (defun my/capture--set-heading (title)
   "Give the capture entry in this buffer the headline TITLE."
@@ -334,14 +349,17 @@ key is installed: a heading may contain a comma."
   "Ask where the capture being finalised should go.
 Runs from `org-capture-prepare-finalize-hook'.
 
-Three outcomes from one prompt:
+The answer and whether the capture's `**' line was given a title
+decide the outcome (the move itself is `my/capture--attach-last-entry'):
 
-  an existing heading  the text is filed under it, with a source line
-                       and no second heading
-  anything else typed  the capture keeps its own heading, named with
-                       what was typed
-  nothing typed        the capture keeps its own heading, untitled,
-                       exactly as before
+  answer               untitled capture         titled capture
+  existing heading     text into its own text   `*** title' under it
+  new text             `** text'                `** text' > `*** title'
+  nothing              `**' untitled            `** title'
+
+Until 2026-11-26 a titled capture filed under an existing heading lost
+its heading, the title becoming a paragraph, and a typed answer
+replaced the title without a word.
 
 Naming happens here, by editing the capture buffer while it is still
 open, rather than after filing: the headline is right there, and Org
@@ -357,13 +375,18 @@ entry."
              (not (bound-and-true-p org-capture-is-refiling))
              (equal (org-capture-get :key) "j"))
     (let* ((headings (my/capture--existing-headings))
-           (answer   (my/capture--read-destination headings)))
+           (title    (my/capture--buffer-title))
+           (answer   (my/capture--read-destination headings title)))
       (cond
        ((member answer headings)
         (setq my/capture--attach-target answer
               my/capture--attach-stamp  (my/capture--buffer-captured)))
-       ((not (string-empty-p answer))
-        (my/capture--set-heading answer))))))
+       ((string-empty-p answer) nil)
+       ((string-empty-p title)
+        (my/capture--set-heading answer))
+       (t
+        (setq my/capture--attach-target (cons 'new answer)
+              my/capture--attach-stamp  (my/capture--buffer-captured)))))))
 
 ;; ============================================================
 ;; SOURCE LINK: kept only on request
@@ -468,45 +491,80 @@ heading's own SOURCE property, which labels its first paragraph."
         (setq last (string-trim (match-string-no-properties 1))))
       (or last property))))
 
-(defun my/capture--fragment-from-entry (&optional previous-source)
-  "Return the capture entry at point as a body fragment, or nil if empty.
+(defun my/capture--entry-body ()
+  "Return the body of the capture entry at point, drawer removed, trimmed."
+  (let* ((element (org-element-at-point))
+         (beg     (org-element-property :contents-begin element))
+         (end     (org-element-property :contents-end element)))
+    (if (and beg end)
+        (string-trim (my/--strip-properties-drawer
+                      (buffer-substring-no-properties beg end)))
+      "")))
 
-Point must be on the capture heading.  Produces a source line followed
-by the body, and keeps any heading text the entry was given as its own
-paragraph -- discarding text that was typed is not something a filing
-decision should do quietly.
+(defun my/capture--entry-source (&optional previous-source)
+  "Return the source line value of the capture entry at point, or nil.
+Nil too when PREVIOUS-SOURCE names the same origin (see
+`my/capture--source-key'): the text then continues what is there."
+  (let ((raw (org-entry-get (point) "SOURCE")))
+    (unless (and raw previous-source
+                 (equal (my/capture--source-key raw)
+                        (my/capture--source-key previous-source)))
+      (my/capture--source-value raw (org-entry-get (point) "CAPTURED")))))
+
+(defun my/capture--fragment-from-entry (&optional previous-source)
+  "Return the untitled capture entry at point as a body fragment.
+Nil when it has no text: a source line on its own says where nothing
+came from.  Point must be on the capture heading.
+
+A source line, when there is one, directly followed by the text, with
+no blank line between them (since 2026-11-26; the caller puts one
+above the source line instead, so a new origin stands out).
 
 PREVIOUS-SOURCE is the source already labelling the end of the
-destination.  When it names the same origin (see
-`my/capture--source-key'), the source line is omitted and the text reads
-as a continuation of what is already there."
-  (let* ((heading  (string-trim (or (org-get-heading t t t t) "")))
-         (raw      (org-entry-get (point) "SOURCE"))
-         (source   (unless (and raw previous-source
-                                (equal (my/capture--source-key raw)
-                                       (my/capture--source-key previous-source)))
-                     (my/capture--source-value
-                      raw (org-entry-get (point) "CAPTURED"))))
-         (element  (org-element-at-point))
-         (beg      (org-element-property :contents-begin element))
-         (end      (org-element-property :contents-end element))
-         (body     (if (and beg end)
-                       (my/--strip-properties-drawer
-                        (buffer-substring-no-properties beg end))
-                     ""))
-         (blocks   (delq nil
-                         (list (unless (string-empty-p heading) heading)
-                               (unless (string-empty-p (string-trim body))
-                                 (string-trim body))))))
-    ;; A source line on its own says where nothing came from.
-    (when blocks
-      (string-join (delq nil (cons (when source (format "Source: %s" source))
-                                   blocks))
-                   "\n\n"))))
+destination's own text; the same origin gives no source line, and the
+text reads as a continuation of what is already there."
+  (let ((source (my/capture--entry-source previous-source))
+        (body   (my/capture--entry-body)))
+    (unless (string-empty-p body)
+      (if source
+          (concat "Source: " source "\n" body)
+        body))))
+
+(defun my/capture--subheading-from-entry (level title)
+  "Return the titled capture entry at point as a heading of LEVEL.
+TITLE is its headline.  The source line follows the headline, then the
+text, with no blank line between them; a heading of its own always
+names its origin, since it starts a thread.  Point must be on the
+capture heading."
+  (let ((source (my/capture--entry-source))
+        (body   (my/capture--entry-body)))
+    (concat (make-string level ?*) " " title
+            (when source (concat "\nSource: " source))
+            (unless (string-empty-p body) (concat "\n" body)))))
+
+(defun my/capture--insert-after-last-line (text separator)
+  "Insert TEXT after the last non-blank line before point, SEPARATOR first.
+The whitespace before point is skipped, so whatever follows keeps its
+separation; a file left without a final newline gets one."
+  (skip-chars-backward " \t\n")
+  (end-of-line)
+  (insert separator text)
+  (when (eobp) (insert "\n")))
 
 (defun my/capture--attach-last-entry ()
-  "Move the entry just filed by org-capture under `my/capture--attach-target'.
+  "Move the entry just filed by org-capture to `my/capture--attach-target'.
 Runs from `org-capture-after-finalize-hook'.
+
+The target is the name of an existing heading, or (new . NAME) for a
+new heading.  What is moved depends on whether the capture was given a
+title on its `**' line (since 2026-11-26):
+
+  untitled, existing heading   its text into that heading's own text,
+                               before any subheading
+  titled, existing heading     a subheading `*** title', the last one
+                               of that heading
+  titled, new heading          `** NAME' under Ideas holding the
+                               subheading `*** title'
 
 Nothing is deleted until the destination has been located and the
 replacement text built, so every way this can fail leaves the capture
@@ -531,38 +589,60 @@ where org-capture put it."
               ((not (equal (org-entry-get (point) "CAPTURED") stamp))
                (message "Capture left in place: the last entry is not the one just written"))
               (t
-               (let* ((destination (org-find-exact-headline-in-buffer
-                                    target (current-buffer)))
-                      (fragment  (my/capture--fragment-from-entry
-                                  (and destination
-                                       (my/capture--subtree-last-source
-                                        destination))))
-                      (entry-end (save-excursion (org-end-of-subtree t t) (point))))
+               (let* ((title       (string-trim (or (org-get-heading t t t t) "")))
+                      (new-name    (and (consp target) (cdr target)))
+                      (destination (unless new-name
+                                     (org-find-exact-headline-in-buffer
+                                      target (current-buffer))))
+                      (level       (if destination
+                                       (save-excursion
+                                         (goto-char destination)
+                                         (1+ (org-outline-level)))
+                                     3))
+                      (text        (if (string-empty-p title)
+                                       (my/capture--fragment-from-entry
+                                        (and destination
+                                             (my/capture--subtree-last-source
+                                              destination)))
+                                     (my/capture--subheading-from-entry level title)))
+                      (entry-end   (save-excursion (org-end-of-subtree t t) (point))))
                  (cond
-                  ((null fragment)
+                  ((null text)
                    (delete-region entry entry-end)
                    (save-buffer)
                    (message "Empty capture discarded"))
-                  ((null destination)
+                  ((and (not new-name) (null destination))
                    (message "Capture left in place: heading \"%s\" disappeared" target))
+                  (new-name
+                   ;; Where the entry was: the end of Ideas.
+                   (delete-region entry entry-end)
+                   (goto-char entry)
+                   (insert "** " new-name "\n\n" text "\n")
+                   (unless (eobp) (insert "\n"))
+                   (save-buffer)
+                   (message "✓ Filed as \"%s\" under the new heading \"%s\"" title new-name))
                   (t
                    ;; DESTINATION is a marker, so it stays valid across
                    ;; the deletion below however the two regions are
                    ;; ordered in the file.
                    (delete-region entry entry-end)
-                   ;; The end of the heading's own text: before its
-                   ;; first subheading, if it has one.
-                   (goto-char (my/capture--body-end destination))
-                   ;; Directly below the last non-blank line, no blank
-                   ;; line in between: a list item typed as a capture
-                   ;; continues the list it was filed into.  Numbering
-                   ;; is left to `org-ctrl-c-ctrl-c' (C-u C-u C-c C-c
-                   ;; renumbers and repairs a list).  The heading or
-                   ;; text that follows keeps its separation because
-                   ;; only the whitespace before point is skipped.
-                   (skip-chars-backward " \t\n")
-                   (end-of-line)
-                   (insert "\n" fragment)
+                   (if (string-empty-p title)
+                       (progn
+                         ;; The end of the heading's own text: before its
+                         ;; first subheading, if it has one.  Directly
+                         ;; below the last line, so a list item typed as
+                         ;; a capture continues the list it was filed
+                         ;; into (C-u C-u C-c C-c renumbers it); a blank
+                         ;; line above a source line, so that a new
+                         ;; origin stands out.
+                         (goto-char (my/capture--body-end destination))
+                         (my/capture--insert-after-last-line
+                          text (if (string-prefix-p "Source:" text) "\n\n" "\n")))
+                     ;; A titled capture is a subheading, after the
+                     ;; heading's other subheadings.
+                     (goto-char destination)
+                     (goto-char (save-excursion (org-end-of-subtree t t) (point)))
+                     (my/capture--insert-after-last-line text "\n\n"))
                    (save-buffer)
                    (set-marker destination nil)
                    (message "✓ Filed under \"%s\"" target))))))))))))))
@@ -646,17 +726,23 @@ is the value of the last source line already present in the target
 note, and takes part in that comparison, which stops a note from
 repeating a label it already ends with.
 
-Order is the capture order; nothing is reordered or merged."
+Order is the capture order; nothing is reordered or merged.
+
+A source line is followed directly by its text and preceded by a blank
+line, as in captures.org (since 2026-11-26; until then a blank line
+stood on both sides)."
   (let ((blocks nil)
         (previous (my/capture--source-key last-source)))
     (dolist (segment segments)
       (let* ((source (car segment))
-             (text   (string-trim-right (or (cdr segment) "")))
+             ;; Blank lines only at the start: indentation of the
+             ;; first line (a nested list item) is kept.
+             (text   (string-trim (or (cdr segment) "") "\n+" "[ \t\n]+"))
              (key    (my/capture--source-key source)))
         (unless (string-empty-p (string-trim text))
           (when (and key (not (equal key previous)))
-            (push (format "Source: %s" source) blocks)
-            (setq previous key))
+            (setq text (concat (format "Source: %s" source) "\n" text)
+                  previous key))
           (push text blocks))))
     (if blocks
         (concat (string-join (nreverse blocks) "\n\n") "\n")

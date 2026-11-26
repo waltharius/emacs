@@ -645,6 +645,18 @@ first: on exit it still writes to the old places.
 - [ ] =M-x my/repo-docs-mode= off: the preview server stops and Export
       has no =r=; on again: =r= back.
 
+** R65. A titled capture: subheading, new heading, source spacing [0/4]
+- [ ] =~/notes2=: =C-c n c i=, type =Test 1= on the =**= line and a line
+      of text below, =C-c C-c=, =y=: the prompt reads =File «Test 1»
+      under=; =TAB= to =Foo=, =RET=: =*** Test 1= is Foo's last
+      subheading, =Source: ...= directly under it, then the text.
+- [ ] The same with =Test 2= and =New thread= typed at the prompt: a new
+      =** New thread= at the end of =Ideas=, holding =*** Test 2=.
+- [ ] =Test 3=, empty answer: =** Test 3= with its drawer, as before.
+- [ ] An untitled capture from a new note filed under =Foo=: one blank
+      line above its =Source:= line, none between that line and the
+      text.  =C-c n c m= on =Foo=: in the note the same spacing.
+
 ** R64. The link question leaves the cursor where it was [0/2]
 - [ ] =C-c n c i= from a pks note, write a line, =C-c C-c=: while
       "Keep source link to «...»? (y/N)" waits in the echo area, the
@@ -660,8 +672,11 @@ first: on exit it still writes to the old places.
       =RET=: the line is at the end of Foo's own text, above =*** Sub=.
       (Clarified 2026-11-26d: the first reading added the subheading
       as the capture's title, which is filed as text by design.)
-- [ ] The same from the note Foo's =:SOURCE:= links to: no =Source:=
-      line is added; from another note, one is.
+- [ ] The =Source:= line (clarified 2026-11-26e).  Answer =y= to the
+      link question each time, leave the =**= line empty, =TAB= to
+      =Foo=: from note A, a =Source: ... A= line and the text below it;
+      from A again, the text with no =Source:= line; from note B, a new
+      =Source: ... B= line.
 
 ** R62. The source link of a capture [4/4]
 - [X] In a pks note titled =Test [draft]=, =C-c n c i=: the capture
