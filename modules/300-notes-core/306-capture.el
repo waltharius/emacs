@@ -72,16 +72,16 @@
 ;; CAPTURE WINDOW: track origin window before capture fires
 ;; ============================================================
 
-(defvar my/capture-origin-window nil
-  "Window that was selected when `my/capture-idea' was invoked.
-Used by `my/capture--show-right' to place the capture buffer
-to the right of the originating note window.")
+;; `my/capture-origin-window' and `my/org-capture-beside', which sets
+;; and clears it, are in 000-core.el (since 2026-11-26), shared with the
+;; task and habit captures.
 
 (defun my/capture--show-right ()
   "Place the just-created capture buffer to the right of the origin window.
 Called from `org-capture-mode-hook'.
-Only acts when `my/capture-origin-window' is set (i.e. capture was
-started via `my/capture-idea', not the generic org-capture menu)."
+Only acts when `my/capture-origin-window' is set, that is when the
+capture was started through `my/org-capture-beside' (the ideas, task
+and habit commands), not from the generic org-capture menu."
   (when (and my/capture-origin-window
              (window-live-p my/capture-origin-window))
     (let ((cap-buf (current-buffer)))
@@ -788,9 +788,12 @@ where org-capture put it."
 Opens capture buffer to the RIGHT of the current window.
 Records SOURCE link to the originating note automatically."
   (interactive)
+  ;; Turned off, the template is gone; say so rather than let Org report
+  ;; a missing template key (outside review of 2026-11-26, B6).
+  (unless my/capture-mode
+    (user-error "Ideas capture is off: turn 306-capture on in C-c n , m"))
   (my/capture--ensure-captures-file)
-  (setq my/capture-origin-window (selected-window))
-  (org-capture nil "j"))
+  (my/org-capture-beside "j"))
 
 ;; ============================================================
 ;; HELPERS: Note lookup across silos

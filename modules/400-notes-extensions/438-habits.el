@@ -325,9 +325,8 @@ the week the answer is \"sort of\"."
                                   (car labels))))
     (setq my/habits--pending-repeat
           (cdr (assoc answer my/habits-repeaters)))
-    (when (boundp 'my/capture-origin-window)
-      (setq my/capture-origin-window (selected-window)))
-    (org-capture nil my/habits-capture-key)))
+    ;; Beside the note rather than over it, with 306-capture.el.
+    (my/org-capture-beside my/habits-capture-key)))
 
 ;; ============================================================
 ;; THE LOGBOOK

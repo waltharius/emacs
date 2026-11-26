@@ -645,6 +645,13 @@ first: on exit it still writes to the old places.
 - [ ] =M-x my/repo-docs-mode= off: the preview server stops and Export
       has no =r=; on again: =r= back.
 
+** R69. Capture with the module off; the window after a failed capture [0/2]
+- [ ] =C-c n , m=, turn /06-capture/ off; =M-x my/capture-idea=: "Ideas
+      capture is off: turn 306-capture on in C-c n , m".  On again.
+- [ ] Two windows side by side.  =F8=, answer the questions, =C-c C-k=:
+      both windows as before.  Then =C-c c= and any template: the
+      capture opens where Org puts it, the two windows stay.
+
 ** R68. The capture being confirmed is not offered [0/1]
 - [ ] =~/notes2=: =C-c n c i= from a note, title =T9= (a title no heading
       has), a line, =C-c C-c=, =y=: =T9= is not in the "File under"

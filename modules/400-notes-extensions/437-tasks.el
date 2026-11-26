@@ -51,9 +51,9 @@
 ;;   428-writing-projects is present its hub files are included; that
 ;;   module's own setter defers to this one, so the two cannot fight
 ;;   whichever loads first.
-;; - Sets `my/capture-origin-window' (306-capture.el) when it exists, so
-;;   the capture buffer opens beside the note instead of over it.  Only
-;;   when bound; without 306-capture, org-capture places its own window.
+;; - Captures through `my/org-capture-beside' (000-core.el), so with
+;;   306-capture the capture buffer opens beside the note instead of
+;;   over it; without it, org-capture places its own window.
 ;; - Appends to the menus of 212-transient via `my/transient-append', so
 ;;   a missing 212-transient leaves the entry out instead of breaking
 ;;   init.
@@ -544,12 +544,8 @@ buffer's `#+project:' line."
           my/tasks--date date
           my/tasks--origin origin
           my/tasks--destination nil)
-    ;; 306-capture.el reads this in `org-capture-mode-hook' to put the
-    ;; capture buffer beside the note rather than over it.  Optional:
-    ;; without that module org-capture places its own window.
-    (when (boundp 'my/capture-origin-window)
-      (setq my/capture-origin-window (selected-window)))
-    (org-capture nil my/tasks-capture-key)))
+    ;; Beside the note rather than over it, with 306-capture.el.
+    (my/org-capture-beside my/tasks-capture-key)))
 
 ;;;###autoload
 (defun my/task-capture-here ()

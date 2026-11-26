@@ -5260,14 +5260,22 @@ Function: =my/capture--template-string=, =my/org-capture-origin=, =my/org-captur
 The right-side window behaviour is implemented via
 =org-capture-mode-hook= calling =my/capture--show-right=, which splits
 the origin window and places the capture buffer on the right. This
-only fires when capture is started via =my/capture-idea=; generic
-=org-capture= is unaffected.
+only fires when capture is started via =my/org-capture-beside=
+(=000-core.el=), which the ideas, task (=F8=) and habit commands use;
+generic =org-capture= is unaffected.  The window it records is cleared
+when =org-capture= returns, whichever way (since 2026-11-26: a capture
+that failed before its buffer opened left it set, and the next capture
+from =C-c c= closed the other windows).
+
+Function: =my/org-capture-beside=, =my/capture--show-right= | Module: =modules/000-loader/000-core.el=, =modules/300-notes-core/306-capture.el=
 
 *On and off* (since 2026-10-22): =my/capture-mode= ([[#module-switch][A module's switch]])
 adds the template =j=, =C-c c=, the Capture column of =C-c n c=, the
 right-hand window and the two questions at =C-c C-c=, and removes them
 when turned off -- at once, without a restart.  The captures file and
-the commands stay.  The template is added to =org-capture-templates=
+the commands stay; =M-x my/capture-idea= then says the module is off
+(since 2026-11-26; Org's "No capture template referred to by "j"
+keys" before).  The template is added to =org-capture-templates=
 rather than set as the whole list, as it was until then: templates of
 other modules or of Customize are kept.
 

@@ -557,5 +557,27 @@ it filed it under the heading before it)."
                    (how-many "^\\*\\* T3$" (point-min) (point-max)))
                  2)))))
 
+(ert-deftest my/capture-test-off-says-so ()
+  "With the module off, C-c n c i says so instead of Org's missing
+template error, and leaves no window recorded (B6, 2026-11-26)."
+  (unwind-protect
+      (progn
+        (my/capture-mode -1)
+        (should-error (my/capture-idea) :type 'user-error)
+        (should-not my/capture-origin-window))
+    (my/capture-mode 1)))
+
+(ert-deftest my/capture-test-failed-capture-clears-window ()
+  "A capture that fails before its buffer opens leaves no window
+recorded, so the next capture of any template is not placed by it."
+  (my/capture-test--with-notes
+    (setq my/capture-origin-window nil)
+    (cl-letf (((symbol-function 'org-capture)
+               (lambda (&rest _) (error "No capture template"))))
+      (should-error (my/capture-idea))
+      (should-not my/capture-origin-window)
+      (should-error (my/org-capture-beside "zz"))
+      (should-not my/capture-origin-window))))
+
 (provide 'test-capture)
 ;;; test-capture.el ends here

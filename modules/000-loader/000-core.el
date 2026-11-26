@@ -1112,6 +1112,31 @@ name without its folder and extension when neither gives one.  Until
         (cons (if id (format "denote:%s" id) (format "file:%s" file))
               title)))))
 
+(declare-function org-capture "org-capture" (&optional goto keys))
+
+(defvar my/capture-origin-window nil
+  "Window selected when a capture was started by `my/org-capture-beside'.
+306-capture.el reads it in `org-capture-mode-hook' to put the capture
+buffer to the right of that window, and clears it.  Here, not in
+306-capture.el, since 2026-11-26: 437-tasks and 438-habits set it too,
+and they do not require that module.")
+
+(defun my/org-capture-beside (key)
+  "Run `org-capture' with the template of KEY, beside the selected window.
+Records the window in `my/capture-origin-window' for 306-capture.el,
+which opens the capture to its right; without that module org-capture
+places its own window.
+
+The record is cleared once `org-capture' returns, whichever way.  Until
+2026-11-26 each caller set it and only 306-capture's hook cleared it,
+so a capture that failed before its buffer opened -- a template gone
+with its module turned off -- left it set, and the next capture of any
+template closed the other windows (outside review of 2026-11-26, B6)."
+  (setq my/capture-origin-window (selected-window))
+  (unwind-protect
+      (org-capture nil key)
+    (setq my/capture-origin-window nil)))
+
 (defun my/completion-table-annotated (candidates annotations)
   "Return a completion table over CANDIDATES with ANNOTATIONS beside them.
 
