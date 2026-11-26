@@ -445,6 +445,14 @@ Function: =org-capture= (built-in)
 
 Promotes heading at point in captures file to a new Denote note.
 
+Two guards, checked before any question (since 2026-11-26):
+- In the captures file a top-level heading (=* Ideas=) is refused: it
+  holds the captures and is not one.  Point on it, or on the blank lines
+  below it, used to carry every capture into one note and delete them
+  all.
+- Outside the captures file the command still turns a heading into a
+  note, but asks first (=y=/=n=), because the heading is deleted there.
+
 A capture heading may hold material from several origins, gathered there
 by =C-c C-c= over successive captures. Each is carried across with its
 own =Source:= line, in capture order, and a line is written only when
@@ -454,7 +462,7 @@ ends with. See [[#capture-filing][Capture Filing]].
 *Warning:* destructive — deletes the original heading, no automatic undo.
 Commit captures.org before running on important entries.
 
-Function: =my/capture-promote-to-note= | Module: =modules/300-notes-core/306-capture.el=
+Function: =my/capture-promote-to-note=, =my/capture--promote-guard= | Module: =modules/300-notes-core/306-capture.el=
 
 ** C-c n f — Find / Search
 :PROPERTIES:
@@ -1839,7 +1847,8 @@ starting Emacs again undoes it, and the work is committed first
 (2026-10-28a).
 
 Not deletions, so not asked here: promoting a capture (the text moves
-into a note), extracting from the inbox (the text moves into a new
+into a note; a heading outside the captures file asks one key first,
+=my/capture--promote-guard=), extracting from the inbox (the text moves into a new
 note), rejecting an inbox note (it moves to =inbox-odrzucone/=).
 
 Function: =my/confirm-deletion-toggle-session=, =my/confirm-deletion-p= | Module: =modules/000-loader/000-core.el=

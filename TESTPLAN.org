@@ -645,6 +645,17 @@ first: on exit it still writes to the old places.
 - [ ] =M-x my/repo-docs-mode= off: the preview server stops and Export
       has no =r=; on again: =r= back.
 
+** R61. Capture promotion: the container refused, other notes asked [0/3]
+- [ ] =~/notes2=: open =journal/captures.org=, point on =* Ideas=,
+      =C-c n c m=: "Not promoted: "Ideas" holds the captures; put point
+      in one of them", no question before it, the file unchanged.  The
+      same with point on the blank line under =* Ideas=.
+- [ ] Point in a capture (=**=), =C-c n c m=: the title, keywords and
+      silo questions as before, the note made, the capture gone.
+- [ ] In a pks note, point on one of its headings, =C-c n c m=: "Not the
+      captures file: turn ... into a note and delete it here?"; =n=
+      leaves the note as it was.
+
 ** R60. A Hugo server stopped on purpose is not reported [0/4]
 - [ ] =C-c n x b v= on the blog site, then =C-c n x b s=: "Hugo server
       for blog stopped" in the echo area, and no =*Warnings*= buffer.

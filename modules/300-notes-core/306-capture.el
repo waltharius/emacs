@@ -758,6 +758,39 @@ Top-level capture headings are used directly."
               (point)))
            (t current-point)))))))
 
+(defun my/capture--in-captures-file-p ()
+  "Return non-nil when the current buffer visits `my-journal-captures'.
+An indirect buffer counts as the file of its base buffer."
+  (let ((file (buffer-file-name (buffer-base-buffer))))
+    (and file
+         (bound-and-true-p my-journal-captures)
+         (file-exists-p my-journal-captures)
+         (file-equal-p file my-journal-captures))))
+
+(defun my/capture--promote-guard (pos)
+  "Stop the promotion of the heading at POS unless it is one capture.
+
+In the captures file a top-level heading is not a capture but the
+container of captures (`Ideas').  Promoting it carried every capture
+into one note and deleted them all from the file, point on `* Ideas'
+or on the blank lines below it being enough (found 2026-11-26).  It is
+refused, before any question.
+
+Outside the captures file the command keeps working, since a heading
+of any note can become a note of its own; but it deletes the heading
+there, which nothing announced, so it asks first."
+  (let ((title (save-excursion
+                 (goto-char pos)
+                 (or (org-get-heading t t t t) ""))))
+    (if (my/capture--in-captures-file-p)
+        (when (= (save-excursion (goto-char pos) (org-outline-level)) 1)
+          (user-error "Not promoted: \"%s\" holds the captures; put point in one of them"
+                      title))
+      (unless (y-or-n-p
+               (format "Not the captures file: turn \"%s\" into a note and delete it here? "
+                       title))
+        (user-error "Not promoted")))))
+
 (defun my/capture--split-into-segments (body heading-source heading-captured)
   "Split BODY into an ordered list of (SOURCE-VALUE . TEXT).
 
@@ -833,6 +866,9 @@ Result contains :title :segments :beg :end.
   "Promote capture heading to a Denote note.
 
 Behavior:
+- In the captures file, refuse a top-level heading: it holds the
+  captures and is not one.  Outside it, ask before going on, since the
+  heading is deleted there (`my/capture--promote-guard').
 - Ask for title, tags, and preferred silo.
 - Search all silos for an existing note with the same #+title.
 - If none exists, create a new note in the chosen silo.
@@ -857,6 +893,7 @@ had."
         (org-back-to-heading t)
       (error (user-error "Not inside an org heading"))))
   (let* ((target-pos    (my/--capture-promote-target-point))
+         (_             (my/capture--promote-guard target-pos))
          (target-data   (my/--capture-heading-data-at target-pos))
          (heading-title (plist-get target-data :title))
          (title         (read-string "Note title: " heading-title))
