@@ -7212,10 +7212,12 @@ Only headings with text are offered as destinations — an unnamed capture
 was never given a subject and cannot serve as one.
 
 *Placement.* The fragment goes right after the last non-blank line of
-the destination's subtree, with no blank line in between, so a list
-item typed as a capture continues the list it is filed into. Numbering
-is not corrected: =C-u C-u C-c C-c= on the list renumbers and repairs
-it.
+the destination heading's own text -- before its first subheading when
+it has one (=my/capture--body-end=, since 2026-11-26; until then it
+landed at the end of the last subheading, so it belonged to that one)
+-- with no blank line in between, so a list item typed as a capture
+continues the list it is filed into. Numbering is not corrected:
+=C-u C-u C-c C-c= on the list renumbers and repairs it.
 
 ** The source-link question
 :PROPERTIES:
@@ -7257,9 +7259,10 @@ Duplicate detection compares the *bracket link*, not the whole line, so
 the same origin captured at two different times counts as one source.
 
 When filing under an existing heading, the new fragment's origin is
-compared with the last source recorded in the destination subtree
-(=my/capture--subtree-last-source=): the last =Source:= body line, or the
-heading's own =:SOURCE:= when there is none. On a match the =Source:=
+compared with the last source recorded in the destination heading's
+own text, where the fragment goes (=my/capture--subtree-last-source=):
+the last =Source:= line there, or the heading's own =:SOURCE:= when there
+is none.  A =Source:= line under a subheading does not count. On a match the =Source:=
 line is omitted and the text reads as a continuation.
 
 *Consequence of dropping links:* a fragment filed without a source is

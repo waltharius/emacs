@@ -645,6 +645,14 @@ first: on exit it still writes to the old places.
 - [ ] =M-x my/repo-docs-mode= off: the preview server stops and Export
       has no =r=; on again: =r= back.
 
+** R63. Filing a capture under a heading with a subheading [0/2]
+- [ ] =~/notes2=: under a capture heading =** Foo= with text, add a
+      subheading =*** Sub= with text of its own.  =C-c n c i= from any
+      note, write a line, =C-c C-c=, =TAB= to =Foo=, =RET=: the line is
+      at the end of Foo's own text, above =*** Sub=.
+- [ ] The same from the note Foo's =:SOURCE:= links to: no =Source:=
+      line is added; from another note, one is.
+
 ** R62. The source link of a capture [0/4]
 - [ ] In a pks note titled =Test [draft]=, =C-c n c i=: the capture
       buffer shows the link as one link, described =Test [draft]=;

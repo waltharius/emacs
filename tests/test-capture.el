@@ -17,6 +17,9 @@
 ;; a Markdown note named by its title, none from a buffer with no file;
 ;; `my/org-capture-origin' of 000-core.el, which 437-tasks shares.
 ;;
+;; Filing under an existing heading (since 2026-11-26): the text goes
+;; into the heading's own text, before its first subheading.
+;;
 ;; On real files in a temporary folder.  Not covered yet: the questions
 ;; at C-c C-c (TESTPLAN.org), the key and menu (weekly switch tests).
 ;;
@@ -187,25 +190,26 @@ is gone while the other stays."
 ;; THE SOURCE LINK OF A CAPTURE (C-c n c i)
 ;; ============================================================
 
-(defun my/capture-test--capture (text)
+(defun my/capture-test--capture (text &optional destination)
   "Capture TEXT from the current buffer with C-c n c i and file it.
-The link is kept (y) and the capture stays under its own untitled
-heading (empty answer).  Returns the number of minibuffer questions
-asked besides the destination, which should be none."
-  (let ((extra 0) (destination 0))
+The link is kept (y); DESTINATION is the answer to \"File under\", by
+default empty (the capture stays under its own untitled heading).
+Returns the number of minibuffer questions asked besides the
+destination, which should be none."
+  (let ((extra 0) (asked 0))
     (cl-letf (((symbol-function 'read-key) (lambda (&rest _) ?y))
               ((symbol-function 'read-string)
                (lambda (&rest _) (cl-incf extra) ""))
               ((symbol-function 'completing-read)
                (lambda (prompt &rest _)
                  (if (string-prefix-p "File under" prompt)
-                     (cl-incf destination)
-                   (cl-incf extra))
-                 "")))
+                     (progn (cl-incf asked) (or destination ""))
+                   (cl-incf extra)
+                   ""))))
       (my/capture-idea)
       (insert text)
       (org-capture-finalize))
-    (should (= destination 1))
+    (should (= asked 1))
     extra))
 
 (defun my/capture-test--source ()
@@ -274,6 +278,52 @@ no identifier, and a buffer with no file."
                      (cons (concat "file:" (expand-file-name "plain.txt" root)) "plain")))
       (with-temp-buffer
         (should-not (my/org-capture-origin))))))
+
+;; ============================================================
+;; FILING UNDER AN EXISTING HEADING
+;; ============================================================
+
+(ert-deftest my/capture-test-file-under-heading-with-child ()
+  "A heading with a subheading: the text goes at the end of the
+heading's own text, before the subheading, not under the subheading
+(until 2026-11-26).  The source line is compared with the heading's own
+last one, so the same note adds none."
+  (my/capture-test--with-notes
+    (let ((note (my/capture-test--write
+                 (expand-file-name "20261126T100003--a.org" my-notes-pks)
+                 "#+title: Alpha\n")))
+      (my/capture-test--write
+       my-journal-captures
+       (concat "#+title: Ideas\n\n* Ideas\n\n** Foo\n"
+               ":PROPERTIES:\n:SOURCE: [[denote:20261126T100003][Alpha]]\n:END:\n\n"
+               "First.\n\n*** Sub\n\nSource: [[denote:20261126T999999][Beta]]\n\nChild text.\n\n"
+               "** Other\n\nX.\n"))
+      (with-current-buffer (find-file-noselect note)
+        (my/capture-test--capture "Second." "Foo"))
+      (let ((text (my/capture-test--read my-journal-captures)))
+        (should (string-search "First.\nSecond.\n\n*** Sub" text))
+        (should (string-search "Child text.\n\n** Other" text))
+        (with-temp-buffer
+          (insert text)
+          (should (= (how-many "^Source:" (point-min) (point-max)) 1)))))))
+
+(ert-deftest my/capture-test-file-under-heading-without-child ()
+  "A heading with no subheading: the text goes directly below its last
+line, as before; a new source gets its own line."
+  (my/capture-test--with-notes
+    (let ((note (my/capture-test--write
+                 (expand-file-name "20261126T100004--b.org" my-notes-pks)
+                 "#+title: Beta\n")))
+      (my/capture-test--write
+       my-journal-captures
+       "#+title: Ideas\n\n* Ideas\n\n** Foo\n\n- one\n\n** Other\n\nX.\n")
+      (with-current-buffer (find-file-noselect note)
+        (my/capture-test--capture "- two" "Foo"))
+      (should (string-search
+               "- one\nSource: [[denote:20261126T100004][Beta]] — "
+               (my/capture-test--read my-journal-captures)))
+      (should (string-search "- two\n\n** Other"
+                             (my/capture-test--read my-journal-captures))))))
 
 (provide 'test-capture)
 ;;; test-capture.el ends here

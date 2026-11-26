@@ -433,15 +433,27 @@ an abort, a template other than the Ideas one, and a refile."
                                (my/capture--read-keep-source source))))
             (org-entry-delete (point) "SOURCE")))))))
 
-(defun my/capture--subtree-last-source (marker)
-  "Return the last source recorded in the subtree at MARKER, or nil.
-
-The last \"Source:\" body line when there is one, since that labels the
-text currently at the end of the subtree; otherwise the heading's own
-SOURCE property, which labels its first paragraph."
+(defun my/capture--body-end (marker)
+  "Return where the text of the heading at MARKER itself ends.
+Before its first subheading when it has one, else the end of its
+subtree.  A fragment filed under the heading goes here: text after a
+subheading belongs to that subheading, which is where it landed until
+2026-11-26."
   (save-excursion
     (goto-char marker)
-    (let ((end (save-excursion (org-end-of-subtree t t) (point)))
+    (min (save-excursion (org-end-of-subtree t t) (point))
+         (save-excursion (outline-next-heading) (point)))))
+
+(defun my/capture--subtree-last-source (marker)
+  "Return the last source recorded under the heading at MARKER, or nil.
+
+Its own text only, up to `my/capture--body-end', since that is where
+the next fragment goes.  The last \"Source:\" line there when there is
+one, since that labels the text a fragment would follow; otherwise the
+heading's own SOURCE property, which labels its first paragraph."
+  (save-excursion
+    (goto-char marker)
+    (let ((end (my/capture--body-end marker))
           (property (org-entry-get (point) "SOURCE"))
           last)
       (while (re-search-forward "^Source:[ \t]+\\(.+\\)$" end t)
@@ -530,14 +542,15 @@ where org-capture put it."
                    ;; the deletion below however the two regions are
                    ;; ordered in the file.
                    (delete-region entry entry-end)
-                   (goto-char destination)
-                   (goto-char (save-excursion (org-end-of-subtree t t) (point)))
+                   ;; The end of the heading's own text: before its
+                   ;; first subheading, if it has one.
+                   (goto-char (my/capture--body-end destination))
                    ;; Directly below the last non-blank line, no blank
                    ;; line in between: a list item typed as a capture
                    ;; continues the list it was filed into.  Numbering
                    ;; is left to `org-ctrl-c-ctrl-c' (C-u C-u C-c C-c
-                   ;; renumbers and repairs a list).  The text that
-                   ;; followed the subtree keeps its separation because
+                   ;; renumbers and repairs a list).  The heading or
+                   ;; text that follows keeps its separation because
                    ;; only the whitespace before point is skipped.
                    (skip-chars-backward " \t\n")
                    (end-of-line)
