@@ -643,24 +643,6 @@ to work with."
              (when (> count 1) (format "  [%d entries]" count)))
      'face 'completions-annotations)))
 
-(defun my/denote-hub--completion-table (candidates annotations)
-  "Return a completion table over CANDIDATES with ANNOTATIONS beside them.
-
-Two pieces of metadata do the work.  `identity' as the sort function
-keeps the given order, which is what puts `my/denote-hub-new-label'
-first and the hubs already listing the note next; without it the
-completion frontend files them alphabetically.  The annotation
-function reads ANNOTATIONS, a hash of candidate to text, and returns nil
-for candidates that have none."
-  (lambda (string predicate action)
-    (if (eq action 'metadata)
-        `(metadata
-          (display-sort-function . identity)
-          (cycle-sort-function . identity)
-          (annotation-function
-           . ,(lambda (candidate) (gethash candidate annotations))))
-      (complete-with-action action candidates string predicate))))
-
 (defun my/denote-hub--prompt-data (membership)
   "Return (CANDIDATES FILES ANNOTATIONS) for the hub prompt.
 
@@ -745,9 +727,11 @@ entry goes one blank line under it."
       (pcase-let* ((membership (my/denote-hub-membership file))
                    (`(,candidates ,files ,annotations)
                     (my/denote-hub--prompt-data membership))
+                   ;; The order of CANDIDATES is kept: new hub first,
+                   ;; then the hubs already listing the note (000-core).
                    (choice (completing-read
                             "HUB: "
-                            (my/denote-hub--completion-table candidates annotations)
+                            (my/completion-table-annotated candidates annotations)
                             nil t))
                    (hub (gethash choice files))
                    (entries (cdr (assoc hub membership))))

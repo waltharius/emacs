@@ -645,6 +645,18 @@ first: on exit it still writes to the old places.
 - [ ] =M-x my/repo-docs-mode= off: the preview server stops and Export
       has no =r=; on again: =r= back.
 
+** R66. Capture: headings holding the note noted, no blank line under an empty heading [0/4]
+- [ ] =~/notes2=: from a note already captured under =Foo= with its
+      link kept, =C-c n c i=, a line, =C-c C-c=, =y=: in the list =Foo=
+      reads "has a link to this note" (=[2]= and more for several);
+      headings without it have no note; the order is the file's.
+- [ ] The same with =n=: no heading has a note.
+- [ ] Title =T1=, a new name =Empty thread= typed: =** Empty thread=
+      with =*** T1= on the very next line.  Under a =**= with text the
+      blank line stays.
+- [ ] =C-c n i H= (add to hub) on a note already in a hub: that hub still
+      first after "new hub", with "already listed".
+
 ** R65. A titled capture: subheading, new heading, source spacing [4/4]
 - [X] =~/notes2=: =C-c n c i=, type =Test 1= on the =**= line and a line
       of text below, =C-c C-c=, =y=: the prompt reads =File «Test 1»

@@ -277,6 +277,47 @@ serve as a destination for another."
                  (push title headings))))))))
     (nreverse headings)))
 
+(defun my/capture--link-target (value)
+  "Return the target of the first bracket link in VALUE, or nil.
+\"denote:20261126T100000\" for \"[[denote:20261126T100000][Title]] — ...\":
+the description is left out, since a note renamed since the last
+capture keeps its identifier."
+  (when (and value (string-match "\\[\\[\\([^]]+\\)\\]" value))
+    (match-string 1 value)))
+
+(defun my/capture--link-annotations (target)
+  "Return a hash of capture heading to the note beside it in the prompt.
+Only headings under `Ideas' whose subtree already links to TARGET (a
+link target such as \"denote:20261126T100000\"): in a SOURCE property or
+a \"Source:\" line, the heading's own or a subheading's.  Shown as in the
+hub prompt of 333-denote-hubs.el, so that a thread already holding
+captures from the same note is seen while choosing, without a question
+of its own (decided with the owner 2026-11-26: a note may feed several
+threads, so the choice stays free)."
+  (let ((annotations (make-hash-table :test #'equal))
+        (link-re (concat "^\\(?:[ \t]*:SOURCE:[ \t]*\\|Source:[ \t]+\\)\\[\\["
+                         (regexp-quote target) "\\]")))
+    (when-let* ((buffer (my/capture--captures-buffer)))
+      (with-current-buffer buffer
+        (org-with-wide-buffer
+         (when-let* ((bounds (my/capture--ideas-bounds)))
+           (goto-char (car bounds))
+           (while (re-search-forward "^\\*\\* \\(.*\\)$" (cdr bounds) t)
+             (let* ((title (string-trim (match-string-no-properties 1)))
+                    (end (save-excursion (org-end-of-subtree t t) (point)))
+                    (count 0))
+               (save-excursion
+                 (while (re-search-forward link-re end t)
+                   (setq count (1+ count))))
+               (when (and (> count 0) (not (string-empty-p title)))
+                 (puthash title
+                          (propertize
+                           (concat "  has a link to this note"
+                                   (when (> count 1) (format "  [%d]" count)))
+                           'face 'completions-annotations)
+                          annotations))))))))
+    annotations))
+
 (defun my/capture--last-entry-position (bounds)
   "Return the position of the last level-2 heading within BOUNDS, or nil."
   (save-excursion
@@ -288,14 +329,16 @@ serve as a destination for another."
 
 (defvar vertico-preselect)
 
-(defun my/capture--read-destination (headings &optional title)
+(defun my/capture--read-destination (headings &optional title annotations)
   "Read where the capture being finalised should go.
 
 Returns one of HEADINGS to file it there, a new heading's name, or an
 empty string to leave the capture where org-capture put it.  TITLE, the
 capture's own headline when it was given one, is shown in the prompt:
 since 2026-11-26 a typed name no longer replaces it but becomes the
-heading above it, which the prompt has to say.
+heading above it, which the prompt has to say.  ANNOTATIONS, a hash
+from `my/capture--link-annotations', is shown beside the headings,
+which keep their order in the file.
 
 The prompt behaves like the keyword prompts in 205-notes.el, and for the
 same reason: with Vertico's own settings, RET submits the highlighted
@@ -324,7 +367,10 @@ key is installed: a heading may contain a comma."
             (format "File «%s» under (TAB for existing, text for a new heading, empty for none): "
                     title)
           "File under (TAB for existing, text for a new heading, empty for none): ")
-        headings nil nil)))))
+        (if annotations
+            (my/completion-table-annotated headings annotations)
+          headings)
+        nil nil)))))
 
 (defun my/capture--buffer-captured ()
   "Return the CAPTURED property of the capture entry in this buffer."
@@ -376,7 +422,15 @@ entry."
              (equal (org-capture-get :key) "j"))
     (let* ((headings (my/capture--existing-headings))
            (title    (my/capture--buffer-title))
-           (answer   (my/capture--read-destination headings title)))
+           ;; The link as kept by the question before this one: none
+           ;; when it was dropped, and so no note beside any heading.
+           (target   (my/capture--link-target
+                      (save-excursion
+                        (goto-char (point-min))
+                        (org-entry-get (point) "SOURCE"))))
+           (answer   (my/capture--read-destination
+                      headings title
+                      (and target (my/capture--link-annotations target)))))
       (cond
        ((member answer headings)
         (setq my/capture--attach-target answer
@@ -542,13 +596,21 @@ capture heading."
             (when source (concat "\nSource: " source))
             (unless (string-empty-p body) (concat "\n" body)))))
 
-(defun my/capture--insert-after-last-line (text separator)
-  "Insert TEXT after the last non-blank line before point, SEPARATOR first.
-The whitespace before point is skipped, so whatever follows keeps its
-separation; a file left without a final newline gets one."
+(defun my/capture--insert-after-last-line (text blank)
+  "Insert TEXT on a new line after the last non-blank line before point.
+With BLANK, one blank line goes between them -- unless that last line
+is a headline or the end of a drawer, that is a heading with no text
+under it (asked by the owner 2026-11-26: `** New thread' directly over
+`*** Test 2').  The whitespace before point is skipped, so whatever
+follows keeps its separation; a file left without a final newline gets
+one."
   (skip-chars-backward " \t\n")
   (end-of-line)
-  (insert separator text)
+  (let ((after-heading (save-excursion
+                         (beginning-of-line)
+                         (or (org-at-heading-p)
+                             (looking-at-p "[ \t]*:END:[ \t]*$")))))
+    (insert (if (and blank (not after-heading)) "\n\n" "\n") text))
   (when (eobp) (insert "\n")))
 
 (defun my/capture--attach-last-entry ()
@@ -617,7 +679,8 @@ where org-capture put it."
                    ;; Where the entry was: the end of Ideas.
                    (delete-region entry entry-end)
                    (goto-char entry)
-                   (insert "** " new-name "\n\n" text "\n")
+                   ;; No blank line: the new heading has no text.
+                   (insert "** " new-name "\n" text "\n")
                    (unless (eobp) (insert "\n"))
                    (save-buffer)
                    (message "✓ Filed as \"%s\" under the new heading \"%s\"" title new-name))
@@ -637,12 +700,12 @@ where org-capture put it."
                          ;; origin stands out.
                          (goto-char (my/capture--body-end destination))
                          (my/capture--insert-after-last-line
-                          text (if (string-prefix-p "Source:" text) "\n\n" "\n")))
+                          text (string-prefix-p "Source:" text)))
                      ;; A titled capture is a subheading, after the
                      ;; heading's other subheadings.
                      (goto-char destination)
                      (goto-char (save-excursion (org-end-of-subtree t t) (point)))
-                     (my/capture--insert-after-last-line text "\n\n"))
+                     (my/capture--insert-after-last-line text t))
                    (save-buffer)
                    (set-marker destination nil)
                    (message "✓ Filed under \"%s\"" target))))))))))))))

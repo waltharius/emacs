@@ -193,22 +193,26 @@ is gone while the other stays."
 (defvar my/capture-test--prompt nil
   "The \"File under\" prompt of the last `my/capture-test--capture'.")
 
-(defun my/capture-test--capture (text &optional destination title)
+(defvar my/capture-test--collection nil
+  "The completion collection of that prompt.")
+
+(defun my/capture-test--capture (text &optional destination title keep)
   "Capture TEXT from the current buffer with C-c n c i and file it.
-The link is kept (y); DESTINATION is the answer to \"File under\", by
+The link is kept (y) unless KEEP is the symbol `no'; DESTINATION is the answer to \"File under\", by
 default empty (the capture stays under its own heading).  TITLE, when
 given, is typed on the capture's `**' line first.  Returns the number
 of minibuffer questions asked besides the destination, which should be
 none."
   (let ((extra 0) (asked 0))
-    (cl-letf (((symbol-function 'read-key) (lambda (&rest _) ?y))
+    (cl-letf (((symbol-function 'read-key) (lambda (&rest _) (if (eq keep 'no) ?n ?y)))
               ((symbol-function 'read-string)
                (lambda (&rest _) (cl-incf extra) ""))
               ((symbol-function 'completing-read)
-               (lambda (prompt &rest _)
+               (lambda (prompt &optional collection &rest _)
                  (if (string-prefix-p "File " prompt)
                      (progn (cl-incf asked)
-                            (setq my/capture-test--prompt prompt)
+                            (setq my/capture-test--prompt prompt
+                                  my/capture-test--collection collection)
                             (or destination ""))
                    (cl-incf extra)
                    ""))))
@@ -402,7 +406,8 @@ name replaced the title."
         (my/capture-test--capture "test2" "New thread" "Test 2"))
       (let ((text (my/capture-test--read my-journal-captures)))
         (should (string-match-p
-                 (concat "X\\.\n\n\\*\\* New thread\n\n\\*\\*\\* Test 2\n"
+                 ;; No blank line under a heading with no text (2026-11-26f).
+                 (concat "X\\.\n\n\\*\\* New thread\n\\*\\*\\* Test 2\n"
                          "Source: \\[\\[denote:20261126T100007\\]\\[Epsilon\\]\\] — \\[[^]\n]+\\]\n"
                          "test2\n\\'")
                  text))
@@ -433,6 +438,64 @@ text directly below; the same origin again is not labelled."
                     ("[[denote:1][A]] — [d2]" . "\ntwo")
                     ("[[denote:2][B]] — [d3]" . "- three")))
                  "Source: [[denote:1][A]] — [d1]\none\n\ntwo\n\nSource: [[denote:2][B]] — [d3]\n- three\n")))
+
+(defun my/capture-test--annotation (heading)
+  "Return the note shown beside HEADING in the last \"File under\" prompt."
+  (let ((collection my/capture-test--collection))
+    (when (functionp collection)
+      (when-let* ((annotate (alist-get 'annotation-function
+                                       (cdr (funcall collection "" nil 'metadata)))))
+        (funcall annotate heading)))))
+
+(ert-deftest my/capture-test-no-blank-under-empty-heading ()
+  "Under a heading with no text (a drawer is not text), neither a titled
+capture nor an untitled one with a source line gets a blank line
+above it; under one with text both do."
+  (my/capture-test--with-notes
+    (let ((note (my/capture-test--write
+                 (expand-file-name "20261126T100009--g.org" my-notes-pks)
+                 "#+title: Eta\n")))
+      (my/capture-test--write
+       my-journal-captures
+       (concat "#+title: Ideas\n\n* Ideas\n\n** Empty\n\n"
+               "** Drawer only\n:PROPERTIES:\n:CAPTURED: [2026-11-26 Thu 10:00]\n:END:\n\n"
+               "** Texted\n\nSome text.\n"))
+      (with-current-buffer (find-file-noselect note)
+        (my/capture-test--capture "one" "Empty" "T1")
+        (my/capture-test--capture "two" "Drawer only")
+        (my/capture-test--capture "three" "Texted" "T3"))
+      (let ((text (my/capture-test--read my-journal-captures)))
+        (should (string-search "** Empty\n*** T1\nSource: " text))
+        (should (string-search ":END:\nSource: [[denote:20261126T100009][Eta]]" text))
+        (should (string-search "Some text.\n\n*** T3\nSource: " text))))))
+
+(ert-deftest my/capture-test-prompt-notes-headings-with-the-link ()
+  "Headings already linking to the note are noted in the prompt (a
+SOURCE of their own, a Source: line, a subheading's), in file order;
+none when the link was dropped."
+  (my/capture-test--with-notes
+    (let ((note (my/capture-test--write
+                 (expand-file-name "20261126T100010--h.org" my-notes-pks)
+                 "#+title: Theta\n")))
+      (my/capture-test--write
+       my-journal-captures
+       (concat "#+title: Ideas\n\n* Ideas\n\n"
+               "** Alpha\n\nNo link.\n\n"
+               "** Foo\n:PROPERTIES:\n:SOURCE: [[denote:20261126T100010][Old title]]\n:END:\n\nA.\n\n"
+               "Source: [[denote:20261126T100010][Theta]] — [2026-11-26 Thu 10:00]\nB.\n\n"
+               "** Bar\n\n*** Sub\nSource: [[denote:20261126T100010][Theta]] — [2026-11-26 Thu 11:00]\nC.\n"))
+      (with-current-buffer (find-file-noselect note)
+        (my/capture-test--capture "x" ""))
+      (should (equal (all-completions "" my/capture-test--collection)
+                     '("Alpha" "Foo" "Bar")))
+      (should-not (my/capture-test--annotation "Alpha"))
+      (should (string-search "has a link to this note  [2]"
+                             (my/capture-test--annotation "Foo")))
+      (should (string-search "has a link to this note"
+                             (my/capture-test--annotation "Bar")))
+      (with-current-buffer (find-file-noselect note)
+        (my/capture-test--capture "y" "" nil 'no))
+      (should-not (my/capture-test--annotation "Foo")))))
 
 (provide 'test-capture)
 ;;; test-capture.el ends here

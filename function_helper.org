@@ -7203,6 +7203,18 @@ its heading (the title became a paragraph), and a name typed for a
 titled capture replaced the title without a word.  Only level-2
 headings are offered, so a capture is never nested deeper than =***=.
 
+*Headings already holding this note* (since 2026-11-26).  When the link
+was kept (=y=), a heading whose subtree already links to the same note
+-- its =:SOURCE:=, a =Source:= line, a subheading's -- has a note beside
+it in the list: =has a link to this note=, with =[N]= for more than
+one.  Compared by the link's target (=denote:ID=), so a note renamed
+since still counts.  The list keeps the order of the file, and the
+choice stays free: a note may feed several threads.  The same
+mechanism as the hub prompt ([[#fn-my-denote-add-to-hub][Add to hub]]),
+=my/completion-table-annotated= in =000-core.el=.
+
+Function: =my/capture--link-annotations=, =my/completion-table-annotated= | Module: =modules/300-notes-core/306-capture.el=, =modules/000-loader/000-core.el=
+
 =RET= submits *what was typed*, not the highlighted candidate, so a new
 heading beginning like an existing one can be entered. =TAB= steps onto
 the list. This is the same behaviour as the tag prompts
@@ -7230,7 +7242,10 @@ continues the list it is filed into; a fragment opening with a new
 =Source:= line gets one blank line above it, so a new origin stands
 out. Numbering is not corrected: =C-u C-u C-c C-c= on the list
 renumbers and repairs it.  A titled capture goes after the heading's
-last subheading instead, one blank line above it.
+last subheading instead, one blank line above it.  Under a heading with
+no text at all (a drawer is not text) neither gets the blank line: a
+new =** name= takes its =*** title= on the very next line
+(since 2026-11-26).
 
 ** The source-link question
 :PROPERTIES:

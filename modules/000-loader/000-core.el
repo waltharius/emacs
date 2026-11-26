@@ -1112,6 +1112,24 @@ name without its folder and extension when neither gives one.  Until
         (cons (if id (format "denote:%s" id) (format "file:%s" file))
               title)))))
 
+(defun my/completion-table-annotated (candidates annotations)
+  "Return a completion table over CANDIDATES with ANNOTATIONS beside them.
+
+Two pieces of metadata do the work.  `identity' as the sort function
+keeps the given order; without it the completion frontend files the
+candidates alphabetically.  The annotation function reads ANNOTATIONS,
+a hash of candidate to text, and returns nil for candidates that have
+none.  Moved from 333-denote-hubs.el on 2026-11-26, when the capture
+prompt of 306-capture.el needed the same."
+  (lambda (string predicate action)
+    (if (eq action 'metadata)
+        `(metadata
+          (display-sort-function . identity)
+          (cycle-sort-function . identity)
+          (annotation-function
+           . ,(lambda (candidate) (gethash candidate annotations))))
+      (complete-with-action action candidates string predicate))))
+
 (defun my/settings--tree-options ()
   "Return every option in the MyPKS tree."
   (let (options)
