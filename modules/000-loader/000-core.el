@@ -1048,6 +1048,70 @@ in the template, such as \='(function my/x--target)."
                         (and (consp entry) (equal (nth 3 entry) target)))
                       org-capture-templates))))
 
+;; Two more things the capture templates of several modules share
+;; (306-capture, 437-tasks): text from outside a template taken
+;; literally, and a link to the note a capture was started from.  Both
+;; were in 437-tasks only until 2026-11-26, and 306-capture had its own
+;; link, written into the template as `[[%(id)][%(title)]]': a title
+;; ending in `]' broke it, and `%^{...}' in a title opened a prompt.
+
+(declare-function org-link-make-string "ol" (link &optional description))
+(declare-function org-collect-keywords "org" (keywords &optional unique directory))
+(declare-function denote-retrieve-filename-identifier "denote" (file))
+(declare-function denote-retrieve-title-or-filename "denote" (file type))
+(declare-function denote-filetype-heuristics "denote" (file))
+
+(defun my/org-capture-literal (text)
+  "Return TEXT with every `%' escaped for org-capture's template.
+Org's own escape, a backslash before `%' (`org-capture-escaped-%').
+Backslashes already before a `%' are doubled first, so that they stay
+as they were.
+
+For a template string, or one a template function returns: Org
+expands it after, so `%(...)', `%a' or `%^{...}' in a note's title or
+a typed task would otherwise be evaluated or replaced.  Not for the
+value of a `%(...)' inside a template, which Org expands only
+partially: the backslashes before a plain `%' would stay."
+  (replace-regexp-in-string
+   "\\(\\\\*\\)%"
+   (lambda (match)
+     (let ((backslashes (substring match 0 -1)))
+       (concat backslashes backslashes "\\%")))
+   text t t))
+
+(defun my/org-capture-origin (&optional buffer)
+  "Return (LINK . TITLE) for the file BUFFER visits, or nil.
+BUFFER defaults to the current one.
+
+A denote link when the file has a Denote identifier, a file link
+otherwise, and nil for a buffer with no file: a link to nowhere is
+worse than no link, because it looks like it should work.
+
+TITLE is the `#+title:' of an Org buffer as it stands, unsaved edits
+included; for other files Denote's title of the file (the front matter
+of a Markdown or text note, else the title in its name), and the file's
+name without its folder and extension when neither gives one.  Until
+2026-11-26 a Markdown note was named by its whole file name."
+  (with-current-buffer (or buffer (current-buffer))
+    (when-let* ((file (buffer-file-name)))
+      (let* ((id (when (fboundp 'denote-retrieve-filename-identifier)
+                   (ignore-errors (denote-retrieve-filename-identifier file))))
+             (nonempty (lambda (s) (and (stringp s) (not (string-empty-p (string-trim s)))
+                                        (string-trim s))))
+             (title (or (when (derived-mode-p 'org-mode)
+                          (funcall nonempty
+                                   (ignore-errors
+                                     (cadar (org-collect-keywords '("title"))))))
+                        (when (and (fboundp 'denote-retrieve-title-or-filename)
+                                   (fboundp 'denote-filetype-heuristics))
+                          (funcall nonempty
+                                   (ignore-errors
+                                     (denote-retrieve-title-or-filename
+                                      file (denote-filetype-heuristics file)))))
+                        (file-name-base file))))
+        (cons (if id (format "denote:%s" id) (format "file:%s" file))
+              title)))))
+
 (defun my/settings--tree-options ()
   "Return every option in the MyPKS tree."
   (let (options)

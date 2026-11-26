@@ -1,6 +1,6 @@
 ;;; test-capture.el --- ERT tests for the ideas capture and its promotion of 306-capture -*- lexical-binding: t; -*-
 
-;; Tests: 306-capture
+;; Tests: 306-capture 000-core
 
 ;;; Commentary:
 
@@ -12,6 +12,10 @@
 ;; Promotion (`my/capture-promote-to-note', since 2026-11-26): the
 ;; container heading of the captures file is refused, a heading outside
 ;; that file asks first, and a capture is promoted as before.
+;;
+;; The SOURCE link (since 2026-11-26): made by Org and taken literally,
+;; a Markdown note named by its title, none from a buffer with no file;
+;; `my/org-capture-origin' of 000-core.el, which 437-tasks shares.
 ;;
 ;; On real files in a temporary folder.  Not covered yet: the questions
 ;; at C-c C-c (TESTPLAN.org), the key and menu (weekly switch tests).
@@ -178,6 +182,98 @@ is gone while the other stays."
     (let ((left (my/capture-test--read my-journal-captures)))
       (should-not (string-search "** One" left))
       (should (string-search "** Two" left)))))
+
+;; ============================================================
+;; THE SOURCE LINK OF A CAPTURE (C-c n c i)
+;; ============================================================
+
+(defun my/capture-test--capture (text)
+  "Capture TEXT from the current buffer with C-c n c i and file it.
+The link is kept (y) and the capture stays under its own untitled
+heading (empty answer).  Returns the number of minibuffer questions
+asked besides the destination, which should be none."
+  (let ((extra 0) (destination 0))
+    (cl-letf (((symbol-function 'read-key) (lambda (&rest _) ?y))
+              ((symbol-function 'read-string)
+               (lambda (&rest _) (cl-incf extra) ""))
+              ((symbol-function 'completing-read)
+               (lambda (prompt &rest _)
+                 (if (string-prefix-p "File under" prompt)
+                     (cl-incf destination)
+                   (cl-incf extra))
+                 "")))
+      (my/capture-idea)
+      (insert text)
+      (org-capture-finalize))
+    (should (= destination 1))
+    extra))
+
+(defun my/capture-test--source ()
+  "Return the SOURCE property of the last capture, or nil."
+  (with-current-buffer (find-file-noselect my-journal-captures)
+    (revert-buffer t t t)
+    (org-mode)
+    (goto-char (point-max))
+    (re-search-backward "^\\*\\* ")
+    (org-entry-get (point) "SOURCE")))
+
+(ert-deftest my/capture-test-source-link-literal ()
+  "A title ending in `]', holding `%^{...}', `%(...)' and `%U': the link
+is whole, its description the title, no prompt opens and nothing is
+evaluated (until 2026-11-26 the link ended early and `%^{x}' prompted)."
+  (my/capture-test--with-notes
+    (let* ((evaluated nil)
+           (title "Kant 50%U %^{x} %(setq evaluated t) [KrV]")
+           (note (my/capture-test--write
+                  (expand-file-name "20261126T100000--kant.org" my-notes-pks)
+                  (format "#+title: %s\n" title))))
+      (ignore evaluated)
+      (with-current-buffer (find-file-noselect note)
+        (should (= (my/capture-test--capture "A thought.") 0)))
+      (should-not evaluated)
+      (should (equal (my/capture-test--source)
+                     (org-link-make-string "denote:20261126T100000" title))))))
+
+(ert-deftest my/capture-test-source-markdown-title ()
+  "A Markdown note is named by the title in its front matter, not by
+its whole file name."
+  (my/capture-test--with-notes
+    (let ((note (my/capture-test--write
+                 (expand-file-name "20261126T100001--markdown-note__tag.md" my-notes-pks)
+                 "---\ntitle:      \"Markdown note\"\n---\n\nText.\n")))
+      (with-current-buffer (find-file-noselect note)
+        (my/capture-test--capture "A thought."))
+      (should (equal (my/capture-test--source)
+                     "[[denote:20261126T100001][Markdown note]]")))))
+
+(ert-deftest my/capture-test-source-none-without-file ()
+  "From a buffer with no file: no SOURCE at all, so no link question."
+  (my/capture-test--with-notes
+    (with-temp-buffer
+      (org-mode)
+      (cl-letf (((symbol-function 'read-key)
+                 (lambda (&rest _) (error "Asked about the link")))
+                ((symbol-function 'completing-read) (lambda (&rest _) "")))
+        (my/capture-idea)
+        (insert "From nowhere.")
+        (org-capture-finalize)))
+    (should-not (my/capture-test--source))
+    (should (string-search "From nowhere." (my/capture-test--read my-journal-captures)))))
+
+(ert-deftest my/capture-test-origin-of-buffer ()
+  "`my/org-capture-origin' (000-core.el): a Denote Org note, a file with
+no identifier, and a buffer with no file."
+  (my/capture-test--with-notes
+    (let ((note (my/capture-test--write
+                 (expand-file-name "20261126T100002--a.org" my-notes-pks)
+                 "#+title: A note\n"))
+          (plain (my/capture-test--write (expand-file-name "plain.txt" root) "x\n")))
+      (should (equal (my/org-capture-origin (find-file-noselect note))
+                     '("denote:20261126T100002" . "A note")))
+      (should (equal (my/org-capture-origin (find-file-noselect plain))
+                     (cons (concat "file:" (expand-file-name "plain.txt" root)) "plain")))
+      (with-temp-buffer
+        (should-not (my/org-capture-origin))))))
 
 (provide 'test-capture)
 ;;; test-capture.el ends here

@@ -3576,7 +3576,7 @@ The echo area then names the file and heading the task went to.
 
 The task as typed and the title of the note it came from go into the
 capture literally: =%(...)=, =%a=, =%t= in them are text, never
-org-capture escapes (=my/tasks--literal=), and the =SOURCE= link is
+org-capture escapes (=my/org-capture-literal=, 000-core.el), and the =SOURCE= link is
 made by Org's =org-link-make-string=.  The task lands under the
 top-level heading of that name, never under a task with the same words.
 
@@ -5237,6 +5237,25 @@ Function: =my/csl-apply=, =my/csl-check-setup= | Module: =modules/400-notes-exte
 Captures land in the file defined by =my-journal-captures= (variable
 in =000-core.el=). Template =j= creates an entry under =* Ideas= with a
 =:SOURCE:= property linking back to the originating note.
+
+*The link* (since 2026-11-26).  The template is a function,
+=my/capture--template-string=, which Org calls while the buffer the
+capture starts in is still current.  The link is
+=my/org-capture-origin= of that buffer, made by Org's
+=org-link-make-string= and put in through =my/org-capture-literal=, both
+in =000-core.el= and shared with the task capture of =437-tasks.el=:
+- a title ending in =]= (=Kant [KrV]=) gives a whole link; written as
+  =[[%(id)][%(title)]]= until then, it closed the link early;
+- =%^{...}=, =%(...)=, =%U= in a title stay text; =%^{...}= used to open
+  a prompt and vanish from the title;
+- a Denote note's identifier gives a =denote:= link, another file a
+  =file:= link, a buffer with no file no =:SOURCE:= at all;
+- the description is the =#+title:= of an Org buffer as it stands, the
+  title Denote reads for other notes (the front matter of a Markdown
+  note, where the whole file name was shown until then), else the file
+  name without folder and extension.
+
+Function: =my/capture--template-string=, =my/org-capture-origin=, =my/org-capture-literal= | Module: =modules/300-notes-core/306-capture.el=, =modules/000-loader/000-core.el=
 
 The right-side window behaviour is implemented via
 =org-capture-mode-hook= calling =my/capture--show-right=, which splits
@@ -7205,15 +7224,16 @@ it.
 
 : Keep source link to «Title»? (y/N)
 
-The template always writes a =:SOURCE:= property, so the origin is
-visible while writing. At =C-c C-c= =y= keeps it; =n=, =RET= and any
+The template writes a =:SOURCE:= property whenever the capture starts
+in a buffer visiting a file, so the origin is visible while writing. At =C-c C-c= =y= keeps it; =n=, =RET= and any
 other key drop it. Most captures are thoughts that merely occurred
 while some note was open, and a link to that note is noise in
 captures.org and, after promotion, in the note. =read-key= is used
 rather than =y-or-n-p=, which has no default answer.
 
-A capture started from a buffer visiting no file has no real link (the
-template writes =Untitled=) and loses the property without a question.
+A capture started from a buffer visiting no file gets no =:SOURCE:= at
+all, and so no question (until 2026-11-26 the template wrote a link to
+=Untitled= and dropped it here).
 =my/capture-source-link-default= set to =t= makes =RET= keep the link
 instead. The question is skipped on abort, refile and non-Ideas
 templates, exactly like the destination prompt, and runs before it

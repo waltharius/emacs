@@ -93,45 +93,6 @@ started via `my/capture-idea', not the generic org-capture menu)."
 ;; Added and removed by `my/capture-mode' (ON AND OFF, at the end).
 
 ;; ============================================================
-;; HELPER: Get #+title: from ORIGINAL buffer
-;; ============================================================
-
-(defun my/get-capture-origin-title ()
-  "Get #+title: from the buffer where capture was initiated."
-  (let ((orig-buf (org-capture-get :original-buffer)))
-    (if orig-buf
-        (with-current-buffer orig-buf
-          (condition-case nil
-              (or (when (eq major-mode 'org-mode)
-                    (cadar (org-collect-keywords '("title"))))
-                  (when (buffer-file-name)
-                    (file-name-base (buffer-file-name)))
-                  (buffer-name)
-                  "Untitled")
-            (error "Untitled")))
-      "Untitled")))
-
-;; ============================================================
-;; HELPER: Get denote: link from ORIGINAL buffer
-;; ============================================================
-
-(defun my/get-capture-origin-id ()
-  "Get denote: link from the buffer where capture was initiated."
-  (let ((orig-buf (org-capture-get :original-buffer)))
-    (if orig-buf
-        (with-current-buffer orig-buf
-          (condition-case nil
-              (let ((file-path (buffer-file-name)))
-                (if file-path
-                    (let ((id (denote-retrieve-filename-identifier file-path)))
-                      (if id
-                          (format "denote:%s" id)
-                        (format "file:%s" file-path)))
-                  "Untitled"))
-            (error "Untitled")))
-      "Untitled")))
-
-;; ============================================================
 ;; ORG-CAPTURE: Templates
 ;; ============================================================
 
@@ -149,10 +110,31 @@ the file is made by the first capture instead."
         (insert "#+filetags: :captures:\n\n")
         (insert "* Ideas\n\n")))))
 
+(defun my/capture--template-string ()
+  "Return the Ideas capture template for the buffer capture starts in.
+
+Org calls this before it switches buffers, so the current buffer is
+the one the capture comes from.  The SOURCE line is there only when
+that buffer visits a file (`my/org-capture-origin').
+
+The link is made by Org's `org-link-make-string' and goes in through
+`my/org-capture-literal'.  Until 2026-11-26 the template was
+`[[%(id)][%(title)]]': a title ending in `]' (\"Kant [KrV]\") closed
+the link early, and Org, expanding the template after the title was in,
+took `%^{...}' in a title for a prompt.  A buffer with no file gave a
+link to \"Untitled\", removed again at C-c C-c."
+  (let ((origin (my/org-capture-origin)))
+    (concat "* \n:PROPERTIES:"
+            (when origin
+              (concat "\n:SOURCE: "
+                      (my/org-capture-literal
+                       (org-link-make-string (car origin) (cdr origin)))))
+            "\n:CAPTURED: %U\n:END:\n\n%?")))
+
 (defconst my/capture--template
   '("j" "Ideas capture" entry
     (file+headline my-journal-captures "Ideas")
-    "* \n:PROPERTIES:\n:SOURCE: [[%(my/get-capture-origin-id)][%(my/get-capture-origin-title)]]\n:CAPTURED: %U\n:END:\n\n%?"
+    (function my/capture--template-string)
     :empty-lines 1
     :prepend nil)
   "The Ideas capture template, added and removed by `my/capture-mode'.
@@ -392,7 +374,8 @@ entry."
 ;; thoughts that merely happened to occur while some note was open, and
 ;; a link to that note is noise in captures.org and, after promotion, in
 ;; the note.  A capture started from a buffer that visits no file has
-;; nothing to link to and loses the property without a question.
+;; nothing to link to: since 2026-11-26 it gets no SOURCE at all, and so
+;; no question.
 
 (defgroup my/capture nil
   "Ideas capture into `my-journal-captures'."
@@ -407,8 +390,9 @@ nil (the default) makes RET, and any key other than y or n, drop it."
 
 (defun my/capture--source-real-p (source)
   "Return non-nil when SOURCE links to an actual file or Denote note.
-The template falls back to the literal \"Untitled\" when the origin
-buffer visits no file, which produces a link to nowhere."
+Until 2026-11-26 the template fell back to the literal \"Untitled\"
+when the origin buffer visited no file, a link to nowhere; captures
+still open from before then can carry one."
   (and source
        (string-match-p "\\[\\[\\(?:denote\\|file\\):" source)))
 

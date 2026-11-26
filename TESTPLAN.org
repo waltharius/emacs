@@ -645,6 +645,18 @@ first: on exit it still writes to the old places.
 - [ ] =M-x my/repo-docs-mode= off: the preview server stops and Export
       has no =r=; on again: =r= back.
 
+** R62. The source link of a capture [0/4]
+- [ ] In a pks note titled =Test [draft]=, =C-c n c i=: the capture
+      buffer shows the link as one link, described =Test [draft]=;
+      =C-c C-o= on it opens the note.
+- [ ] Title changed to =50%U and %^{x}= (saved), =C-c n c i=: no
+      prompt opens; the description reads =50%U and %^{x}=.
+- [ ] In a Markdown note, =C-c n c i=: the description is the note's
+      title, not its file name.
+- [ ] From =*scratch*=, =C-c n c i=: no =:SOURCE:= line; =C-c C-c=
+      asks only "File under".  =f8= (a task) from the Markdown note:
+      its =:SOURCE:= names the title too.
+
 ** R61. Capture promotion: the container refused, other notes asked [0/3]
 - [ ] =~/notes2=: open =journal/captures.org=, point on =* Ideas=,
       =C-c n c m=: "Not promoted: "Ideas" holds the captures; put point

@@ -189,12 +189,12 @@ title ending in `]' gives a whole link."
                                inbox))))))
 
 (ert-deftest my/tasks-test-literal ()
-  "The escape itself: every `%' gets one backslash, and backslashes
+  "The escape itself (in 000-core.el since 2026-11-26): every `%' gets one backslash, and backslashes
 already before it are doubled, as `org-capture-escaped-%' expects."
-  (should (equal (my/tasks--literal "no percent") "no percent"))
-  (should (equal (my/tasks--literal "50% and %a") "50\\% and \\%a"))
-  (should (equal (my/tasks--literal "a\\%b") "a\\\\\\%b"))
-  (should (equal (my/tasks--literal "a\\b%") "a\\b\\%")))
+  (should (equal (my/org-capture-literal "no percent") "no percent"))
+  (should (equal (my/org-capture-literal "50% and %a") "50\\% and \\%a"))
+  (should (equal (my/org-capture-literal "a\\%b") "a\\\\\\%b"))
+  (should (equal (my/org-capture-literal "a\\b%") "a\\b\\%")))
 
 (ert-deftest my/tasks-test-read-date ()
   "Date answers: none is no date; a fixed answer is that day, counted

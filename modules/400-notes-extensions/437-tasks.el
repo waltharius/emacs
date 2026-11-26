@@ -374,16 +374,11 @@ where the repetition comes from."
 A denote link when the file has an identifier, a file link otherwise,
 and nothing at all for a buffer with no file -- a link to nowhere is
 worse than no link, because it looks like it should work."
-  (let ((file (buffer-file-name)))
-    (when (and file my/tasks-record-source)
-      (let* ((id (when (fboundp 'denote-retrieve-filename-identifier)
-                   (ignore-errors (denote-retrieve-filename-identifier file))))
-             (title (or (when (derived-mode-p 'org-mode)
-                          (ignore-errors
-                            (cadar (org-collect-keywords '("title")))))
-                        (file-name-base file))))
-        (cons (if id (format "denote:%s" id) (format "file:%s" file))
-              title)))))
+  ;; `my/org-capture-origin' (000-core.el) since 2026-11-26, shared with
+  ;; 306-capture; it also names a Markdown note by its title rather than
+  ;; its whole file name.
+  (when my/tasks-record-source
+    (my/org-capture-origin)))
 
 ;; ============================================================
 ;; THE TEMPLATE
@@ -394,24 +389,13 @@ worse than no link, because it looks like it should work."
 ;; whose results are concatenated by org-capture.
 ;;
 ;; Text from outside the template -- the task as typed, a note's title --
-;; goes in through `my/tasks--literal', so that org-capture takes it
+;; goes in through `my/org-capture-literal' (000-core.el, shared with
+;; 306-capture since 2026-11-26), so that org-capture takes it
 ;; literally.  Until 2026-10-24 a note title or a typed task holding
 ;; `%(...)' had that expression evaluated as Lisp when the task was
 ;; captured, and `%a', `%c', `%t' were replaced (found by the tests of
 ;; this module).  Titles come also from Readwise and imported notes,
 ;; text this configuration did not write.
-
-(defun my/tasks--literal (text)
-  "Return TEXT with every `%' escaped for org-capture's template.
-Org's own escape, a backslash before `%' (`org-capture-escaped-%').
-Backslashes already before a `%' are doubled first, so that they stay
-as they were."
-  (replace-regexp-in-string
-   "\\(\\\\*\\)%"
-   (lambda (match)
-     (let ((backslashes (substring match 0 -1)))
-       (concat backslashes backslashes "\\%")))
-   text t t))
 
 (defun my/tasks--timestamp ()
   "Return an inactive Org timestamp for now."
@@ -431,7 +415,7 @@ as they were."
           "\n:CREATED:  " (my/tasks--timestamp)
           (when my/tasks--origin
             (concat "\n:SOURCE:   "
-                    (my/tasks--literal
+                    (my/org-capture-literal
                      ;; Org's own link maker: a title ending in `]' ends
                      ;; the link early when written into it as it is.
                      (org-link-make-string (car my/tasks--origin)
@@ -440,7 +424,7 @@ as they were."
 
 (defun my/tasks--capture-template ()
   "Return the capture template for the pending task."
-  (concat "* TODO " (my/tasks--literal (or my/tasks--headline ""))
+  (concat "* TODO " (my/org-capture-literal (or my/tasks--headline ""))
           (my/tasks--date-line)
           (my/tasks--properties)
           "\n%?"))
