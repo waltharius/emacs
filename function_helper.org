@@ -423,9 +423,14 @@ Function: =my/denote-linked-note= | Module: =modules/200-foundation/205-notes.el
 Fires the Ideas capture template (=i=, =my/capture-key=) directly, no menu. Opens capture buffer to
 the right of current window. Records =:SOURCE:= property automatically.
 
-Confirming with =C-c C-c= asks which existing capture heading the entry
-belongs to — see [[#capture-filing][Capture Filing]]. The default is to keep it as a new
-heading, so a plain =RET= at the prompt behaves as before.
+Confirming with =C-c C-c= asks two questions: whether to keep the link
+to the note the capture started in ([[#capture-source-link][The
+source-link question]]), then where the entry goes -- an existing
+heading, a new one, or none ([[#capture-filing][Capture Filing]]).  A
+title typed on the entry's =**= line makes it a subheading of the
+heading chosen.
+
+With the module off the command says so (=C-c n , m= turns it on).
 
 Function: =my/capture-idea= | Module: =modules/300-notes-core/306-capture.el=
 

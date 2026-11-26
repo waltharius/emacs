@@ -339,7 +339,7 @@ startup. Optional ones can be removed.
 | `205-notes.el` | required | Journal (today and backdated), plain notes, essays, linked notes, silo moves, the shared keyword prompt, week-day link lists. |
 | `405b-journal-metrics.el` | optional | Structured daily metrics as front-matter keywords. |
 | `405c-journal-places.el` | optional | The place a journal day was spent, as a `#+place:` keyword, with the places used so far offered in the order of last visit. |
-| `306-capture.el` | required | Idea capture that records where it came from, and promotion to a full note. |
+| `306-capture.el` | optional | Idea capture that records where it came from, files into threads, and promotion to a full note. |
 | `419-philosophy-notes.el` | required | Five note types: literatura, pojęcie, myśliciel, problem, mapa. |
 | `420-transclusion.el` | required | `org-transclusion` wizard and live-sync editing. |
 | `422-zettelkasten.el` | required | Folgezettel sequences via `denote-sequence`, scoped to `pks/`. |
@@ -585,9 +585,23 @@ the pair uses them.
 
 ### Capture (`C-c n c i`)
 
-Appends to `~/notes/journal/captures.org` under `* Ideas`, recording
-the note it was captured from and when. `C-c n c m` promotes an entry
-to a full Denote note, carrying the source line across.
+Opens a capture buffer to the right of the current note and files the
+entry into `~/notes/journal/captures.org` under `* Ideas`. The template
+records the note it was started from and when; `C-c C-c` asks whether
+to keep that link (`y`, default no), then where the entry goes:
+
+- `TAB` onto an existing heading, `RET`: the text joins that thread. A
+  `Source:` line marks a new origin; headings that already hold a link
+  to the same note say so in the list.
+- a new name, `RET`: a new heading.
+- empty, `RET`: the entry stays a heading of its own.
+
+A title typed on the entry's `**` line makes it a subheading (`***`) of
+the heading chosen, or joins a subheading of that title already there.
+`C-c n c m` promotes an entry to a full Denote note in a silo of your
+choice, carrying the source lines across. In the generic `C-c c` menu
+the template is under `i` (`my/capture-key`). The module is optional:
+`C-c n , m` turns it off and on without a restart.
 
 ---
 
