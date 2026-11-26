@@ -645,7 +645,8 @@ first: on exit it still writes to the old places.
 - [ ] =M-x my/repo-docs-mode= off: the preview server stops and Export
       has no =r=; on again: =r= back.
 
-** R63. Filing a capture under a heading with a subheading [0/2]
+** R63. Filing
+a capture under a heading with a subheading [0/2]
 - [ ] =~/notes2=: under a capture heading =** Foo= with text, add a
       subheading =*** Sub= with text of its own.  =C-c n c i= from any
       note, write a line, =C-c C-c=, =TAB= to =Foo=, =RET=: the line is
@@ -653,26 +654,26 @@ first: on exit it still writes to the old places.
 - [ ] The same from the note Foo's =:SOURCE:= links to: no =Source:=
       line is added; from another note, one is.
 
-** R62. The source link of a capture [0/4]
-- [ ] In a pks note titled =Test [draft]=, =C-c n c i=: the capture
+** R62. The source link of a capture [4/4]
+- [X] In a pks note titled =Test [draft]=, =C-c n c i=: the capture
       buffer shows the link as one link, described =Test [draft]=;
       =C-c C-o= on it opens the note.
-- [ ] Title changed to =50%U and %^{x}= (saved), =C-c n c i=: no
+- [X] Title changed to =50%U and %^{x}= (saved), =C-c n c i=: no
       prompt opens; the description reads =50%U and %^{x}=.
-- [ ] In a Markdown note, =C-c n c i=: the description is the note's
+- [X] In a Markdown note, =C-c n c i=: the description is the note's
       title, not its file name.
-- [ ] From =*scratch*=, =C-c n c i=: no =:SOURCE:= line; =C-c C-c=
+- [X] From =*scratch*=, =C-c n c i=: no =:SOURCE:= line; =C-c C-c=
       asks only "File under".  =f8= (a task) from the Markdown note:
       its =:SOURCE:= names the title too.
 
-** R61. Capture promotion: the container refused, other notes asked [0/3]
-- [ ] =~/notes2=: open =journal/captures.org=, point on =* Ideas=,
+** R61. Capture promotion: the container refused, other notes asked [3/3]
+- [X] =~/notes2=: open =journal/captures.org=, point on =* Ideas=,
       =C-c n c m=: "Not promoted: "Ideas" holds the captures; put point
       in one of them", no question before it, the file unchanged.  The
       same with point on the blank line under =* Ideas=.
-- [ ] Point in a capture (=**=), =C-c n c m=: the title, keywords and
+- [X] Point in a capture (=**=), =C-c n c m=: the title, keywords and
       silo questions as before, the note made, the capture gone.
-- [ ] In a pks note, point on one of its headings, =C-c n c m=: "Not the
+- [X] In a pks note, point on one of its headings, =C-c n c m=: "Not the
       captures file: turn ... into a note and delete it here?"; =n=
       leaves the note as it was.
 
