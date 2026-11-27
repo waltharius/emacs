@@ -704,5 +704,70 @@ so neither breaks captures.org.  Nothing without a selection."
                    (how-many "^#\\+begin_quote" (point-min) (point-max)))
                  1)))))
 
+(defun my/capture-test--from-heading (note-text keep)
+  "Capture from the second line under \"* Heading A\" of a note holding
+NOTE-TEXT, KEEP being y or n at the link question.  Returns the note's
+file name."
+  (let* ((file (expand-file-name "20261127T100001--h.org" my-notes-pks))
+         (old (find-buffer-visiting file)))
+    ;; A buffer still visiting the file would make Emacs ask whether to
+    ;; reread it.
+    (when old
+      (with-current-buffer old (set-buffer-modified-p nil))
+      (kill-buffer old))
+    (my/capture-test--write file note-text)
+    (with-current-buffer (find-file-noselect file)
+      (org-mode)
+      (goto-char (point-min))
+      (re-search-forward "^Under A")
+      (my/capture-test--capture "From a heading." "" nil keep))
+    file))
+
+(ert-deftest my/capture-test-link-to-heading-made-when-kept ()
+  "Under a heading, a kept link points to the heading by a CUSTOM_ID
+Denote gives it, described \"Title::Heading\"; the note is saved with
+the identifier.  A dropped link leaves the note untouched."
+  (my/capture-test--with-notes
+    (let* ((text "#+title: Omicron\n\n* Heading A\n\nUnder A.\n")
+           (note (my/capture-test--from-heading text 'no)))
+      (should (equal (my/capture-test--read note) text))
+      (my/capture-test--from-heading text nil)
+      (let ((source (my/capture-test--source))
+            (saved (my/capture-test--read note)))
+        (should (string-match ":CUSTOM_ID: *\\(h:[^ \n]+\\)" saved))
+        (should (equal source
+                       (format "[[denote:20261127T100001::#%s][Omicron::Heading A]]"
+                               (match-string 1 saved))))))))
+
+(ert-deftest my/capture-test-link-to-heading-existing-id-and-context ()
+  "A heading with a CUSTOM_ID is linked by it at once; `context' links
+the heading by its text and changes nothing in the note; before the
+first heading, the note."
+  (my/capture-test--with-notes
+    (let ((text "#+title: Pi\n\n* Heading A\n:PROPERTIES:\n:CUSTOM_ID: h:fixed\n:END:\n\nUnder A.\n"))
+      (my/capture-test--from-heading text nil)
+      (should (equal (my/capture-test--source)
+                     "[[denote:20261127T100001::#h:fixed][Pi::Heading A]]")))
+    (let ((text "#+title: Rho\n\n* Heading A\n\nUnder A.\n")
+          (my/capture-link-to-heading 'context))
+      (should (equal (my/capture-test--read (my/capture-test--from-heading text nil)) text))
+      (should (equal (my/capture-test--source)
+                     "[[denote:20261127T100001::*Heading A][Rho::Heading A]]")))
+    (let ((note (my/capture-test--write
+                 (expand-file-name "20261127T100002--top.org" my-notes-pks)
+                 "#+title: Sigma\n\nBefore any heading.\n\n* Heading A\n")))
+      (with-current-buffer (find-file-noselect note)
+        (org-mode)
+        (goto-char (point-min))
+        (re-search-forward "^Before")
+        (my/capture-test--capture "Top." ""))
+      (should (equal (my/capture-test--source) "[[denote:20261127T100002][Sigma]]")))))
+
+(ert-deftest my/capture-test-link-target-ignores-heading ()
+  "Two headings of one note are one note to the prompt's notes."
+  (should (equal (my/capture--link-target "[[denote:2026T1::#h:x][T::A]] — d")
+                 "denote:2026T1"))
+  (should (equal (my/capture--link-target "[[denote:2026T1][T]]") "denote:2026T1")))
+
 (provide 'test-capture)
 ;;; test-capture.el ends here

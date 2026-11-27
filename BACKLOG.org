@@ -629,7 +629,7 @@ own, with its options and a menu.
 
 Not quick: the templates are spread over seven modules today, each
 inserted in its own way.  Where they are on 2026-10-22:
-- org-capture templates: Ideas =j= (306-capture), tasks =t= (437-tasks),
+- org-capture templates: Ideas =i= (306-capture; =j= until 2026-11-26), tasks =t= (437-tasks),
   habits =h= (438-habits);
 - the front matter and first heading of a journal note, today's and a
   backdated one (205-notes), and the metrics keywords (05b);
@@ -1033,6 +1033,28 @@ so reloading a module does not stack it.
   of font fallback is measured by TESTPLAN B1; drop them if it shows.
 - M5: =whitespace-cleanup= for =.el= files only (=.dir-locals.el= in
   this repository), never for notes.
+
+* Capture and links
+Proposals from the review of the ideas capture (2026-11-26) and the
+owner's decisions of 2026-11-27.
+
+** TODO Links to a paragraph, for capture and hubs
+A capture's source link, and a hub's link to a note, point at a note or
+(since 2026-11-27a) at a heading.  The owner would like a paragraph too,
+as Obsidian's block references allow.  Org has no identifier for a
+paragraph; the two ways Org offers, both weighed on 2026-11-27:
+- a dedicated target =<<name>>= written at the end of the paragraph, a
+  link =denote:ID::name= finding it -- stable, but it writes into the
+  source note, as Obsidian's =^id= does; Org's =org-store-link= already
+  links to a target at point;
+- a text search, =denote:ID::first words= -- changes nothing, breaks
+  when the paragraph is reworded, finds the first match.
+Settled: the target, with a short generated name (as Obsidian's), made
+only when the link is kept (as the heading's CUSTOM_ID,
+=my/capture--link-heading=).  To check first, in a test: that a
+=denote:= link with a target search lands on it (Denote documents only
+headings).  One function for capture and =C-c n i H=; choice heading or
+paragraph by point, or by C-u.
 
 * Small items
 - citeproc-el (2026-01) gives =and="text"= the first term named "and"

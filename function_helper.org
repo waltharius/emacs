@@ -5254,6 +5254,25 @@ left from an early plan of a journal capture) creates an entry under
 =* Ideas= with a
 =:SOURCE:= property linking back to the originating note.
 
+*To the heading* (since 2026-11-27).  Started in an Org Denote note
+with point under a heading, the capture links to that heading, as
+=my/capture-link-to-heading= says:
+- =id= (default): by the heading's =CUSTOM_ID=, which survives renaming
+  the heading.  A heading without one gets it from Denote
+  (=denote-link-ol-get-id=, a drawer under the heading in the source
+  note) only when the link is kept -- =y= at =C-c C-c= -- so a capture
+  whose link is dropped leaves the note untouched; the note is saved
+  when it had no other unsaved change.  Until =y= the capture shows a
+  link to the note, described =Title::Heading=.
+- =context=: by the heading's text, =denote:ID::*Heading=; nothing is
+  written into the note, the link breaks when the heading is renamed.
+- =nil=: the note, as before.
+Before the first heading, and in a note that is not Org, the link is
+to the note.  The headings of one note count as that note for the notes
+beside the "File under" list.
+
+Function: =my/capture--source-link=, =my/capture--link-heading= | Module: =modules/300-notes-core/306-capture.el=
+
 *The link* (since 2026-11-26).  The template is a function,
 =my/capture--template-string=, which Org calls while the buffer the
 capture starts in is still current.  The link is

@@ -145,11 +145,90 @@ below it (`my/capture--quote', since 2026-11-26)."
     (concat "* \n:PROPERTIES:"
             (when origin
               (concat "\n:SOURCE: "
-                      (my/org-capture-literal
-                       (org-link-make-string (car origin) (cdr origin)))))
+                      (my/org-capture-literal (my/capture--source-link origin))))
             "\n:CAPTURED: %U\n:END:\n\n"
             (when quote (concat (my/org-capture-literal quote) "\n\n"))
             "%?")))
+
+(defcustom my/capture-link-to-heading 'id
+  "Where the source link of a capture from an Org Denote note points.
+
+`id'      the heading point is under, by its CUSTOM_ID: stays right when
+          the heading is renamed.  A heading without one gets it from
+          Denote (`denote-link-ol-get-id') -- a drawer under the heading
+          in the source note -- but only when the link is kept (y at
+          C-c C-c), not for every capture.
+`context' the heading point is under, by its text: changes nothing in
+          the source note, breaks when the heading is renamed.
+nil       the note as a whole, as before 2026-11-27.
+
+Before the first heading, and in other notes, the link is to the note."
+  :type '(choice (const :tag "Heading, by its CUSTOM_ID" id)
+                 (const :tag "Heading, by its text" context)
+                 (const :tag "The note only" nil))
+  :group 'my/capture)
+
+(declare-function denote-link-ol-get-id "denote" ())
+
+(defun my/capture--origin-heading ()
+  "Return (MARKER . TITLE) for the Org heading point is under, or nil.
+Nil before the first heading, outside Org, for a heading with no title,
+or when `my/capture-link-to-heading' is nil."
+  (when (and my/capture-link-to-heading
+             (derived-mode-p 'org-mode)
+             (not (org-before-first-heading-p)))
+    (save-excursion
+      (org-back-to-heading t)
+      (let ((title (org-get-heading t t t t)))
+        (when (and title (not (string-empty-p (string-trim title))))
+          (cons (point-marker) (string-trim title)))))))
+
+(defun my/capture--source-link (origin)
+  "Return the SOURCE link for ORIGIN, (LINK . TITLE) of the buffer.
+For a Denote note with point under a heading, a link to that heading
+as `my/capture-link-to-heading' says, described \"Title::Heading\" as
+Denote's own heading links are (since 2026-11-27).  A heading with no
+CUSTOM_ID yet gets a link to the note for now, and its marker is put in
+the capture's properties (`:my/capture-heading'): `my/capture--ask-source'
+makes the heading link when the link is kept."
+  (let ((heading (and (string-prefix-p "denote:" (car origin))
+                      (my/capture--origin-heading))))
+    (if (not heading)
+        (org-link-make-string (car origin) (cdr origin))
+      (let ((description (format "%s::%s" (cdr origin) (cdr heading)))
+            (custom-id (org-entry-get (car heading) "CUSTOM_ID")))
+        (cond
+         ((and custom-id (string-match-p "\\S-" custom-id))
+          (org-link-make-string (format "%s::#%s" (car origin) custom-id)
+                                description))
+         ((eq my/capture-link-to-heading 'context)
+          (org-link-make-string (format "%s::*%s" (car origin) (cdr heading))
+                                description))
+         (t
+          (org-capture-put :my/capture-heading (car heading))
+          (org-link-make-string (car origin) description)))))))
+
+(defun my/capture--link-heading (source)
+  "Return SOURCE turned into a link to the heading the capture recorded.
+The heading gets a CUSTOM_ID from Denote if it has none; its note is
+saved when it had no other unsaved change, so that the identifier does
+not wait in a modified buffer.  SOURCE unchanged when there is no
+recorded heading or its buffer is gone."
+  (let ((marker (org-capture-get :my/capture-heading))
+        (target (my/capture--link-target source)))
+    (if (not (and marker (marker-buffer marker)
+                  (buffer-live-p (marker-buffer marker))
+                  target (fboundp 'denote-link-ol-get-id)
+                  (string-match org-link-bracket-re source)))
+        source
+      (let ((description (match-string 2 source))
+            (id (with-current-buffer (marker-buffer marker)
+                  (let ((was-modified (buffer-modified-p)))
+                    (prog1 (save-excursion
+                             (goto-char marker)
+                             (denote-link-ol-get-id))
+                      (unless was-modified (save-buffer)))))))
+        (org-link-make-string (format "%s::#%s" target id) description)))))
 
 (declare-function org-escape-code-in-string "org-src" (s))
 
@@ -358,11 +437,13 @@ serve as a destination for another."
     (nreverse headings)))
 
 (defun my/capture--link-target (value)
-  "Return the target of the first bracket link in VALUE, or nil.
+  "Return the note the first bracket link in VALUE points to, or nil.
 \"denote:20261126T100000\" for \"[[denote:20261126T100000][Title]] — ...\":
 the description is left out, since a note renamed since the last
-capture keeps its identifier."
-  (when (and value (string-match "\\[\\[\\([^]]+\\)\\]" value))
+capture keeps its identifier, and so is a search option such as a
+heading (\"::#h:...\", since 2026-11-27): two captures from two headings
+of one note come from the same note."
+  (when (and value (string-match "\\[\\[\\([^]]+?\\)\\(?:::[^]]*\\)?\\]" value))
     (match-string 1 value)))
 
 (defun my/capture--link-annotations (target &optional exclude)
@@ -630,12 +711,20 @@ question instead (found by the owner's test of 2026-11-26)."
                     (goto-char (point-min))
                     (and (org-at-heading-p)
                          (org-entry-get (point) "SOURCE")))))
-      (when (and source
-                 (not (and (my/capture--source-real-p source)
-                           (my/capture--read-keep-source source))))
-        (save-excursion
-          (goto-char (point-min))
-          (org-entry-delete (point) "SOURCE"))))))
+      (when source
+        (if (and (my/capture--source-real-p source)
+                 (my/capture--read-keep-source source))
+            ;; Kept: a link to a heading that had no CUSTOM_ID is made
+            ;; now, not when the capture opened, so that a dropped link
+            ;; leaves the source note untouched.
+            (let ((linked (my/capture--link-heading source)))
+              (unless (equal linked source)
+                (save-excursion
+                  (goto-char (point-min))
+                  (org-entry-put (point) "SOURCE" linked))))
+          (save-excursion
+            (goto-char (point-min))
+            (org-entry-delete (point) "SOURCE")))))))
 
 (defun my/capture--body-end (marker)
   "Return where the text of the heading at MARKER itself ends.

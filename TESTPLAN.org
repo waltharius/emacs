@@ -645,6 +645,15 @@ first: on exit it still writes to the old places.
 - [ ] =M-x my/repo-docs-mode= off: the preview server stops and Export
       has no =r=; on again: =r= back.
 
+** R74. The source link points to the heading [0/3]
+- [ ] In a pks note, point under a heading with no properties,
+      =C-c n c i=, a line, =C-c C-c=, =RET= (drop): the note is
+      unchanged (no drawer under the heading).
+- [ ] The same with =y=: the heading has a =:CUSTOM_ID: h:...= drawer,
+      the note saved; the capture's =:SOURCE:= reads "Title::Heading";
+      =C-c C-o= on it opens the note at that heading.
+- [ ] Point above the first heading: the link is to the note.
+
 ** R73. Selected text captured as a quote [0/2]
 - [ ] In a note, select a sentence, =C-c n c i=: the capture shows it in
       =#+begin_quote= / =#+end_quote=, the cursor below; write a line,
