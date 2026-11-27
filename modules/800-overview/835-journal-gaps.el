@@ -1,4 +1,4 @@
-;;; 835-journal-gaps.el --- Days without a journal entry, or without metrics -*- lexical-binding: t; -*-
+;;; 835-journal-gaps.el --- Days without a journal entry, metrics or a place -*- lexical-binding: t; -*-
 
 ;; MyPKS-Requires:
 ;; MyPKS-Optional: yes
@@ -8,12 +8,17 @@
 ;; A report of what is MISSING from the journal series, as opposed to
 ;; the dashboards in 821-dashboards.el which show what is there.
 ;;
-;; Two kinds of gap, and they are not the same thing:
+;; Three kinds of gap, and they are not the same thing:
 ;;
 ;;   no entry      No journal file exists for that day at all.
 ;;   no metrics    A file exists, but one or more of the fields in
 ;;                 `my/journal-metrics-fields' is absent from its front
 ;;                 matter.
+;;   no place      A file exists without the `#+place:' keyword of
+;;                 405c-journal-places.el (since 2026-11-27).  A day
+;;                 missing both metrics and a place is one row, listed
+;;                 as "no metrics", its Missing column naming the place
+;;                 too; the `no place' filter shows it as well.
 ;;
 ;; WHY THE DISTINCTION MATTERS
 ;; ---------------------------
@@ -58,11 +63,12 @@
 ;; DEPENDENCIES, ALL OPTIONAL
 ;; --------------------------
 ;;   405b-journal-metrics.el  the field list, and `my/journal-set-metrics'
+;;   405c-journal-places.el   the place keyword, and `my/journal-set-place'
 ;;   205-notes.el             `my/denote-journal-create-backdated'
 ;;   212-transient.el         the menu entry
 ;; Each is guarded.  Without 05b the report still lists days with no
-;; entry and says so; without 205-notes a missing day can be opened but
-;; not created.
+;; entry and says so; without 05c it does not ask for a place; without
+;; 205-notes a missing day can be opened but not created.
 ;;
 ;; Docs: ~/.emacs.d/function_helper.org::#journal-gaps
 
@@ -73,6 +79,8 @@
 (require 'tabulated-list)
 
 (declare-function my/journal-set-metrics "405b-journal-metrics" ())
+(declare-function my/journal-set-place "405c-journal-places" (&optional refresh))
+(defvar my/journal-place-keyword)
 (declare-function my/denote-journal-create-backdated "205-notes" (date encoded-time))
 (declare-function my/journal-file-date "205-notes" (file))
 (declare-function my/fixed-tab-goto "101-ui" (name &optional position))
@@ -105,6 +113,12 @@ Set to nil to open the report in the current window."
   :type '(choice (const :tag "Current window" nil) string)
   :group 'my-journal-gaps)
 
+(defcustom my/journal-gaps-check-place t
+  "Non-nil: a journal day without a `#+place:' keyword is a gap.
+Only while 405c-journal-places.el is loaded, which defines the keyword
+and the command that writes it; without it no place is asked for."
+  :type 'boolean :group 'my-journal-gaps)
+
 (defcustom my/journal-gaps-extra-required nil
   "Metrics keywords required in addition to `my/journal-metrics-fields'.
 Normally empty: the required set is derived, so that adding a field in
@@ -125,6 +139,16 @@ rather than inventing a field list."
    (when (boundp 'my/journal-metrics-fields)
      (mapcar (lambda (field) (plist-get field :key)) my/journal-metrics-fields))
    my/journal-gaps-extra-required))
+
+(defun my/journal-gaps-place-key ()
+  "Return the place keyword a complete day must carry, or nil.
+Taken from 405c-journal-places.el (`my/journal-place-keyword'), not
+written again here, for the reason the metrics fields are derived:
+a second copy would drift silently.  Nil without that module or with
+`my/journal-gaps-check-place' off."
+  (and my/journal-gaps-check-place
+       (boundp 'my/journal-place-keyword)
+       my/journal-place-keyword))
 
 ;; ============================================================
 ;; READING THE SILO
@@ -184,7 +208,8 @@ are covered."
   "Number of days the current report covers.")
 
 (defvar-local my/journal-gaps--filter 'all
-  "Which rows the current report shows: `all', `no-entry' or `no-metrics'.")
+  "Which rows the current report shows.
+`all', `no-entry', `no-metrics' or `no-place'.")
 
 (defun my/journal-gaps--dates (days &optional now)
   "Return the last DAYS dates as (DATE . TIME), today first.
@@ -203,12 +228,15 @@ days."
 
 (defun my/journal-gaps--scan (days &optional now)
   "Return a list of gap records for the last DAYS days before NOW.
-Each record is (DATE WEEKDAY KIND DETAIL FILE), where KIND is
-`no-entry' or `no-metrics'.  Complete days produce no record: this is a
-report of what is missing, and a row per satisfactory day would bury
-the answer."
+Each record is (DATE WEEKDAY KIND DETAIL FILE NO-PLACE), where KIND is
+`no-entry', `no-metrics' or `no-place', DETAIL the keywords missing,
+and NO-PLACE non-nil when the note lacks a place -- also on a
+`no-metrics' row, so that the `no-place' filter finds every day without
+one.  Complete days produce no record: this is a report of what is
+missing, and a row per satisfactory day would bury the answer."
   (let* ((files    (my/journal-gaps--file-map))
          (required (my/journal-gaps-required-keys))
+         (place    (my/journal-gaps-place-key))
          (earliest (car (sort (hash-table-keys files) #'string<)))
          records)
     (dolist (day (my/journal-gaps--dates days now))
@@ -225,12 +253,17 @@ the answer."
         (when (or (null earliest) (not (string< date earliest)))
           (cond
            ((null file)
-            (push (list date weekday 'no-entry "" nil) records))
-           (required
-            (when-let* ((missing (my/journal-gaps-missing-keys file required)))
-              (push (list date weekday 'no-metrics
-                          (string-join missing ", ") file)
-                    records)))))))
+            (push (list date weekday 'no-entry "" nil nil) records))
+           ((or required place)
+            (let ((missing (and required
+                                (my/journal-gaps-missing-keys file required)))
+                  (no-place (and place
+                                 (my/journal-gaps-missing-keys file (list place)))))
+              (when (or missing no-place)
+                (push (list date weekday (if missing 'no-metrics 'no-place)
+                            (string-join (append missing no-place) ", ")
+                            file (and no-place t))
+                      records))))))))
     ;; Newest first, matching every other dated view in this
     ;; configuration.
     (nreverse (sort records (lambda (a b) (string< (car a) (car b)))))))
@@ -239,16 +272,31 @@ the answer."
   "Convert RECORDS to `tabulated-list-entries', keeping those matching FILTER."
   (mapcar
    (lambda (record)
-     (pcase-let ((`(,date ,weekday ,kind ,detail ,file) record))
+     (pcase-let ((`(,date ,weekday ,kind ,detail ,file . ,_) record))
        (list date
              (vector date
                      weekday
-                     (if (eq kind 'no-entry) "no entry" "no metrics")
+                     (pcase kind
+                       ('no-entry "no entry")
+                       ('no-metrics "no metrics")
+                       (_ "no place"))
                      detail
                      (if file (my/journal-gaps--title file) "")))))
-   (if (eq filter 'all)
-       records
-     (seq-filter (lambda (record) (eq (nth 2 record) filter)) records))))
+   (pcase filter
+     ('all records)
+     ;; Every day whose note lacks a place, metrics missing or not.
+     ('no-place (seq-filter (lambda (record) (nth 5 record)) records))
+     (_ (seq-filter (lambda (record) (eq (nth 2 record) filter)) records)))))
+
+(defun my/journal-gaps--counts (records)
+  "Return the echo-area summary of RECORDS: days per kind of gap.
+The place part only when places are checked (`my/journal-gaps-place-key')."
+  (let ((no-entry (seq-count (lambda (r) (eq (nth 2 r) 'no-entry)) records))
+        (no-metrics (seq-count (lambda (r) (eq (nth 2 r) 'no-metrics)) records))
+        (no-place (seq-count (lambda (r) (nth 5 r)) records)))
+    (concat (format "%d without an entry, %d without metrics" no-entry no-metrics)
+            (when (my/journal-gaps-place-key)
+              (format ", %d without a place" no-place)))))
 
 ;; ============================================================
 ;; THE BUFFER
@@ -285,13 +333,24 @@ row.  Returning to the report afterwards is `g'."
   (my/journal-gaps-visit)
   (my/journal-set-metrics))
 
+(defun my/journal-gaps-fill-place ()
+  "Open the day on this line and record its place straight away.
+The place counterpart of `my/journal-gaps-fill' (405c-journal-places.el)."
+  (interactive)
+  (unless (fboundp 'my/journal-set-place)
+    (user-error "405c-journal-places.el is not loaded"))
+  (my/journal-gaps-visit)
+  (my/journal-set-place))
+
 (defun my/journal-gaps-filter ()
-  "Cycle the report between all rows, missing entries and missing metrics."
+  "Cycle the report: all rows, no entry, no metrics, no place.
+No place only while places are checked (`my/journal-gaps-place-key')."
   (interactive)
   (setq my/journal-gaps--filter
         (pcase my/journal-gaps--filter
           ('all 'no-entry)
           ('no-entry 'no-metrics)
+          ('no-metrics (if (my/journal-gaps-place-key) 'no-place 'all))
           (_ 'all)))
   (my/journal-gaps-refresh))
 
@@ -306,23 +365,23 @@ row.  Returning to the report afterwards is `g'."
   "Rebuild the report from disk."
   (interactive)
   (let* ((records (my/journal-gaps--scan my/journal-gaps--days))
-         (entries (my/journal-gaps--entries records my/journal-gaps--filter))
-         (no-entry (seq-count (lambda (r) (eq (nth 2 r) 'no-entry)) records))
-         (no-metrics (- (length records) no-entry)))
+         (entries (my/journal-gaps--entries records my/journal-gaps--filter)))
     (setq tabulated-list-entries entries)
     (tabulated-list-print t)
-    (message "%d days: %d without an entry, %d without metrics%s"
-             my/journal-gaps--days no-entry no-metrics
+    (message "%d days: %s%s"
+             my/journal-gaps--days (my/journal-gaps--counts records)
              (pcase my/journal-gaps--filter
                ('all "")
                ('no-entry "  [showing: no entry]")
-               (_ "  [showing: no metrics]")))))
+               ('no-metrics "  [showing: no metrics]")
+               (_ "  [showing: no place]")))))
 
 (defvar my/journal-gaps-mode-map
   (let ((map (make-sparse-keymap)))
     (define-key map (kbd "RET") #'my/journal-gaps-visit)
     (define-key map (kbd "o")   #'my/journal-gaps-visit)
     (define-key map (kbd "m")   #'my/journal-gaps-fill)
+    (define-key map (kbd "p")   #'my/journal-gaps-fill-place)
     (define-key map (kbd "f")   #'my/journal-gaps-filter)
     (define-key map (kbd "w")   #'my/journal-gaps-widen)
     (define-key map (kbd "g")   #'my/journal-gaps-refresh)
@@ -333,7 +392,7 @@ row.  Returning to the report afterwards is `g'."
   "Major mode listing days missing from the journal series.
 \\{my/journal-gaps-mode-map}"
   (setq tabulated-list-format
-        [("Date" 12 t) ("Day" 5 t) ("Gap" 12 t) ("Missing" 26 nil) ("Title" 0 nil)])
+        [("Date" 12 t) ("Day" 5 t) ("Gap" 12 t) ("Missing" 32 nil) ("Title" 0 nil)])
   ;; Newest first.  `t' as the third element of the sort cons means
   ;; descending, which for dates as strings is chronological reverse.
   (setq tabulated-list-sort-key '("Date" . t))
@@ -342,7 +401,7 @@ row.  Returning to the report afterwards is `g'."
 
 ;;;###autoload
 (defun my/journal-gaps (&optional days)
-  "Report days with no journal entry, or with an entry but no metrics.
+  "Report days with no journal entry, or an entry without metrics or a place.
 
 DAYS is how far back to look, prompted for with
 `my/journal-gaps-default-days' as the default.
@@ -350,7 +409,8 @@ DAYS is how far back to look, prompted for with
 Keys in the report:
   RET, o  open the day, creating the note when there is none
   m       open it and record the metrics immediately
-  f       cycle: all rows / no entry / no metrics
+  p       open it and record the place immediately
+  f       cycle: all rows / no entry / no metrics / no place
   w       change the window
   g       rebuild from disk"
   (interactive
@@ -371,16 +431,15 @@ Keys in the report:
 
 ;;;###autoload
 (defun my/journal-gaps-summary (&optional days)
-  "Echo how many days in the window are missing an entry or metrics.
-The cheap version: no buffer, no window change, just the two numbers.
+  "Echo how many days in the window are missing an entry, metrics or a place.
+The cheap version: no buffer, no window change, just the numbers.
 Useful from a hook or when the answer is `none, carry on'."
   (interactive
    (list (read-number "Days back: " my/journal-gaps-default-days)))
-  (let* ((records (my/journal-gaps--scan (or days my/journal-gaps-default-days)))
-         (no-entry (seq-count (lambda (r) (eq (nth 2 r) 'no-entry)) records)))
-    (message "Last %d days: %d without an entry, %d without metrics"
+  (let ((records (my/journal-gaps--scan (or days my/journal-gaps-default-days))))
+    (message "Last %d days: %s"
              (or days my/journal-gaps-default-days)
-             no-entry (- (length records) no-entry))))
+             (my/journal-gaps--counts records))))
 
 ;; ============================================================
 ;; MENU

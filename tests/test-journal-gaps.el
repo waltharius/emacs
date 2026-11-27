@@ -9,7 +9,8 @@
 ;; is missing, so these tests check what it leaves out as much as what
 ;; it lists: complete days, days before the first note, other silos'
 ;; notes; every calendar day counted across the start of summer time;
-;; the missing metrics named; a missing day created when opened.
+;; the missing metrics named; a missing day created when opened; days
+;; without a place (since 2026-11-27).
 ;;
 ;;   emacs -Q --batch --eval '(package-initialize)' -l ert \
 ;;     -l tests/test-journal-gaps.el -f ert-run-tests-batch-and-exit
@@ -156,6 +157,50 @@ day, and visits it; opening it again visits the same file."
                  (lambda (fmt &rest args) (setq said (apply #'format fmt args)))))
         (my/journal-gaps-summary 3))
       (should (equal said "Last 3 days: 2 without an entry, 1 without metrics")))))
+
+(defmacro my/jg-test-with-places (&rest body)
+  "Run BODY with places checked, as when 405c-journal-places.el is loaded.
+The keyword comes from that module; here its name is given directly."
+  (declare (indent 0))
+  `(cl-letf (((symbol-function 'my/journal-gaps-place-key) (lambda () "place")))
+     ,@body))
+
+(ert-deftest my/jg-test-place-gaps ()
+  "With places checked: a day without a place is a gap of its own; a day
+missing metrics and a place is one row naming both, and the `no-place'
+filter shows it too; a day with both is complete (2026-11-27)."
+  (my/jg-test-with-journal
+    (my/jg-test-with-places
+      (my/jg-test-note (my/jg-test-day 0) '(("mood" . "7") ("sleep" . "6")))
+      (my/jg-test-note (my/jg-test-day -1) '(("mood" . "7")))
+      (my/jg-test-note (my/jg-test-day -2) '(("mood" . "7") ("sleep" . "6") ("place" . "Kraków")))
+      (should (equal (my/jg-test-rows 3)
+                     (list (list (my/jg-test-day 0) 'no-place "place")
+                           (list (my/jg-test-day -1) 'no-metrics "sleep, place"))))
+      (let ((records (my/journal-gaps--scan 3)))
+        (should (equal (mapcar #'car (my/journal-gaps--entries records 'no-place))
+                       (list (my/jg-test-day 0) (my/jg-test-day -1))))
+        (should (equal (mapcar #'car (my/journal-gaps--entries records 'no-metrics))
+                       (list (my/jg-test-day -1))))
+        (should (equal (my/journal-gaps--counts records)
+                       "0 without an entry, 1 without metrics, 2 without a place"))))))
+
+(ert-deftest my/jg-test-place-off ()
+  "Without 405c (or with the option off) no place is asked for: no rows,
+no count, no filter step."
+  (my/jg-test-with-journal
+    (my/jg-test-note (my/jg-test-day 0) '(("mood" . "7") ("sleep" . "6")))
+    (should-not (my/jg-test-rows 1))
+    (should (equal (my/journal-gaps--counts nil) "0 without an entry, 0 without metrics"))
+    (with-temp-buffer
+      (cl-letf (((symbol-function 'my/journal-gaps-refresh) #'ignore))
+        (setq my/journal-gaps--filter 'no-metrics)
+        (my/journal-gaps-filter)
+        (should (eq my/journal-gaps--filter 'all))
+        (my/jg-test-with-places
+          (setq my/journal-gaps--filter 'no-metrics)
+          (my/journal-gaps-filter)
+          (should (eq my/journal-gaps--filter 'no-place)))))))
 
 (provide 'test-journal-gaps)
 ;;; test-journal-gaps.el ends here

@@ -645,6 +645,16 @@ first: on exit it still writes to the old places.
 - [ ] =M-x my/repo-docs-mode= off: the preview server stops and Export
       has no =r=; on again: =r= back.
 
+** R77. Journal gaps: days without a place [0/3]
+- [ ] =C-c n f j=, 30 days: days whose note has metrics but no
+      =#+place:= are listed as =no place=; a day missing both shows
+      =no metrics= and =place= in Missing.  The echo area counts days
+      without a place.
+- [ ] =f= cycles all / no entry / no metrics / no place; =no place=
+      lists every day without one.
+- [ ] =p= on a row: the day opens and the place prompt follows; after it,
+      =g=: the row is gone.
+
 ** R76. Capture offers a close heading [0/3]
 - [ ] =~/notes2=, a heading =Do poprawy w Grafanie=: =C-c n c i=, a
       line, =C-c C-c=, =y=, type =Do poprawy w Grafanii=, =RET=: "A

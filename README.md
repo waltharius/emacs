@@ -372,7 +372,7 @@ startup. Optional ones can be removed.
 |--------|---|---------|
 | `815-workspace.el` | required | The Notes Dashboard: clickable sections in columns, in its own tab. |
 | `821-dashboards.el` | required | "This day in history" and "this day, every month". |
-| `835-journal-gaps.el` | optional | Days with no entry, or an entry with no metrics. |
+| `835-journal-gaps.el` | optional | Days with no entry, or an entry with no metrics or no place. |
 | `836-notes-stats.el` | optional | Collection statistics, two tiers: cheap from file names, expensive on demand. |
 
 ### Tasks
