@@ -136,14 +136,41 @@ The link is made by Org's `org-link-make-string' and goes in through
 `[[%(id)][%(title)]]': a title ending in `]' (\"Kant [KrV]\") closed
 the link early, and Org, expanding the template after the title was in,
 took `%^{...}' in a title for a prompt.  A buffer with no file gave a
-link to \"Untitled\", removed again at C-c C-c."
-  (let ((origin (my/org-capture-origin)))
+link to \"Untitled\", removed again at C-c C-c.
+
+Text selected when the capture starts goes in as a quote, the cursor
+below it (`my/capture--quote', since 2026-11-26)."
+  (let ((origin (my/org-capture-origin))
+        (quote  (my/capture--quote)))
     (concat "* \n:PROPERTIES:"
             (when origin
               (concat "\n:SOURCE: "
                       (my/org-capture-literal
                        (org-link-make-string (car origin) (cdr origin)))))
-            "\n:CAPTURED: %U\n:END:\n\n%?")))
+            "\n:CAPTURED: %U\n:END:\n\n"
+            (when quote (concat (my/org-capture-literal quote) "\n\n"))
+            "%?")))
+
+(declare-function org-escape-code-in-string "org-src" (s))
+
+(defun my/capture--quote ()
+  "Return the selected text of the current buffer as a quote block, or nil.
+
+Org's `%i' would insert the selection as it is; a quote block keeps it
+apart from the thought written under it.  Lines of it starting with `*'
+or `#+' are escaped with a comma by Org's own `org-escape-code-in-string',
+the escape Org uses inside blocks: as they stood, a heading in the
+selection would have become a heading of captures.org, and `#+end_quote'
+would have closed the block.  Nil without an active region, or with
+one holding only whitespace."
+  (when (use-region-p)
+    (let ((text (string-trim
+                 (buffer-substring-no-properties (region-beginning) (region-end)))))
+      (unless (string-empty-p text)
+        (require 'org-src)
+        (concat "#+begin_quote\n"
+                (org-escape-code-in-string text)
+                "\n#+end_quote")))))
 
 (defgroup my/capture nil
   "Ideas capture into `my-journal-captures'."

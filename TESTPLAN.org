@@ -645,6 +645,13 @@ first: on exit it still writes to the old places.
 - [ ] =M-x my/repo-docs-mode= off: the preview server stops and Export
       has no =r=; on again: =r= back.
 
+** R73. Selected text captured as a quote [0/2]
+- [ ] In a note, select a sentence, =C-c n c i=: the capture shows it in
+      =#+begin_quote= / =#+end_quote=, the cursor below; write a line,
+      file it: the quote and the line are there.
+- [ ] Select across a heading of the note, =C-c n c i=: inside the quote
+      the heading line reads =,* ...=; captures.org has no new heading.
+
 ** R72. Capture from a side window [0/1]
 - [ ] Open a panel at the side of the frame showing a note (the Denote
       backlinks panel, or any side window), put point in it, =C-c n c

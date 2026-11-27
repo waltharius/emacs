@@ -420,7 +420,11 @@ Function: =my/denote-linked-note= | Module: =modules/200-foundation/205-notes.el
 :CUSTOM_ID: fn-my-capture-idea
 :END:
 
-Fires the Ideas capture template (=i=, =my/capture-key=) directly, no menu. Opens capture buffer to
+Fires the Ideas capture template (=i=, =my/capture-key=) directly, no menu.
+Text selected at that moment goes into the capture as a quote block,
+the cursor below it for the thought (since 2026-11-26); lines of it
+starting with =*= or =#+= are escaped with a comma, so that they cannot
+break captures.org. Opens capture buffer to
 the right of current window. Records =:SOURCE:= property automatically.
 
 Confirming with =C-c C-c= asks two questions: whether to keep the link

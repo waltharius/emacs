@@ -673,5 +673,36 @@ Org put it."
       (should shown)
       (should (string-search "Still kept" (my/capture-test--read my-journal-captures))))))
 
+(ert-deftest my/capture-test-region-as-quote ()
+  "Text selected when the capture starts goes in as a quote block above
+the thought; a heading and an end-of-block line inside it are escaped,
+so neither breaks captures.org.  Nothing without a selection."
+  (my/capture-test--with-notes
+    (let ((note (my/capture-test--write
+                 (expand-file-name "20261127T100000--quote.org" my-notes-pks)
+                 "#+title: Xi\n\nA sentence worth keeping.\n* A heading line\n#+end_quote\nAfter.\n")))
+      (with-current-buffer (find-file-noselect note)
+        (org-mode)
+        (transient-mark-mode 1)
+        (goto-char (point-min))
+        (re-search-forward "^A sentence")
+        (set-mark (line-beginning-position))
+        (re-search-forward "^After\\.")
+        (activate-mark)
+        (my/capture-test--capture "My comment."))
+      (let ((text (my/capture-test--read my-journal-captures)))
+        (should (string-search
+                 (concat "#+begin_quote\nA sentence worth keeping.\n,* A heading line\n"
+                         ",#+end_quote\nAfter.\n#+end_quote\n\nMy comment.")
+                 text))
+        (should (= (with-temp-buffer (insert text) (how-many "^\\* " (point-min) (point-max))) 1)))
+      (with-current-buffer (find-file-noselect note)
+        (deactivate-mark)
+        (my/capture-test--capture "No selection."))
+      (should (= (with-temp-buffer
+                   (insert (my/capture-test--read my-journal-captures))
+                   (how-many "^#\\+begin_quote" (point-min) (point-max)))
+                 1)))))
+
 (provide 'test-capture)
 ;;; test-capture.el ends here
