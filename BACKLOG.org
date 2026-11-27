@@ -1056,6 +1056,47 @@ only when the link is kept (as the heading's CUSTOM_ID,
 headings).  One function for capture and =C-c n i H=; choice heading or
 paragraph by point, or by C-u.
 
+** TODO Capture from outside Emacs (GNOME, Wayland; NixOS and Fedora)
+P3 of the review of 2026-11-26.  To be planned before code.  Settled
+with the owner on 2026-11-27:
+- Three ways in: a key for a quick thought (an empty capture), a key
+  for the clipboard (Org's =%x=/=%c=, as a quote), and a button in the
+  browser (Brave, Vivaldi) bringing the page's address and title as the
+  source link, with the selected text.  The selection matters only
+  there: everywhere else the clipboard does the same.
+- The same capture as inside Emacs (=C-c C-c=, both questions, the
+  headings), in a small frame of the running Emacs (=emacsclient -c=)
+  that closes when the capture ends.
+- Emacs starts at login.  Not as a systemd daemon: the owner's
+  run-or-raise key (=<Control><Alt>e,emacs,emacs= in
+  =~/nixos/users/marcin/home/gnome.nix=) raises Emacs's window or starts
+  =emacs=; a daemon has no window, so the key would start a second
+  Emacs beside it.  Instead: =emacs= started by GNOME's autostart
+  (home-manager on NixOS, =~/.config/autostart= on Fedora) and
+  =server-start= in this configuration (not there yet).  The key keeps
+  working as it does; when Emacs was closed, the capture key starts it
+  as the run-or-raise key would, waits for the server, then captures.
+To find out while planning: whether run-or-raise can tell the capture
+frame from the main one (both are Emacs's windows; matching by title
+is its fourth field); the Wayland clipboard in the owner's Emacs build;
+=org-protocol= registration (=xdg-mime=) and its first-use question in
+Brave and Vivaldi; GNOME custom shortcuts set declaratively on NixOS
+and by a script on Fedora.
+
+** TODO Similar names for new notes
+206-similar-names serves capture headings (2026-11-27d).  Next, as the
+owner asked: the commands making a note, checking the new title against
+the titles of the silo it goes to, read from the file names (no file
+opened); journal titles left out, being dates.  Callers: the new note
+of 205-notes, promotion of 306-capture (beside its exact match), a new
+hub of 333-denote-hubs, 419-philosophy-notes, 428-writing-projects;
+not the Readwise import, which asks nothing.  "Use it" there means
+opening the existing note instead of making one.
+
+** Last chosen heading first at "File under"
+P6 of the review of 2026-11-26: the owner finds it of little use; kept
+here, low.
+
 * Small items
 - citeproc-el (2026-01) gives =and="text"= the first term named "and"
   whatever its form; with the en-US locale of 2026-01, which has a
