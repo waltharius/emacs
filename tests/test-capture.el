@@ -20,6 +20,9 @@
 ;; Filing under an existing heading (since 2026-11-26): the text goes
 ;; into the heading's own text, before its first subheading.
 ;;
+;; Since 2026-11-27: the selection as a quote, the link to a heading,
+;; and the names offered by 206-similar-names.el.
+;;
 ;; On real files in a temporary folder.  Not covered yet: the questions
 ;; at C-c C-c (TESTPLAN.org), the key and menu (weekly switch tests).
 ;;
@@ -768,6 +771,41 @@ first heading, the note."
   (should (equal (my/capture--link-target "[[denote:2026T1::#h:x][T::A]] — d")
                  "denote:2026T1"))
   (should (equal (my/capture--link-target "[[denote:2026T1][T]]") "denote:2026T1")))
+
+(ert-deftest my/capture-test-similar-names-offered ()
+  "With 206-similar-names: a new name close to a heading, answered y,
+files under that heading; a title close to a subheading of the heading
+chosen joins it; n keeps the new name."
+  (my/test-load-modules "206-similar-names")
+  ;; On for this test only: the other tests answer no y/n question.
+  (my/similar-names-mode 1)
+  (unwind-protect
+      (my/capture-test--with-notes
+        (let ((note (my/capture-test--write
+                     (expand-file-name "20261127T100003--t.org" my-notes-pks)
+                     "#+title: Tau\n"))
+              (questions nil))
+          (my/capture-test--write
+           my-journal-captures
+           (concat "#+title: Ideas\n\n* Ideas\n\n** Do poprawy w Grafanie\n\nA.\n\n"
+                   "*** Panel dysku\n\nB.\n"))
+          (with-current-buffer (find-file-noselect note)
+            (cl-letf (((symbol-function 'y-or-n-p)
+                       (lambda (prompt) (push prompt questions) t)))
+              (my/capture-test--capture "Typo answer." "Do poprawy w Grafanii")
+              (my/capture-test--capture "Joins the subheading."
+                                        "Do poprawy w Grafanie" "Panel dysky"))
+            (cl-letf (((symbol-function 'y-or-n-p) (lambda (_) nil)))
+              (my/capture-test--capture "Kept new." "Do poprawy w Grafanii")))
+          (should (= (length questions) 2))
+          (let ((text (my/capture-test--read my-journal-captures)))
+            (should (string-search "A.\n\nSource: [[denote:20261127T100003][Tau]]" text))
+            (should (string-match-p "Typo answer\\.\n\n\\*\\*\\* Panel dysku" text))
+            (should (string-search "B.\n\nSource: " text))
+            (should (string-search "Joins the subheading." text))
+            (should-not (string-search "*** Panel dysky" text))
+            (should (string-match-p "^\\*\\* Do poprawy w Grafanii$" text)))))
+    (my/similar-names-mode -1)))
 
 (provide 'test-capture)
 ;;; test-capture.el ends here

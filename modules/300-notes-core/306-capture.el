@@ -38,6 +38,10 @@
 ;; from 205-notes.el, which init.el loads first, so that every tag
 ;; prompt in this configuration completes against the same vocabulary.
 ;;
+;; When 206-similar-names.el is loaded (optional), a new heading name
+;; close to an existing one, or a title close to a subheading of the
+;; heading chosen, is offered the existing one first.
+;;
 ;; HOW THE RIGHT-SIDE WINDOW WORKS
 ;; --------------------------------
 ;; org-capture-mode-hook fires after the capture buffer is created
@@ -511,6 +515,25 @@ filed as subheadings, such a `***' became likely."
                       (and (not found) (org-get-next-sibling))))))
       found)))
 
+(defun my/capture--child-titles (heading)
+  "Return the titles of the subheadings of capture HEADING, bare.
+HEADING is a name offered at \"File under\"; nil when it is not found."
+  (when-let* ((buffer (my/capture--captures-buffer)))
+    (with-current-buffer buffer
+      (org-with-wide-buffer
+       (when-let* ((bounds (my/capture--ideas-bounds))
+                   (marker (my/capture--find-child (car bounds) heading)))
+         (prog1
+             (save-excursion
+               (goto-char marker)
+               (let (titles)
+                 (when (org-goto-first-child)
+                   (push (org-get-heading t t t t) titles)
+                   (while (org-get-next-sibling)
+                     (push (org-get-heading t t t t) titles)))
+                 (nreverse (delq nil titles))))
+           (set-marker marker nil)))))))
+
 (defun my/capture--last-entry-position (bounds)
   "Return the position of the last level-2 heading within BOUNDS, or nil."
   (save-excursion
@@ -636,6 +659,23 @@ entry."
            (answer   (my/capture--read-destination
                       headings title
                       (and target (my/capture--link-annotations target own)))))
+      ;; A new name close to an existing heading: that heading offered
+      ;; instead (206-similar-names.el, when loaded; since 2026-11-27).
+      (when (and (not (string-empty-p answer))
+                 (not (member answer headings))
+                 (fboundp 'my/similar-names-ask))
+        (when-let* ((closest (my/similar-names-ask answer headings "heading")))
+          (setq answer closest)))
+      ;; A titled capture going under an existing heading: a subheading
+      ;; of a close title offered, and if taken the capture's title
+      ;; becomes it, so that the text joins that subheading.
+      (when (and (member answer headings)
+                 (not (string-empty-p title))
+                 (fboundp 'my/similar-names-ask))
+        (let ((children (my/capture--child-titles answer)))
+          (unless (member title children)
+            (when-let* ((closest (my/similar-names-ask title children "subheading")))
+              (my/capture--set-heading closest)))))
       (cond
        ((member answer headings)
         (setq my/capture--attach-target answer

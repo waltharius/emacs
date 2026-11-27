@@ -645,6 +645,15 @@ first: on exit it still writes to the old places.
 - [ ] =M-x my/repo-docs-mode= off: the preview server stops and Export
       has no =r=; on again: =r= back.
 
+** R76. Capture offers a close heading [0/3]
+- [ ] =~/notes2=, a heading =Do poprawy w Grafanie=: =C-c n c i=, a
+      line, =C-c C-c=, =y=, type =Do poprawy w Grafanii=, =RET=: "A
+      heading close to ... exists ... Use it instead?"; =y= files the
+      line under the existing heading.
+- [ ] The same, =n=: a new heading =Do poprawy w Grafanii=.
+- [ ] A titled capture =Panel dysky= =TAB=-filed under a heading holding
+      =*** Panel dysku=: the subheading offered; =y=: the text joins it.
+
 ** R75. Similar names: the module [0/2]
 - [ ] =C-c n , m=: /206-similar-names/ listed, on; turned off and on
       without a restart.

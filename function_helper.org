@@ -7296,6 +7296,15 @@ its heading (the title became a paragraph), and a name typed for a
 titled capture replaced the title without a word.  Only level-2
 headings are offered, so a capture is never nested deeper than =***=.
 
+*Close names* (since 2026-11-27, with the optional
+[[#similar-names][Similar Names]] module).  A new name typed at the
+prompt that is close to an existing heading ("Do poprawy w Grafanii"
+beside "Do poprawy w Grafanie") is met by one question: use the
+existing heading instead?  =y= files under it, =n= keeps the new name.
+The same for a titled capture going under an existing heading: a
+subheading of a close title is offered, and =y= makes the capture join
+it.
+
 The heading chosen is found among the direct subheadings of =Ideas=,
 and a =***= of the capture's title among those of that heading
 (=my/capture--find-child=, since 2026-11-26): a =*** Foo= elsewhere in
