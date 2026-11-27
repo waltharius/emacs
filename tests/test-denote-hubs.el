@@ -243,5 +243,21 @@ its description is still found."
                                  entry))
         (should (equal (my/denote-hub--entry-description entry) "custom"))))))
 
+(ert-deftest my/hub-test-new-hub-close-to-existing ()
+  "A new hub title close to an existing hub, taken (y, 206-similar-names):
+the note goes into that hub; no second hub is made (2026-11-27)."
+  (my/hub-test--with-notes
+    (let ((note (my/hub-test--note pks "20261003T100000" "Hume"))
+          (hub (my/hub-test--hub pks "20261001T100000" "Empiricism" "")))
+      (cl-letf (((symbol-function 'my/similar-names-ask)
+                 (lambda (name candidates &rest _)
+                   (should (equal name "Empirycism"))
+                   (should (member "Empiricism" candidates))
+                   "Empiricism")))
+        (my/hub-test--add note my/denote-hub-new-label "Empirycism" "the senses"))
+      (should (= (length (my/denote-hub-files)) 1))
+      (should (string-search "- [[denote:20261003T100000][Hume]] — the senses"
+                             (my/hub-test--read hub))))))
+
 (provide 'test-denote-hubs)
 ;;; test-denote-hubs.el ends here

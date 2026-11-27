@@ -729,10 +729,25 @@ The silo is asked for (`my/notes-read-silo-dir').  With
 
 All prompts are answered before the tab is created, so \\[keyboard-quit]
 at any of them leaves no empty tab behind.  If Denote itself fails, the
-tab it would have used is closed again."
+tab it would have used is closed again.
+
+A note of a close title already in a silo is offered first, when
+206-similar-names.el is loaded (since 2026-11-27): y opens it instead,
+in a tab as a new note would be, and nothing is created."
   (interactive)
   (let* ((title (read-string "Title: "))
-         (keywords (my/notes-read-keywords))
+         (existing (and (fboundp 'my/similar-names-ask-note)
+                        (my/similar-names-ask-note title))))
+    (if existing
+        (progn
+          (when my/notes-new-note-in-tab
+            (tab-bar-new-tab))
+          (find-file existing))
+      (my/denote-base--create title))))
+
+(defun my/denote-base--create (title)
+  "Make the note of `my/denote-base' titled TITLE, asking the rest."
+  (let* ((keywords (my/notes-read-keywords))
          (target-dir (my/notes-read-silo-dir "Save in: "))
          (in-tab my/notes-new-note-in-tab))
 

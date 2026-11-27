@@ -76,10 +76,22 @@ Prompts for a title and for one or more epoch/tradition keywords
 (completion against `my/philosophy-epoch-keywords', comma-separated,
 optional).  TYPE-KEYWORD is always prepended, so the note carries at
 least the type keyword.  BODY, when non-nil, is inserted at the end of
-the new note as a minimal Org scaffold."
+the new note as a minimal Org scaffold.
+
+A note of a close title already in a silo is offered first, when
+206-similar-names.el is loaded (since 2026-11-27): y opens it instead
+and nothing is created."
   (let* ((title (read-string "Title: "))
-         ;; Only epoch/tradition (and any extra) keywords are asked for
-         ;; here; the type keyword is added automatically below.
+         (existing (and (fboundp 'my/similar-names-ask-note)
+                        (my/similar-names-ask-note title))))
+    (if existing
+        (find-file existing)
+      (my/philosophy--create-titled-note title type-keyword body))))
+
+(defun my/philosophy--create-titled-note (title type-keyword body)
+  "Make the note of `my/philosophy--create-note' titled TITLE."
+  (let* (;; Only epoch/tradition (and any extra) keywords are asked
+         ;; for here; the type keyword is added automatically below.
          (extra (seq-remove
                  #'string-empty-p
                  (completing-read-multiple

@@ -1083,15 +1083,13 @@ is its fourth field); the Wayland clipboard in the owner's Emacs build;
 Brave and Vivaldi; GNOME custom shortcuts set declaratively on NixOS
 and by a script on Fedora.
 
-** TODO Similar names for new notes
-206-similar-names serves capture headings (2026-11-27d).  Next, as the
-owner asked: the commands making a note, checking the new title against
-the titles of the silo it goes to, read from the file names (no file
-opened); journal titles left out, being dates.  Callers: the new note
-of 205-notes, promotion of 306-capture (beside its exact match), a new
-hub of 333-denote-hubs, 419-philosophy-notes, 428-writing-projects;
-not the Readwise import, which asks nothing.  "Use it" there means
-opening the existing note instead of making one.
+** DONE Similar names for new notes
+CLOSED: [2026-11-27]
+Done in Session 2026-11-27h: the new note of 205-notes, promotion of
+306-capture, a new hub of 333-denote-hubs, 419-philosophy-notes and
+428-writing-projects check the title (=my/similar-names-ask-note=).
+Left out: =my/denote-essay=, =my/denote-linked-note=, the Readwise
+import.
 
 ** Last chosen heading first at "File under"
 P6 of the review of 2026-11-26: the owner finds it of little use; kept

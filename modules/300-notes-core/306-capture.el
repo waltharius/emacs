@@ -1326,7 +1326,14 @@ had."
          (captures-buf  (current-buffer))
          (heading-beg   (plist-get target-data :beg))
          (heading-end   (plist-get target-data :end))
-         (matches       (my/--find-notes-by-title-global title)))
+         ;; The same title anywhere first; otherwise a close one,
+         ;; offered by 206-similar-names.el when loaded (since
+         ;; 2026-11-27): y appends there as to a note of the same title.
+         (matches       (or (my/--find-notes-by-title-global title)
+                            (when-let* ((close (and (fboundp 'my/similar-names-ask-note)
+                                                    (my/similar-names-ask-note
+                                                     title "Append to it instead?"))))
+                              (list close)))))
     (cond
      ((> (length matches) 1)
       (user-error

@@ -100,5 +100,17 @@ carries them."
   (dolist (keyword (append my/philosophy-type-keywords my/philosophy-epoch-keywords))
     (should (member keyword denote-known-keywords))))
 
+(ert-deftest my/phil-test-close-title-opens-existing ()
+  "A title close to an existing note, taken (y, 206-similar-names): that
+note opens and nothing is made (2026-11-27)."
+  (my/phil-test--with-silos
+    (let ((existing (expand-file-name "20261127T100000--kant__filozofia.org" pks)))
+      (with-temp-file existing (insert "#+title: Kant\n"))
+      (cl-letf (((symbol-function 'my/similar-names-ask-note) (lambda (&rest _) existing))
+                ((symbol-function 'denote) (lambda (&rest _) (error "Created"))))
+        (my/phil-test--create #'my/philosophy-note-mysliciel "Kantt" nil))
+      (should (equal buffer-file-name existing))
+      (should (= (length (my/phil-test--notes pks)) 1)))))
+
 (provide 'test-philosophy-notes)
 ;;; test-philosophy-notes.el ends here

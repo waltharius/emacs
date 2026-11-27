@@ -645,6 +645,32 @@ first: on exit it still writes to the old places.
 - [ ] =M-x my/repo-docs-mode= off: the preview server stops and Export
       has no =r=; on again: =r= back.
 
+** R80. Close titles: hubs and writing projects [0/3]
+- [ ] In a note, =C-c n i H= (add to hub) -> =[Nowy HUB]=, a title one
+      letter off an existing hub's: "A hub close to ..."; =y=, a
+      description: the entry is in that hub; no new hub file.
+- [ ] The same in a note that hub already lists: =y=: a message to pick
+      the hub in the list; the hub unchanged.
+- [ ] =f= in the writing-project menu, a project, a section, a title
+      close to an existing note's: "Add it to the project instead?";
+      =y=: that note has =#+project:= and a link in the hub; no new
+      note.
+
+** R79. Close titles: promotion [0/1]
+- [ ] In captures.org, a heading whose title is one letter off an
+      existing note's: =C-c n c m=: "A note close to ... Append to it
+      instead?"; =y=: its text is at the end of that note, the heading
+      gone; no new note.
+
+** R78. Close titles: new notes [0/4]
+- [ ] =C-c n c n=, a title one letter off an existing pks note's: "A
+      note close to ... Open it instead?"; =y=: that note opens (in a
+      new tab when the tab option is on); no keywords or silo asked.
+- [ ] The same, =n=: keywords and silo asked, a new note made.
+- [ ] A title equal to a journal day's title: nothing asked.
+- [ ] =C-c n l m=, a thinker's name close to an existing note: =y=
+      opens it.
+
 ** R77. Journal gaps: days without a place [0/3]
 - [ ] =C-c n f j=, 30 days: days whose note has metrics but no
       =#+place:= are listed as =no place=; a day missing both shows

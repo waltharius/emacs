@@ -753,25 +753,22 @@ entry goes one blank line under it."
             (message "Updated entry in hub: %s" (my/denote-hub--title hub))))
          ;; An existing hub that does not list the note yet.
          (hub
-          (let ((entry (my/denote-hub--entry
-                        identifier title
-                        (my/denote-hub--read-description
-                         "Entry description (S-RET for a new line): "))))
-            (pcase (my/denote-hub-add-entry hub entry identifier)
-              ('sorted
-               (message "Added to hub: %s (its entries were out of order and have been sorted)"
-                        (my/denote-hub--title hub)))
-              ('appended
-               (message "Added at the end of %s: prose between its entries prevents sorting, see my/denote-hub-sort-entries"
-                        (my/denote-hub--title hub)))
-              (_
-               (message "Added to hub: %s" (my/denote-hub--title hub))))))
+          (my/denote-hub--add-new-entry hub identifier title))
          ;; New hub.  Every prompt is answered before anything is
          ;; created, so C-g leaves no half-built note behind.
          (t
-          (let ((hub-title (string-trim (read-string "New HUB title: "))))
+          (let* ((hub-title (string-trim (read-string "New HUB title: ")))
+                 (close (and (not (string-empty-p hub-title))
+                             (my/denote-hub--close-hub hub-title))))
             (when (string-empty-p hub-title)
               (user-error "A hub needs a title"))
+            (if close
+                ;; A hub of a close title exists and was taken: the
+                ;; note goes there, as if it had been chosen.
+                (if (assoc close membership)
+                    (message "%s already lists this note; choose it in the list to edit the entry"
+                             (my/denote-hub--title close))
+                  (my/denote-hub--add-new-entry close identifier title))
             ;; The hub's own description stays a single line on purpose:
             ;; it is wrapped in Org emphasis markers, which do not carry
             ;; across a blank line.
@@ -791,7 +788,39 @@ entry goes one blank line under it."
                new-hub (if (string-empty-p hub-description)
                            entry
                          (concat hub-description "\n\n" entry)))
-              (message "Created hub: %s" hub-title)))))))))
+              (message "Created hub: %s" hub-title))))))))))
+
+(defun my/denote-hub--add-new-entry (hub identifier title)
+  "Add the note IDENTIFIER, titled TITLE, to HUB, which does not list it.
+Asks for the entry's description.  Shared by choosing a hub in
+`my/denote-add-to-hub' and by taking a hub of a close title for a new
+one (since 2026-11-27)."
+  (let ((entry (my/denote-hub--entry
+                identifier title
+                (my/denote-hub--read-description
+                 "Entry description (S-RET for a new line): "))))
+    (pcase (my/denote-hub-add-entry hub entry identifier)
+      ('sorted
+       (message "Added to hub: %s (its entries were out of order and have been sorted)"
+                (my/denote-hub--title hub)))
+      ('appended
+       (message "Added at the end of %s: prose between its entries prevents sorting, see my/denote-hub-sort-entries"
+                (my/denote-hub--title hub)))
+      (_
+       (message "Added to hub: %s" (my/denote-hub--title hub))))))
+
+(defun my/denote-hub--close-hub (hub-title)
+  "Return the hub file of a title close to HUB-TITLE, if taken; else nil.
+Asked through 206-similar-names.el when it is loaded: y takes the
+existing hub instead of making a second one of nearly the same name."
+  (when (fboundp 'my/similar-names-ask)
+    (let ((titles (make-hash-table :test #'equal)))
+      (dolist (file (my/denote-hub-files))
+        (let ((title (my/denote-hub--title file)))
+          (unless (gethash title titles)
+            (puthash title file titles))))
+      (when-let* ((close (my/similar-names-ask hub-title (hash-table-keys titles) "hub")))
+        (gethash close titles)))))
 
 ;; ============================================================
 ;; MENU INTEGRATION  (C-c n i H)

@@ -198,7 +198,12 @@ not common enough to be worth getting wrong by default; the indexer
 verifies the declared language against a detector and logs
 disagreements, which is the right place for that check.
 
-Function: =my/denote-base= | Module: =modules/200-foundation/205-notes.el=
+After the title and before the keywords, a note of a close title in any
+silo but the journal is offered (=y= opens it, in a new tab when
+=my/notes-new-note-in-tab= is on; nothing is made; =n= goes on).  Asked
+by [[#similar-names][Similar Names]]; without it, nothing is asked.
+
+Function: =my/denote-base=, =my/denote-base--create= | Module: =modules/200-foundation/205-notes.el=
 
 *** j — Journal today
 :PROPERTIES:
@@ -472,6 +477,10 @@ by =C-c C-c= over successive captures. Each is carried across with its
 own =Source:= line, in capture order, and a line is written only when
 the origin changes — including against the line the target note already
 ends with. See [[#capture-filing][Capture Filing]].
+
+The title is first matched exactly against the notes; with no match, a
+note of a close title is offered ([[#similar-names][Similar Names]]):
+=y= appends the heading's text to it, as an exact match would.
 
 *Warning:* destructive — deletes the original heading, no automatic undo.
 Commit captures.org before running on important entries.
@@ -1563,6 +1572,11 @@ Three outcomes:
   of the hub itself, and then the entry description. The hub
   description becomes the first line of the new note's body, wrapped in
   =*= so it renders bold, and the entry goes one blank line below it.
+  A title close to an existing hub's title offers that hub first
+  ([[#similar-names][Similar Names]]): =y= adds the entry there (the
+  hub description is not asked), unless that hub already lists the
+  note -- then nothing changes and the message says to choose the hub
+  in the list to rewrite its entry.
 
 A hub lists a note when one of its list items links to it *first*
 (=- [[denote:ID][…]]=, also with a =::= search option).  A link to the
@@ -2572,6 +2586,9 @@ Epoch/tradition keywords offered at creation: =starożytność=,
 =średniowiecze=, =nowożytność=, =współczesność=, =analityczna=,
 =kontynentalna= (open completion list, not a fixed set).
 
+After the title, a note of a close title is offered
+([[#similar-names][Similar Names]]): =y= opens it and nothing is made.
+
 ** C-c n h — Function Help
 :PROPERTIES:
 :CUSTOM_ID: fn-open-function-helper
@@ -3375,7 +3392,9 @@ created.
 else: creates the note in =my/writing-project-note-directory=
 (=pks/=, not the project directory), writes =#+project:=, adds the
 Denote keyword, and links it from the hub. =a= does the same for a note
-that already exists.
+that already exists.  When =f= is given a title close to an existing
+note's ([[#similar-names][Similar Names]]), =y= hands that note to =a=
+instead of making a new one.
 
 Project text lives in the silo like any other note. A chapter draft is
 still knowledge: it is searched, linked and transcluded with everything
@@ -5251,9 +5270,29 @@ Function: =my/csl-apply=, =my/csl-check-setup= | Module: =modules/400-notes-exte
 Module =206-similar-names.el= (optional, switch =my/similar-names-mode=,
 since 2026-11-27).  Before a new heading or note is made under a name,
 a command can ask whether something of a close name exists, and offer
-it instead: one =y=/=n= question about the closest.  Used by the ideas
-capture ([[#capture-filing][Capture Filing]]); the commands making
-notes to follow.
+it instead: one =y=/=n= question about the closest.
+
+Callers (since 2026-11-27h):
+
+| Command | Compared with | =y= means |
+|---------+---------------+-----------|
+| Ideas capture ([[#capture-filing][Capture Filing]]) | headings of captures.org | file under that heading |
+| =my/denote-base= (new note) | note titles | open that note, nothing made |
+| =my/capture-promote-to-note= | note titles, after no exact match | append to that note |
+| =my/denote-add-to-hub=, =[Nowy HUB]= | hub titles | add the entry to that hub |
+| =my/philosophy-note-*= | note titles | open that note, nothing made |
+| =my/writing-project-new-note= | note titles | add that note to the project |
+
+Not asked: =my/denote-essay=, =my/denote-linked-note= and the Readwise
+import, which asks nothing.
+
+Note titles (=my/similar-names-ask-note=) are read from the file names
+(=denote-retrieve-filename-title=, hyphens read as spaces): no note is
+opened, so the check is quick on a large silo.  The silos searched are
+=my/similar-names-note-dirs= -- every enabled silo (=my/silo-dirs=) but
+the journal, whose titles are dates.  Comparison ignores case and treats
+punctuation and hyphens as spaces, so =Kant: krytyka= and =kant krytyka=
+are the same name.
 
 Two measures:
 - *letters* -- =string-distance= (Levenshtein: letters inserted,
@@ -5281,7 +5320,7 @@ meanings, not letters.
 Off, or without the module, nothing is asked and the callers work as
 before (they call it behind =fboundp=).
 
-Function: =my/similar-names-find=, =my/similar-names-ask=, =my/similar-names-mode= | Module: =modules/200-foundation/206-similar-names.el=
+Function: =my/similar-names-find=, =my/similar-names-ask=, =my/similar-names-ask-note=, =my/similar-names-note-dirs=, =my/similar-names-mode= | Module: =modules/200-foundation/206-similar-names.el=
 
 * Capture System
 :PROPERTIES:

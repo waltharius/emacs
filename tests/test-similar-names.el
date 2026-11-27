@@ -84,5 +84,55 @@ tests that switch the mode, as ERT runs them in name order."
   (let ((my/similar-names-by-words nil))
     (should-not (my/similar-names-find "Pytania życiowe, ważne" '("Ważne pytania życiowe")))))
 
+(defmacro my/similar-names-test--with-silo (&rest body)
+  "Run BODY with `dir', a temporary folder holding three Denote notes."
+  (declare (indent 0))
+  `(let ((dir (file-name-as-directory (make-temp-file "mypks-similar-" t))))
+     (unwind-protect
+         (progn
+           (dolist (note '(("20261127T100000--kant-krytyka-czystego-rozumu__filozofia.org"
+                            . "Kant: Krytyka czystego rozumu")
+                           ("20261127T100001--przewodnik-po-bibliografii.org"
+                            . "Przewodnik po bibliografii")
+                           ("20261127T100002--notatka-markdown__x.md" . nil)))
+             (with-temp-file (expand-file-name (car note) dir)
+               (when (cdr note) (insert "#+title:      " (cdr note) "\n"))))
+           ,@body)
+       (delete-directory dir t))))
+
+(ert-deftest my/similar-names-test-note-titles ()
+  "Titles from file names: the same title with other punctuation, a
+typo, words in another order; the title as written in the question;
+nothing for a new subject."
+  (require 'denote)
+  (my/similar-names-test--with-silo
+    (let (asked)
+      (cl-letf (((symbol-function 'y-or-n-p) (lambda (prompt) (setq asked prompt) t)))
+        (dolist (title '("Kant: Krytyka czystego rozumu" "Kant krytyka czystego rozumy"
+                         "Przewodnik po bibliografi"))
+          (should (string-match-p "--\\(kant\\|przewodnik\\)"
+                                  (my/similar-names-ask-note title nil (list dir)))))
+        (should (string-search "\"Przewodnik po bibliografii\"" asked))
+        (should (string-search "Open it instead?" asked))
+        (setq asked nil)
+        (should-not (my/similar-names-ask-note "Zupełnie nowy temat" nil (list dir)))
+        (should-not asked)
+        (should-not (my/similar-names-ask-note "  " nil (list dir))))
+      (cl-letf (((symbol-function 'y-or-n-p) (lambda (_) nil)))
+        (should-not (my/similar-names-ask-note "Kant krytyka" "Append?" (list dir)))))))
+
+(ert-deftest my/similar-names-test-note-dirs-leave-out-journal ()
+  "The silos compared are all but the journal."
+  (let* ((root (file-name-as-directory (make-temp-file "mypks-silos-" t)))
+         (my-notes-dir root)
+         (my-notes-journal (my/silo-dir-by-role 'journal)))
+    (unwind-protect
+        (progn
+          (dolist (d (my/silo-dirs)) (make-directory d t))
+          (let ((dirs (my/similar-names-note-dirs)))
+            (should dirs)
+            (should-not (seq-some (lambda (d) (file-equal-p d my-notes-journal)) dirs))))
+      (delete-directory root t))))
+
 (provide 'test-similar-names)
 ;;; test-similar-names.el ends here

@@ -595,6 +595,19 @@ the project is finished."
     (user-error "Denote is not available -- cannot create notes"))
   (when (string-empty-p (string-trim title))
     (user-error "A title is required"))
+  ;; A note of a close title already in a silo is offered first, when
+  ;; 206-similar-names.el is loaded (since 2026-11-27): y adds that note
+  ;; to the project, as `my/writing-project-add-note' does, and nothing
+  ;; is created.
+  (if-let* ((existing (and (fboundp 'my/similar-names-ask-note)
+                           (my/similar-names-ask-note
+                            title "Add it to the project instead?"))))
+      (with-current-buffer (find-file existing)
+        (my/writing-project-add-note slug section))
+    (my/writing-project--create-note slug section title)))
+
+(defun my/writing-project--create-note (slug section title)
+  "Make the note of `my/writing-project-new-note' and list it."
   (let ((keywords (when my/writing-keyword-new-notes (list slug))))
     ;; `denote' creates the file and visits it, so the new buffer is
     ;; current afterwards and its own file name is the one to use.

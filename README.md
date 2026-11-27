@@ -336,7 +336,7 @@ startup. Optional ones can be removed.
 
 | Module | | Purpose |
 |--------|---|---------|
-| `206-similar-names.el` | optional | Warns before a name close to an existing one is used (capture headings; new notes to follow). |
+| `206-similar-names.el` | optional | Warns before a name close to an existing one is used (capture headings, new notes, promotion, hubs, philosophy and writing-project notes). |
 | `205-notes.el` | required | Journal (today and backdated), plain notes, essays, linked notes, silo moves, the shared keyword prompt, week-day link lists. |
 | `405b-journal-metrics.el` | optional | Structured daily metrics as front-matter keywords. |
 | `405c-journal-places.el` | optional | The place a journal day was spent, as a `#+place:` keyword, with the places used so far offered in the order of last visit. |

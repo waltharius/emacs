@@ -807,5 +807,28 @@ chosen joins it; n keeps the new name."
             (should (string-match-p "^\\*\\* Do poprawy w Grafanii$" text)))))
     (my/similar-names-mode -1)))
 
+(ert-deftest my/capture-test-promote-to-close-note ()
+  "Promotion with no note of the title, but one of a close title taken
+(y, 206-similar-names): the text is appended there; no note is made
+(2026-11-27)."
+  (my/capture-test--with-notes
+    (my/capture-test--write my-journal-captures my/capture-test--captures)
+    (let ((existing (my/capture-test--write
+                     (expand-file-name "20261127T100009--one-idea.org" my-notes-pks)
+                     "#+title: One idea\n\nEarlier.\n")))
+      (with-current-buffer (find-file-noselect my-journal-captures)
+        (org-mode)
+        (goto-char (point-min))
+        (re-search-forward "^First idea")
+        (cl-letf (((symbol-function 'read-string) (lambda (&rest _) "One ideas"))
+                  ((symbol-function 'my/notes-read-keywords) (lambda (&rest _) nil))
+                  ((symbol-function 'completing-read)
+                   (lambda (_p _c &optional _pr _rm _i _h default &rest _) default))
+                  ((symbol-function 'my/similar-names-ask-note) (lambda (&rest _) existing))
+                  ((symbol-function 'denote) (lambda (&rest _) (error "Created"))))
+          (my/capture-promote-to-note)))
+      (should (= (length (directory-files my-notes-pks nil "\\.org\\'")) 1))
+      (should (string-search "First idea." (my/capture-test--read existing))))))
+
 (provide 'test-capture)
 ;;; test-capture.el ends here

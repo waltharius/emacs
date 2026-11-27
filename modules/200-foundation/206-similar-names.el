@@ -30,11 +30,13 @@
 ;; 2026-11-27 (changelog, Session 2026-11-27c): a shared beginning such
 ;; as "Do poprawy w ..." is not enough for either.
 ;;
-;; Callers (306-capture.el since 2026-11-27; the commands making notes
-;; to follow, BACKLOG /Capture and links/) call `my/similar-names-ask'
-;; behind `fboundp', so without this module, or with
-;; `my/similar-names-mode' off, nothing is asked and nothing else
-;; changes.
+;; Callers call `my/similar-names-ask' (names in hand) or
+;; `my/similar-names-ask-note' (note titles of the silos) behind
+;; `fboundp', so without this module, or with `my/similar-names-mode'
+;; off, nothing is asked and nothing else changes.  Since 2026-11-27:
+;; 306-capture (headings and promotion), 205-notes (a new note),
+;; 333-denote-hubs (a new hub), 419-philosophy-notes,
+;; 428-writing-projects.
 
 ;;; Code:
 
@@ -71,10 +73,16 @@ nothing, so the commands calling them work as without this module."
   (seq-filter (lambda (word) (>= (length word) 3))
               (split-string (downcase name) "[^[:alnum:]]+" t)))
 
+(defun my/similar-names--normalize (name)
+  "Return NAME in lower case, every run of non-letters one space.
+So \"Kant: krytyka\" and the \"kant-krytyka\" of a Denote file name
+compare as the same words (since 2026-11-27h)."
+  (string-trim (replace-regexp-in-string "[^[:alnum:]]+" " " (downcase name))))
+
 (defun my/similar-names--difference (a b)
-  "Return the share of letters A and B differ by, case ignored."
-  (let ((a (downcase (string-trim a)))
-        (b (downcase (string-trim b))))
+  "Return the share of letters A and B differ by, case and punctuation ignored."
+  (let ((a (my/similar-names--normalize a))
+        (b (my/similar-names--normalize b)))
     (/ (float (string-distance a b))
        (max 1 (length a) (length b)))))
 
@@ -113,6 +121,71 @@ closest only; nil when none is similar, when the answer is n, or when
     (when (y-or-n-p (format "A %s close to \"%s\" exists: \"%s\".  Use it instead? "
                             (or what "heading") name closest))
       closest)))
+
+;; ============================================================
+;; NOTES
+;; ============================================================
+;; The commands that make a note ask whether a note of a close title
+;; exists (since 2026-11-27).  Titles come from the file names --
+;; Denote keeps the title there -- so no note is opened to compare: a
+;; silo of a thousand notes is a thousand file names.  The journal silo
+;; is left out: its titles are dates.
+
+(defvar my-notes-journal)
+(declare-function my/silo-dirs "000-core" (&optional predicate include-disabled))
+(declare-function my/notes-files "000-core" (dir regexp &optional recursive))
+(declare-function denote-retrieve-filename-title "denote" (file))
+(declare-function denote-retrieve-title-or-filename "denote" (file type))
+(declare-function denote-filetype-heuristics "denote" (file))
+
+(defun my/similar-names-note-dirs ()
+  "Return the silo folders whose notes are compared: all but the journal."
+  (seq-remove (lambda (dir)
+                (and (bound-and-true-p my-notes-journal)
+                     (file-directory-p dir)
+                     (file-directory-p my-notes-journal)
+                     (file-equal-p dir my-notes-journal)))
+              (seq-filter #'identity (my/silo-dirs))))
+
+(defun my/similar-names--note-titles (dirs)
+  "Return a hash of title -> file for the Denote notes in DIRS.
+The title from the file name, its hyphens as spaces; the first file of
+a title wins."
+  (let ((titles (make-hash-table :test #'equal)))
+    (dolist (dir dirs titles)
+      (dolist (file (my/notes-files dir "\\`[0-9]\\{8\\}T[0-9]\\{6\\}.*\\.\\(org\\|md\\|txt\\)\\'"))
+        (when-let* ((slug (ignore-errors (denote-retrieve-filename-title file)))
+                    (title (string-trim (replace-regexp-in-string "-" " " slug))))
+          (unless (or (string-empty-p title) (gethash title titles))
+            (puthash title file titles)))))))
+
+(defun my/similar-names--display-title (file)
+  "Return FILE's title as written in it, for a question."
+  (or (ignore-errors
+        (denote-retrieve-title-or-filename file (denote-filetype-heuristics file)))
+      (file-name-base file)))
+
+(defun my/similar-names-ask-note (title &optional question dirs)
+  "Offer an existing note whose title is close to TITLE; return its file.
+QUESTION ends the y/n question, \"Open it instead?\" by default.  DIRS,
+the folders compared, default to `my/similar-names-note-dirs'.  A note
+of the same title counts as close.  Nil when none is close, on n, for
+an empty TITLE, without Denote, or with `my/similar-names-mode' off."
+  (when (and my/similar-names-mode
+             (fboundp 'denote-retrieve-filename-title)
+             (not (string-empty-p (string-trim (or title "")))))
+    (let* ((titles (my/similar-names--note-titles
+                    (or dirs (my/similar-names-note-dirs))))
+           (closest (car (my/similar-names-find title (hash-table-keys titles)))))
+      (when closest
+        (let ((file (gethash closest titles)))
+          (when (y-or-n-p
+                 (format "A note close to \"%s\" exists: \"%s\" (%s).  %s "
+                         title (my/similar-names--display-title file)
+                         (file-name-nondirectory
+                          (directory-file-name (file-name-directory file)))
+                         (or question "Open it instead?")))
+            file))))))
 
 ;; Run the switch once at load, as every module with a switch does: a
 ;; minor mode whose variable starts at t is not on until its function

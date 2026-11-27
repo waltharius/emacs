@@ -83,7 +83,7 @@ decided by 2026-10-25 ("the rest OK", with the changes noted).  /Plan/:
 | 503b-fonts             |   500 | keep                    | decided  |                                                                      |
 | 204-denote             |   200 | keep                    | decided  |                                                                      |
 | 205-notes              |   200 | keep                    | decided  | 2026-10-25: core (cannot be turned off) and needed by 08, 12 and 23 |
-| 206-similar-names      |   200 | keep                    | decided  | 2026-11-27c: new; warns of a name close to an existing one, for capture headings and later new notes; optional, a switch |
+| 206-similar-names      |   200 | keep                    | decided  | 2026-11-27c: new; warns of a name close to an existing one, for capture headings and new notes (2026-11-27h); optional, a switch |
 | 405c-journal-places    |   400 | keep                    | decided  | 2026-11-15: new; the place of a journal day, apart from the metrics because its candidate list and its order of last visit are its own, and because either module can be off without the other |
 | 405b-journal-metrics   |   400 | keep                    | decided  | 2026-10-25: an extension of the notes core, kept apart from 05 so that it can be off and its fields changed without touching 05; fields to be set from the settings menu, kept locally (BACKLOG, /Journal metrics configurable/) |
 | 306-capture            |   300 | keep                    | decided  |                                                                      |

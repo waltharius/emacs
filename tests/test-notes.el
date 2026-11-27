@@ -409,5 +409,28 @@ and one that runs into the next month."
       (should (equal (my/journal-week-label (my/journal-week-monday (my/date-to-time "2026-10-25")))
                      "2026-W43")))))
 
+(ert-deftest my/notes-test-new-note-close-title-opens-existing ()
+  "`my/denote-base': a title close to an existing note, taken (y,
+206-similar-names): that note opens, no further question, nothing made;
+refused: the note is made as before (2026-11-27)."
+  (my/notes-test--with-notes
+    (let ((existing (my/notes-test--note pks "20261127T100000" "kant" "Kant"))
+          (my/notes-new-note-in-tab nil))
+      (cl-letf (((symbol-function 'read-string) (lambda (&rest _) "Kantt"))
+                ((symbol-function 'my/similar-names-ask-note) (lambda (&rest _) existing))
+                ((symbol-function 'my/notes-read-keywords) (lambda (&rest _) (error "Asked")))
+                ((symbol-function 'denote) (lambda (&rest _) (error "Created"))))
+        (my/denote-base))
+      (should (equal buffer-file-name existing))
+      (let (made)
+        (cl-letf (((symbol-function 'read-string) (lambda (&rest _) "Kantt"))
+                  ((symbol-function 'my/similar-names-ask-note) (lambda (&rest _) nil))
+                  ((symbol-function 'my/notes-read-keywords) (lambda (&rest _) nil))
+                  ((symbol-function 'my/notes-read-silo-dir) (lambda (&rest _) pks))
+                  ((symbol-function 'denote) (lambda (title &rest _) (setq made title)))
+                  ((symbol-function 'my/note-add-front-matter-extras) #'ignore))
+          (my/denote-base))
+        (should (equal made "Kantt"))))))
+
 (provide 'test-notes)
 ;;; test-notes.el ends here

@@ -356,5 +356,20 @@ a link to it in the hub."
                                (my/wp-test--section (my/writing-hub-file "book")
                                                     my/writing-heading-text)))))))
 
+(ert-deftest my/wp-test-new-note-close-title-added ()
+  "A title close to an existing note, taken (y, 206-similar-names): that
+note is added to the project and section, nothing made (2026-11-27)."
+  (let ((existing (make-temp-file "mypks-wp-close-" nil ".org"))
+        added)
+    (unwind-protect
+        (cl-letf (((symbol-function 'my/similar-names-ask-note) (lambda (&rest _) existing))
+                  ((symbol-function 'my/writing-project-add-note)
+                   (lambda (slug section) (setq added (list slug section buffer-file-name))))
+                  ((symbol-function 'denote) (lambda (&rest _) (error "Created"))))
+          (my/writing-project-new-note "esej" "Materials" "Kantt")
+          (should (equal added (list "esej" "Materials" existing))))
+      (let ((b (find-buffer-visiting existing))) (when b (kill-buffer b)))
+      (delete-file existing))))
+
 (provide 'test-writing-projects)
 ;;; test-writing-projects.el ends here
