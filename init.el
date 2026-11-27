@@ -69,6 +69,9 @@
    "503b-fonts"               ; Fonts (PlaypenSans for journals)
    "204-denote"               ; Denote multi-silo
    "205-notes"                ; Note functions
+   ;; Optional: without it nothing warns of a name close to an existing
+   ;; one, and nothing else changes.
+   "206-similar-names"        ; Similar-name warnings (capture headings)
    ;; Optional: without it there are no metrics commands and no menu
    ;; entries for them, and nothing else changes.
    "405b-journal-metrics"     ; Journal metrics (C-c n c w / W)

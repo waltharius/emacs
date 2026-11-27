@@ -5243,6 +5243,46 @@ are the ones in use.
 
 Function: =my/csl-apply=, =my/csl-check-setup= | Module: =modules/400-notes-extensions/417-bibliography.el=
 
+* Similar Names
+:PROPERTIES:
+:CUSTOM_ID: similar-names
+:END:
+
+Module =206-similar-names.el= (optional, switch =my/similar-names-mode=,
+since 2026-11-27).  Before a new heading or note is made under a name,
+a command can ask whether something of a close name exists, and offer
+it instead: one =y=/=n= question about the closest.  Used by the ideas
+capture ([[#capture-filing][Capture Filing]]); the commands making
+notes to follow.
+
+Two measures:
+- *letters* -- =string-distance= (Levenshtein: letters inserted,
+  deleted or changed), case ignored, divided by the longer name's
+  length; similar at or below =my/similar-names-max-difference= (0.2,
+  one letter in five);
+- *words* -- every word of three letters or more of the shorter name
+  is in the longer, the shorter having at least two
+  (=my/similar-names-by-words=).
+
+Tried on the owner's capture headings:
+
+| New name | Existing | Letters | Found |
+|----------+----------+---------+-------|
+| Do poprawy w Grafanii | Do poprawy w Grafanie | 5% | yes, typo |
+| Wazne pytania zyciowe | Ważne pytania życiowe | 10% | yes, no Polish letters |
+| Do poprawy w lokalnym LLMie | Do poprawy w lokalnym LLM | 7% | yes, ending |
+| Pytania życiowe, ważne | Ważne pytania życiowe | 59% | yes, by words |
+| Pytania o życie | Ważne pytania życiowe | 48% | no: other words |
+| Do poprawy w NixOS repo | Do poprawy w Grafanie | 39% | no, rightly |
+
+The same subject in other words is not found: that takes comparing
+meanings, not letters.
+
+Off, or without the module, nothing is asked and the callers work as
+before (they call it behind =fboundp=).
+
+Function: =my/similar-names-find=, =my/similar-names-ask=, =my/similar-names-mode= | Module: =modules/200-foundation/206-similar-names.el=
+
 * Capture System
 :PROPERTIES:
 :CUSTOM_ID: capture-system

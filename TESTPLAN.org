@@ -645,6 +645,11 @@ first: on exit it still writes to the old places.
 - [ ] =M-x my/repo-docs-mode= off: the preview server stops and Export
       has no =r=; on again: =r= back.
 
+** R75. Similar names: the module [0/2]
+- [ ] =C-c n , m=: /206-similar-names/ listed, on; turned off and on
+      without a restart.
+- [ ] =C-c n , ,= -> Notes and silos -> Similar names: the two options.
+
 ** R74. The source link points to the heading [0/3]
 - [ ] In a pks note, point under a heading with no properties,
       =C-c n c i=, a line, =C-c C-c=, =RET= (drop): the note is
