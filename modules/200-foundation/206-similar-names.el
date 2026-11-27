@@ -114,5 +114,12 @@ closest only; nil when none is similar, when the answer is n, or when
                             (or what "heading") name closest))
       closest)))
 
+;; Run the switch once at load, as every module with a switch does: a
+;; minor mode whose variable starts at t is not on until its function
+;; has run -- it is not in `global-minor-modes', so switching it off and
+;; on again left it listed once more than at load (weekly switch test,
+;; 2026-11-27).  The saved position is respected.
+(my/similar-names-mode (if my/similar-names-mode 1 -1))
+
 (provide '206-similar-names)
 ;;; 206-similar-names.el ends here

@@ -58,6 +58,17 @@
     (cl-letf (((symbol-function 'y-or-n-p) (lambda (&rest _) nil)))
       (should-not (my/similar-names-ask "Sceny." '("Sceny"))))))
 
+(ert-deftest my/similar-names-test-at-load ()
+  "Loaded, the switch is on as a mode is, not only as a variable: listed
+in `global-minor-modes' once, and again after off and on (the weekly
+switch test failed on this, 2026-11-27).  Named to run before the
+tests that switch the mode, as ERT runs them in name order."
+  (should (memq 'my/similar-names-mode global-minor-modes))
+  (my/similar-names-mode -1)
+  (should-not (memq 'my/similar-names-mode global-minor-modes))
+  (my/similar-names-mode 1)
+  (should (= (seq-count (lambda (m) (eq m 'my/similar-names-mode)) global-minor-modes) 1)))
+
 (ert-deftest my/similar-names-test-off ()
   "Off: nothing found, nothing asked; the options turn single measures off."
   (unwind-protect
