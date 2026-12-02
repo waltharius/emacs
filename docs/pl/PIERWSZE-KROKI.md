@@ -8,12 +8,12 @@ Instrukcja jest dla Fedory 43 lub nowszej. Zajmie około pół godziny, w tym ki
 
 ```sh
 sudo dnf install -y emacs git hunspell hunspell-pl hunspell-en-GB ripgrep glibc-langpack-pl adobe-source-sans-pro-fonts
-ls -d ~/.emacs.d
+ls -d ~/.emacs.d ~/.emacs ~/.emacs.el
 git clone https://github.com/waltharius/emacs.git ~/.emacs.d
 emacs
 ```
 
-Na drugim koncie tego samego komputera pierwsze polecenie można pominąć (rozdział 3). Drugie polecenie tylko sprawdza, czy masz już starą konfigurację Emacsa; jeśli ją masz, zobacz rozdział 4, zanim wpiszesz trzecie. Na koniec powstaną trzy części notatek (silosy): `journal`, `pks` i `docu`. Notatki nie są w gicie; git służy tu tylko do pobierania i aktualizowania konfiguracji (rozdział 8).
+Na drugim koncie tego samego komputera pierwsze polecenie można pominąć (rozdział 3). Drugie polecenie sprawdza, czy na tym koncie jest już jakaś konfiguracja Emacsa. Bywa nawet wtedy, gdy nikt jej nie zakładał: Emacs tworzy `~/.emacs.d` sam przy pierwszym uruchomieniu. Jeśli którakolwiek z trzech nazw istnieje, przenieś ją tak, jak opisuje rozdział 4, zanim wpiszesz trzecie polecenie; inaczej `git clone` się nie uda. Na koniec powstaną trzy części notatek (silosy): `journal`, `pks` i `docu`. Notatki nie są w gicie; git służy tu tylko do pobierania i aktualizowania konfiguracji (rozdział 8).
 
 ## Spis treści
 
@@ -49,7 +49,7 @@ Otworzy się okno z migającym kursorem. Polecenia z tej instrukcji kopiujesz (z
 
 **Drugie konto na tym samym komputerze.** Jeśli te programy zostały już zainstalowane z innego konta na tym laptopie, pomiń ten rozdział i przejdź do rozdziału 4. Programy instalowane przez `sudo dnf install` są wspólne dla wszystkich kont, więc nie trzeba ich instalować ponownie ani znać hasła administratora. Każde konto ma za to własny katalog domowy, więc rozdziały 4 i 5 trzeba przejść na nowym koncie od początku:
 
-- konfigurację trzeba sklonować do `~/.emacs.d` tego konta (rozdział 4);
+- konfigurację trzeba sklonować do `~/.emacs.d` tego konta (rozdział 4), najpierw sprawdzając, czy nie ma tam już `~/.emacs.d` albo `~/.emacs`: na drugim koncie to częste, bo wystarczy, że ktoś raz otworzył na nim Emacsa;
 - pierwsze uruchomienie znowu potrwa kilka minut, bo dodatki Emacsa zapisują się osobno dla każdego konta, i pokaże te same okienka DONE co za pierwszym razem (rozdział 5);
 - przy pierwszym otwarciu pliku PDF Emacs znowu zapyta o zbudowanie programu pomocniczego, ale tym razem nie powinien prosić o hasło, bo potrzebne programy już są;
 - notatki (`~/notes`), ustawienia (`~/.config/mypks`) i słowa dodane do słownika (`C-c S`) są osobne dla każdego konta: z drugiego konta nie widać notatek z pierwszego.
@@ -95,16 +95,28 @@ for p in libpng glib-2.0 poppler poppler-glib zlib; do pkg-config --exists $p &&
 
 ## 4. Pobierz konfigurację
 
-Emacs szuka swojej konfiguracji w ukrytym folderze `~/.emacs.d` w Twoim katalogu domowym.
+Emacs szuka swojej konfiguracji w ukrytym folderze `~/.emacs.d` w Twoim katalogu domowym. Konfiguracja pobrana poleceniem `git clone` musi trafić do tego folderu, a `git clone` nie zapisze jej do folderu, który już istnieje.
 
-**Najpierw sprawdź, czy już go nie masz** (gdybyś kiedyś używała lub używał Emacsa):
+**Ten folder może już być, nawet jeśli nigdy nie używałaś ani nie używałeś Emacsa.** Emacs tworzy go sam przy pierwszym uruchomieniu, więc wystarczy, że ktoś po instalacji programów raz go otworzył, choćby na próbę. Na niektórych wersjach Fedory nowe konto dostaje też od razu plik `~/.emacs`. Jeśli taki plik istnieje, Emacs czyta jego, a nie konfigurację z `~/.emacs.d`, i notatki w ogóle nie zadziałają.
+
+**Najpierw zamknij Emacsa, jeśli jest otwarty** (`C-x C-c`), a potem sprawdź, co już jest:
 
 ```sh
-ls -d ~/.emacs.d
+ls -d ~/.emacs.d ~/.emacs ~/.emacs.el
 ```
 
-- Jeśli terminal odpowie `No such file or directory` (albo „Nie ma takiego pliku ani katalogu”), wszystko w porządku, przejdź dalej.
-- Jeśli wypisze `/home/…/.emacs.d`, przenieś stary folder w bezpieczne miejsce: `mv ~/.emacs.d ~/.emacs.d.stary`
+Terminal odpowie osobno o każdej z trzech nazw:
+
+- `No such file or directory` (albo „Nie ma takiego pliku ani katalogu”): tego nie ma, wszystko w porządku.
+- Sama nazwa, np. `/home/…/.emacs.d`: to już jest i trzeba to przenieść w bezpieczne miejsce, zanim pobierzesz konfigurację. Wpisz tylko te polecenia, które pasują:
+
+  ```sh
+  mv ~/.emacs.d ~/.emacs.d.stary
+  mv ~/.emacs ~/.emacs.stary
+  mv ~/.emacs.el ~/.emacs.el.stary
+  ```
+
+  Nic nie jest usuwane: stare pliki zostają pod nową nazwą. Jeśli Emacs był tylko raz uruchomiony na próbę, nie ma w nich nic ważnego i później możesz je skasować.
 
 Teraz pobierz konfigurację:
 
@@ -113,6 +125,8 @@ git clone https://github.com/waltharius/emacs.git ~/.emacs.d
 ```
 
 Po chwili zobaczysz kilka linii kończących się czymś w rodzaju `done.`. To wszystko.
+
+Jeśli zamiast tego pojawi się `fatal: destination path '/home/…/.emacs.d' already exists and is not an empty directory` (albo podobny komunikat po polsku), to folder `~/.emacs.d` jednak już był. Nic się nie zepsuło, nic nie zostało pobrane. Zamknij Emacsa, przenieś folder poleceniem `mv ~/.emacs.d ~/.emacs.d.stary` i wpisz `git clone` jeszcze raz.
 
 Folder `~/.emacs.d` jest repozytorium gita: dzięki temu konfigurację można później zaktualizować jednym poleceniem (rozdział 10). Nie zmieniaj w nim plików ręcznie. Ustawienia, które zmieniasz w Emacsie, zapisują się gdzie indziej (w `~/.config/mypks`).
 
