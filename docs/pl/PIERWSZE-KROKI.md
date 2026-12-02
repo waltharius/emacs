@@ -13,7 +13,7 @@ git clone https://github.com/waltharius/emacs.git ~/.emacs.d
 emacs
 ```
 
-Drugie polecenie tylko sprawdza, czy masz już starą konfigurację Emacsa; jeśli ją masz, zobacz rozdział 4, zanim wpiszesz trzecie. Na koniec powstaną trzy części notatek (silosy): `journal`, `pks` i `docu`. Notatki nie są w gicie; git służy tu tylko do pobierania i aktualizowania konfiguracji (rozdział 8).
+Na drugim koncie tego samego komputera pierwsze polecenie można pominąć (rozdział 3). Drugie polecenie tylko sprawdza, czy masz już starą konfigurację Emacsa; jeśli ją masz, zobacz rozdział 4, zanim wpiszesz trzecie. Na koniec powstaną trzy części notatek (silosy): `journal`, `pks` i `docu`. Notatki nie są w gicie; git służy tu tylko do pobierania i aktualizowania konfiguracji (rozdział 8).
 
 ## Spis treści
 
@@ -46,6 +46,13 @@ Terminal to okno, w którym wpisuje się polecenia.
 Otworzy się okno z migającym kursorem. Polecenia z tej instrukcji kopiujesz (zaznacz myszką, prawy przycisk, „Kopiuj”) i wklejasz do terminala (prawy przycisk, „Wklej” albo `Ctrl+Shift+v`), a potem naciskasz Enter.
 
 ## 3. Zainstaluj programy
+
+**Drugie konto na tym samym komputerze.** Jeśli te programy zostały już zainstalowane z innego konta na tym laptopie, pomiń ten rozdział i przejdź do rozdziału 4. Programy instalowane przez `sudo dnf install` są wspólne dla wszystkich kont, więc nie trzeba ich instalować ponownie ani znać hasła administratora. Każde konto ma za to własny katalog domowy, więc rozdziały 4 i 5 trzeba przejść na nowym koncie od początku:
+
+- konfigurację trzeba sklonować do `~/.emacs.d` tego konta (rozdział 4);
+- pierwsze uruchomienie znowu potrwa kilka minut, bo dodatki Emacsa zapisują się osobno dla każdego konta, i pokaże te same okienka DONE co za pierwszym razem (rozdział 5);
+- przy pierwszym otwarciu pliku PDF Emacs znowu zapyta o zbudowanie programu pomocniczego, ale tym razem nie powinien prosić o hasło, bo potrzebne programy już są;
+- notatki (`~/notes`), ustawienia (`~/.config/mypks`) i słowa dodane do słownika (`C-c S`) są osobne dla każdego konta: z drugiego konta nie widać notatek z pierwszego.
 
 Wklej do terminala to polecenie i naciśnij Enter:
 
