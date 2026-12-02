@@ -1,8 +1,19 @@
 # Notatki w Emacsie: instalacja i pierwsze kroki (Fedora)
 
-**Wersja testowa, październik 2026.** Ta instrukcja jest pierwsza i na pewno czegoś w niej brakuje. Jeśli coś wygląda inaczej niż tu opisano, coś nie działa albo czegoś nie rozumiesz, to właśnie jest najcenniejsza informacja: zapisz ją i przekaż (patrz [Coś nie działa?](#coś-nie-działa)). Nie musisz niczego naprawiać sama ani sam.
+**Wersja testowa, październik 2026, poprawiona w grudniu 2026.** Ta instrukcja jest pierwsza i na pewno czegoś w niej brakuje. Jeśli coś wygląda inaczej niż tu opisano, coś nie działa albo czegoś nie rozumiesz, to właśnie jest najcenniejsza informacja: zapisz ją i przekaż (patrz [Coś nie działa?](#coś-nie-działa)). Nie musisz niczego naprawiać sama ani sam.
 
 Instrukcja jest dla Fedory 43 lub nowszej. Zajmie około pół godziny, w tym kilka minut czekania. Potrzebny jest internet.
+
+**W skrócie** (każdy krok jest dokładniej opisany niżej). W terminalu, polecenie po poleceniu:
+
+```sh
+sudo dnf install -y emacs git hunspell hunspell-pl hunspell-en-GB ripgrep glibc-langpack-pl adobe-source-sans-pro-fonts
+ls -d ~/.emacs.d
+git clone https://github.com/waltharius/emacs.git ~/.emacs.d
+emacs
+```
+
+Drugie polecenie tylko sprawdza, czy masz już starą konfigurację Emacsa; jeśli ją masz, zobacz rozdział 4, zanim wpiszesz trzecie. Na koniec powstaną trzy części notatek (silosy): `journal`, `pks` i `docu`. Notatki nie są w gicie; git służy tu tylko do pobierania i aktualizowania konfiguracji (rozdział 8).
 
 ## Spis treści
 
@@ -96,6 +107,8 @@ git clone https://github.com/waltharius/emacs.git ~/.emacs.d
 
 Po chwili zobaczysz kilka linii kończących się czymś w rodzaju `done.`. To wszystko.
 
+Folder `~/.emacs.d` jest repozytorium gita: dzięki temu konfigurację można później zaktualizować jednym poleceniem (rozdział 10). Nie zmieniaj w nim plików ręcznie. Ustawienia, które zmieniasz w Emacsie, zapisują się gdzie indziej (w `~/.config/mypks`).
+
 ## 5. Pierwsze uruchomienie
 
 Uruchom Emacsa z terminala (za pierwszym razem tak będzie lepiej, bo w terminalu widać ewentualne błędy):
@@ -107,11 +120,11 @@ emacs
 Co się będzie działo:
 
 1. **Kilka minut pobierania.** Emacs pobiera z internetu kilkadziesiąt dodatków. Okno może przez ten czas wyglądać na zawieszone albo migać. Poczekaj, aż się uspokoi. Tylko pierwsze uruchomienie tak trwa.
-2. **Okienka z napisem DONE i przyciskiem OK.** To raporty, co Emacs zrobił przy pierwszym starcie. Przeczytaj i kliknij OK. Jeden z nich powie, że ten komputer zaczyna z ustawieniami domyślnymi, i wymieni dodatki wyłączone na start (Readwise, Zotero, import z Obsidiana, blogi, statystyki pisania). Tak ma być, patrz rozdział 9.
+2. **Okienka z napisem DONE i przyciskiem OK.** To raporty, co Emacs zrobił przy pierwszym starcie. Przeczytaj i kliknij OK. Jeden z nich powie, że ten komputer zaczyna z ustawieniami domyślnymi, i wymieni dodatki wyłączone na start (Readwise, Zotero, import z Obsidiana, blogi, statystyki pisania, wielka litera na początku zdania). Tak ma być, patrz rozdział 9. W tym samym okienku jest zdanie, że folder ustawień `~/.config/mypks` nie jest w żadnym repozytorium gita (`It is in no git repository: nothing backs it up yet`) i co można z tym zrobić. **Na razie nic z tym nie rób**: tak ma być na początek.
 3. Gdyby pojawiło się okienko z napisem **FAILED** albo czerwony tekst: zrób zdjęcie ekranu (`PrintScreen`) i przekaż je (rozdział 11). Zwykle Emacs i tak działa dalej.
 4. Na końcu otworzy się **pulpit notatek** (Notes Dashboard). Notatek jeszcze nie ma, więc będzie pusty.
 
-Folder `~/notes` z podfolderami tworzy się sam.
+Folder `~/notes` tworzy się sam przy pierwszym uruchomieniu. Jego podfoldery `journal`, `pks` i `docu` pojawiają się dopiero wtedy, gdy zapiszesz w danej części pierwszą notatkę, więc na początku `~/notes` może wyglądać na prawie pusty. To nie błąd.
 
 Później możesz uruchamiać Emacsa normalnie z menu programów (klawisz Super, wpisz `emacs`).
 
@@ -171,6 +184,8 @@ W folderze `~/notes`, czyli `notes` w Twoim katalogu domowym. Każda notatka to 
 
 **Kopia zapasowa:** na razie ta konfiguracja sama nie robi kopii notatek na inny dysk ani do internetu. Kopiuj folder `~/notes` tak, jak inne ważne pliki (np. na pendrive albo do chmury, której używasz).
 
+**Notatki bez gita.** Emacs w tej konfiguracji umie sam zapisywać kolejne wersje notatek w gicie (co kilka minut, gdy nic nie piszesz, i przy zamykaniu). Robi to jednak tylko z folderem, który jest repozytorium gita. Folder `~/notes` nim nie jest, więc Emacs go pomija, nic o gicie nie pyta i niczego nie trzeba wyłączać. Nie wpisuj w `~/notes` ani w jego podfolderach polecenia `git init` na własną rękę: od tej chwili Emacs zacząłby zapisywać wersje sam. Na to przyjdzie czas później, z osobną instrukcją.
+
 ## 9. Dodatki: włączanie i wyłączanie
 
 Część dodatków jest na start wyłączona, bo potrzebują konta albo innego programu:
@@ -183,6 +198,7 @@ Część dodatków jest na start wyłączona, bo potrzebują konta albo innego p
 | blog | publikowanie wybranych notatek jako strony internetowej |
 | dokumentacja repozytorium | strona z opisem tej konfiguracji (dla jej autora) |
 | statystyki pisania | liczenie, jakich poleceń używasz najczęściej |
+| wielka litera na początku zdania | pierwsze słowo zdania samo dostaje wielką literę, jak w edytorach biurowych |
 
 Żeby któryś włączyć (albo wyłączyć inny): `C-c n` `,` `m`, wybierz dodatek z listy i Enter. Emacs zapyta, czy włączyć od razu, czy przy następnym uruchomieniu.
 
@@ -195,6 +211,8 @@ git -C ~/.emacs.d pull
 ```
 
 Potem uruchom Emacsa ponownie. Jeśli po aktualizacji coś przestanie działać, napisz o tym (rozdział 11).
+
+Aktualizacja nie zmienia Twoich notatek (`~/notes`) ani ustawień (`~/.config/mypks`), bo leżą poza folderem konfiguracji. Jeśli polecenie zamiast pobrać zmiany wypisze błąd (np. ze słowami `would be overwritten` albo `error`), niczego nie poprawiaj: skopiuj ten tekst i przekaż go (rozdział 11).
 
 ## Coś nie działa?
 
