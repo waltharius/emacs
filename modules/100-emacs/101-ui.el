@@ -503,6 +503,22 @@ Use \\[my/desktop-show-protected] to see the outcome before it happens."
     (make-directory desktop-dirname t))
   (add-to-list 'desktop-modes-not-to-save 'pdf-view-mode)
   (add-to-list 'desktop-modes-not-to-save 'nov-mode)
+
+  ;; A second Emacs started while the first one runs.
+  ;;
+  ;; With `check-pid' (above) the second Emacs leaves the desktop
+  ;; alone, and `desktop-read' then sets `desktop-dirname' to nil.
+  ;; `desktop-save-mode' still saves on exit, so `desktop-kill' asks
+  ;; "Directory for desktop file:" -- a question whose every answer
+  ;; is wrong: the folder above would overwrite the first session's
+  ;; desktop, another folder starts a desktop nobody reads.  Turning
+  ;; the mode off in this Emacs only, from the hook desktop.el runs
+  ;; exactly in this case, makes it exit without saving and without
+  ;; asking; the first Emacs keeps the lock and saves as usual.
+  ;; `desktop-save-mode-off' is desktop.el's own function for this
+  ;; hook.
+  (add-hook 'desktop-not-loaded-hook #'desktop-save-mode-off)
+
   ;; Layer 1: trim buffer list before every save
   (add-hook 'desktop-save-hook #'my/desktop-trim-buffers)
 
