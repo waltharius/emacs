@@ -645,6 +645,13 @@ first: on exit it still writes to the old places.
 - [ ] =M-x my/repo-docs-mode= off: the preview server stops and Export
       has no =r=; on again: =r= back.
 
+** R83. The heading link and the Denote version [0/2]
+- [ ] Before upgrading (Denote older than 4.3, =M-x describe-package
+      RET denote=): =C-c n i l h= says at once "denote-org needs Denote
+      4.3 or newer, installed is ...", with no note asked for.
+- [ ] =M-x my/packages-upgrade=, restart: Denote 4.3.1 or newer;
+      R82 passes.
+
 ** R82. A link to a heading from a note [0/5]
 - [ ] =C-c n i=: =lh= Link to heading in the Link column, between =lu=
       and =H=.

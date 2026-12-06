@@ -144,6 +144,27 @@ CUSTOM_ID waits with those changes, as the owner left them."
       (should (with-current-buffer buffer
                 (string-search ":CUSTOM_ID: h:" (buffer-string)))))))
 
+(ert-deftest my/ds-test-heading-link-needs-denote-4-3 ()
+  "With a Denote older than 4.3 the command says so before any prompt.
+denote-org calls `denote-link--ol-format-heading-description', which
+Denote has only since 4.3.0; without it the command used to fail after
+both prompts with a void function (2026-12-06)."
+  (skip-unless (locate-library "denote-org"))
+  (require 'denote-org)
+  (let ((definition (symbol-function 'denote-link--ol-format-heading-description))
+        (asked nil))
+    (unwind-protect
+        (progn
+          (fmakunbound 'denote-link--ol-format-heading-description)
+          (advice-add 'denote-file-prompt :override
+                      (lambda (&rest _) (setq asked t) nil)
+                      '((name . my/ds-test--asked)))
+          (let ((err (should-error (my/denote-link-to-heading) :type 'user-error)))
+            (should (string-match-p "Denote 4.3 or newer" (cadr err))))
+          (should-not asked))
+      (advice-remove 'denote-file-prompt 'my/ds-test--asked)
+      (fset 'denote-link--ol-format-heading-description definition))))
+
 (ert-deftest my/ds-test-heading-link-in-insert-menu ()
   "Insert → l h runs `my/denote-link-to-heading' once 212-transient loads."
   (my/test-load-modules "205-notes" "212-transient")

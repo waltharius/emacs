@@ -62,12 +62,45 @@
 ;; (`my/capture-link-to-heading', 2026-11-27b).
 ;;
 ;; :defer t because the command is autoloaded by package.el.
+;;
+;; DENOTE 4.3 OR NEWER.  denote-org 0.3.1 calls
+;; `denote-link--ol-format-heading-description', a name Denote has
+;; only since 4.3.0 (renamed 2026-08-28; denote-org followed on
+;; 2026-09-01).  Its Package-Requires says Denote 4.0.0, so package.el
+;; installs it beside an older Denote, and the command then fails after
+;; both prompts with "Symbol's function definition is void" (seen by
+;; the owner on 2026-12-06).  `my/denote-org-usable-p' checks for that
+;; function before anything is asked.
 
 (use-package denote-org
   :ensure t
   :defer t)
 
 (declare-function denote-org-link-to-heading "denote-org" (&optional current-file))
+
+;; package.el is loaded by then (package-initialize, early-init.el);
+;; the require makes its names known to the byte compiler too.
+(require 'package)
+
+(defun my/denote--installed-version (package)
+  "Return the installed version of PACKAGE as a string, or \"?\"."
+  (or (ignore-errors
+        (package-version-join
+         (package-desc-version (cadr (assq package package-alist)))))
+      "?"))
+
+(defun my/denote-org-usable-p ()
+  "Signal a `user-error' saying what to do when denote-org cannot work.
+Missing package: how to install it.  Denote older than 4.3: how to
+upgrade it (see the comment above `use-package denote-org').  Return t
+otherwise."
+  (unless (fboundp 'denote-org-link-to-heading)
+    (user-error "Links to a heading need the package denote-org: M-x package-install RET denote-org"))
+  (require 'denote-org)
+  (unless (fboundp 'denote-link--ol-format-heading-description)
+    (user-error "denote-org needs Denote 4.3 or newer, installed is %s: M-x my/packages-upgrade, then restart Emacs"
+                (my/denote--installed-version 'denote)))
+  t)
 
 (defun my/denote-link-to-heading (&optional current-file)
   "Insert a link to a heading of a note; save and close what it opened.
@@ -83,8 +116,7 @@ it, and closed if the command opened it.  A buffer with unsaved
 changes of its own is left as it was, as the capture's link to a
 heading does (306-capture.el)."
   (interactive "P")
-  (unless (fboundp 'denote-org-link-to-heading)
-    (user-error "Links to a heading need the package denote-org: M-x package-install RET denote-org"))
+  (my/denote-org-usable-p)
   (let ((here (current-buffer))
         (open (buffer-list))
         (unsaved (seq-filter #'buffer-modified-p (buffer-list))))

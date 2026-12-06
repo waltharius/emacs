@@ -1247,6 +1247,13 @@ A note that already had unsaved changes is left as it was, identifier
 included, as the capture does
 ([[#capture-system][Capture System]], /To the heading/).
 
+*Denote 4.3 or newer.*  =denote-org= 0.3.1 calls a function Denote has
+only since 4.3.0, though it declares 4.0.0 enough; with an older Denote
+the command used to fail after both prompts (/Symbol's function
+definition is void: denote-link--ol-format-heading-description/).
+Since 2026-12-06d it stops before asking anything and names the
+installed version and =M-x my/packages-upgrade=.
+
 =denote-org-store-link-to-heading= stays =nil=: the command does not
 need it, and set to =id= it would make every capture started under a
 heading write a =CUSTOM_ID= into the note, whether the capture's link
@@ -1255,7 +1262,7 @@ is kept or not.
 Not yet: a link to a paragraph (BACKLOG.org, /Links to a paragraph, for
 capture and hubs/).
 
-Function: =my/denote-link-to-heading=, =denote-org-link-to-heading= (denote-org package) | Module: =modules/200-foundation/204-denote.el= | Tests: =tests/test-denote-settings.el=
+Function: =my/denote-link-to-heading=, =my/denote-org-usable-p=, =denote-org-link-to-heading= (denote-org package) | Module: =modules/200-foundation/204-denote.el= | Tests: =tests/test-denote-settings.el=
 
 *** h — Time (HH:MM)
 :PROPERTIES:
@@ -11321,7 +11328,8 @@ heading (=my/denote-link-to-heading=, since 2026-12-06c): the link
 names the heading's =CUSTOM_ID=, which is on disk in the chosen note
 and its buffer gone when it was not open before; a note open and saved
 before is saved and stays open; one with unsaved changes of its own is
-left unsaved; Insert → =lh= runs the command.
+left unsaved; Insert → =lh= runs the command; without the Denote 4.3
+function denote-org calls, the command stops before the first prompt.
 * Commands without a menu entry
 :PROPERTIES:
 :CUSTOM_ID: commands-without-menu
