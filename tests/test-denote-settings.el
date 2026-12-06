@@ -59,6 +59,50 @@
     (should-not electric-indent-mode)
     (should-not electric-indent-chars)))
 
+;; Note prompts newest note first (2026-12-06e): by the identifier at
+;; the start of the name, not by the time the file was last written.
+
+(ert-deftest my/ds-test-note-prompt-newest-first ()
+  "Denote's note prompt sorts by the name, so by creation, newest first.
+An old journal entry written yesterday stays below a note of last week,
+whatever silo either is in."
+  (should (eq (alist-get 'display-sort-function denote-file-prompt-extra-metadata)
+              #'my/denote-sort-newest-first))
+  (should (equal (my/denote-sort-newest-first
+                  (list "journal/20211206T090000--pogrzeb__journal.org"
+                        "pks/20261203T101500--kant__filozofia.org"
+                        "README.org"
+                        "journal/20261130T080000--2026-11-30__journal.org"))
+                 '("pks/20261203T101500--kant__filozofia.org"
+                   "journal/20261130T080000--2026-11-30__journal.org"
+                   "journal/20211206T090000--pogrzeb__journal.org"
+                   "README.org"))))
+
+(ert-deftest my/ds-test-note-prompt-order-reaches-completion ()
+  "The order is the one the completion table hands to Vertico, ignoring
+the time the files were last written."
+  (let* ((dir (file-name-as-directory (make-temp-file "my-ds-sort" t)))
+         (old (expand-file-name "20211206T090000--stary__journal.org" dir))
+         (new (expand-file-name "20261203T101500--nowy__pks.org" dir)))
+    (unwind-protect
+        (progn
+          (with-temp-file new (insert "#+title: Nowy\n"))
+          (with-temp-file old (insert "#+title: Stary\n"))
+          ;; The old note is the one written last.
+          (set-file-times new (encode-time '(0 0 10 1 12 2026 nil nil t)))
+          (set-file-times old (encode-time '(0 0 10 5 12 2026 nil nil t)))
+          (let* ((table (apply #'denote-get-completion-table
+                               (list (file-name-nondirectory old) (file-name-nondirectory new))
+                               denote-file-prompt-extra-metadata))
+                 (sorter (completion-metadata-get (completion-metadata "" table nil)
+                                                  'display-sort-function))
+                 (default-directory dir))
+            (should (equal (funcall sorter (list (file-name-nondirectory old)
+                                                 (file-name-nondirectory new)))
+                           (list (file-name-nondirectory new)
+                                 (file-name-nondirectory old))))))
+      (delete-directory dir t))))
+
 (defvar my/ds-test--answers nil
   "The note and the heading the prompts of denote-org answer, in turn.")
 

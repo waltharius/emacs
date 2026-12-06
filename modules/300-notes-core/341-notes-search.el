@@ -1,6 +1,6 @@
 ;;; 341-notes-search.el --- Advanced search across the notes -*- lexical-binding: t; -*-
 
-;; MyPKS-Requires:
+;; MyPKS-Requires: 204-denote
 ;; MyPKS-Optional: yes
 
 ;;; Commentary:
@@ -115,6 +115,8 @@
 ;; trap as `denote-use-file-type' in 440-markdown.el.
 (defvar consult-ripgrep-args)
 (defvar consult-grep-args)
+
+(declare-function my/denote-sort-newest-first "204-denote" (files))
 
 ;; ============================================================
 ;; OPTIONS
@@ -564,9 +566,8 @@ Newest first, by identifier."
                      (case-fold-search t))
                  (seq-every-p (lambda (re) (string-match-p re name)) regexps)))
              files)))
-    (sort files (lambda (a b)
-                  (string> (file-name-nondirectory a)
-                           (file-name-nondirectory b))))))
+    ;; The same order as Denote's note prompt (204-denote.el).
+    (my/denote-sort-newest-first files)))
 
 ;;;###autoload
 (defun my/notes-find-by-name (query &optional list-them)

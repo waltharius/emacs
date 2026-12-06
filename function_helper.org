@@ -651,7 +651,10 @@ tag can be picked from the list or typed. Several selectors are ANDed.
 
 With a prefix argument (=C-u=), every match is listed in a Dired buffer
 instead of a completion prompt. Without it, the matches are offered for
-completion, newest first, and the chosen one is opened.
+completion, newest first, and the chosen one is opened.  Newest means
+by the identifier, the order of Denote's note prompts
+(=my/denote-sort-newest-first=, 204-denote.el, since 2026-12-06e);
+files without one come last.
 
 A tag selector matches a *whole* keyword, not a prefix: =tag:praca= does
 not match =pracownia=. The prompt completes over the real vocabulary, so
@@ -1218,7 +1221,17 @@ Function: =org-transclusion-demote-subtree= (org-transclusion package)
 Inserts a =[[denote:ID][Title]]= link to an existing note, with
 completion over all notes.
 
-Function: =denote-link= (Denote package)
+*Order of the notes* (since 2026-12-06e): newest note first, by the
+identifier in its name -- the moment it was created -- in every note
+prompt of Denote (=ll=, =lh=, opening a note, a new note's link...).
+Denote's own order is by the time the file was last written, which put
+an old journal entry with a touched drawer above a note of last week.
+Files without an identifier come last.  Set in
+=denote-file-prompt-extra-metadata=, which consult-denote's prompt
+reads too (=modules/200-foundation/204-denote.el=,
+=my/denote-sort-newest-first=).
+
+Function: =denote-link= (Denote package), =my/denote-sort-newest-first=
 
 *** lh — Link to a heading
 :PROPERTIES:
@@ -8057,7 +8070,7 @@ Optional (47):
 | =438-habits= | Habits: define, log without leaving the buffer, derive | -- |
 | =439-project-git= | Project repositories: remote, fetch, staleness | -- |
 | =440-markdown= | Markdown notes alongside Org | -- |
-| =341-notes-search= | Advanced search across the notes | -- |
+| =341-notes-search= | Advanced search across the notes | =204-denote= |
 | =442-obsidian-import= | Import notes written in Obsidian | -- |
 | =443-drill= | Spaced repetition with org-drill | -- |
 | =644-image-display= | Hide inline images while writing | -- |
@@ -11328,7 +11341,9 @@ heading (=my/denote-link-to-heading=, since 2026-12-06c): the link
 names the heading's =CUSTOM_ID=, which is on disk in the chosen note
 and its buffer gone when it was not open before; a note open and saved
 before is saved and stays open; one with unsaved changes of its own is
-left unsaved; Insert → =lh= runs the command; without the Denote 4.3
+left unsaved; Insert → =lh= runs the command; Denote's note prompt
+sorts newest note first by the identifier, not by the time a file was
+written, and files without one last; without the Denote 4.3
 function denote-org calls, the command stops before the first prompt.
 * Commands without a menu entry
 :PROPERTIES:

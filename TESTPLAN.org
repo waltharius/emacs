@@ -645,6 +645,12 @@ first: on exit it still writes to the old places.
 - [ ] =M-x my/repo-docs-mode= off: the preview server stops and Export
       has no =r=; on again: =r= back.
 
+** R84. Note prompts: newest note first [0/2]
+- [ ] =C-c n i l l=: the list begins with the notes created last,
+      whatever silo; an old journal entry edited today is not at the top.
+- [ ] =C-c n f n= (Find by name), a word several notes share: the
+      newest note first.
+
 ** R83. The heading link and the Denote version [0/2]
 - [ ] Before upgrading (Denote older than 4.3, =M-x describe-package
       RET denote=): =C-c n i l h= says at once "denote-org needs Denote

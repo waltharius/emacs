@@ -42,6 +42,48 @@
   (consult-denote-mode 1))
 
 ;; ============================================================
+;; NOTE PROMPTS: NEWEST NOTE FIRST
+;; ============================================================
+;; Denote sorts the candidates of its note prompt (`denote-file-prompt',
+;; and consult-denote's prompt, which takes the same metadata) by the
+;; time the file was last written, newest first: `denote-file-prompt-sort'
+;; in `denote-file-prompt-extra-metadata'.  A journal entry from 2021
+;; whose drawer was touched yesterday then stands above a note written
+;; three days ago (seen by the owner, 2026-12-06).  Here the order is
+;; the identifier's, the moment the note was created, which a later edit
+;; does not move, whichever silo the note is in.  Files without an
+;; identifier (a README, an attachment) come last, in the order they
+;; came.
+;;
+;; Set in the metadata Denote reads, not by advice: the variable exists
+;; for this ("Extra `completion-metadata' for the `denote-file-prompt'"),
+;; and Vertico takes a `display-sort-function' from the metadata before
+;; its own sorting.
+
+(defun my/denote-sort-newest-first (files)
+  "Return FILES, a list of note file names, newest note first.
+By the identifier in the name (`denote-retrieve-filename-identifier'),
+the moment the note was created; a later edit does not move it.  Files
+without one come last, in the order they came.  Also used by
+`my/notes-find-by-name' (341-notes-search.el).
+
+Each identifier is read once, not at every comparison: a prompt over
+four thousand notes would otherwise read it some fifty thousand times."
+  (mapcar #'cdr
+          (sort (mapcar (lambda (file)
+                          (cons (or (denote-retrieve-filename-identifier file) "")
+                                file))
+                        files)
+                (lambda (a b) (string> (car a) (car b))))))
+
+(defvar denote-file-prompt-extra-metadata)
+
+(with-eval-after-load 'denote
+  (when (boundp 'denote-file-prompt-extra-metadata)
+    (setf (alist-get 'display-sort-function denote-file-prompt-extra-metadata)
+          #'my/denote-sort-newest-first)))
+
+;; ============================================================
 ;; DENOTE-ORG: Links to a heading  (C-c n i l h)
 ;; Docs: ~/.emacs.d/function_helper.org::#fn-my-denote-link-to-heading
 ;; ============================================================
