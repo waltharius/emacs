@@ -457,8 +457,22 @@ def menu_entries():
     return entries, replaced
 
 
+def key_events(key):
+    """KEY, a menu key as a module writes it, as a list of key events.
+
+    "lu" is l then u, as transient reads it; "C-c C-c" splits at its
+    spaces; a key with a modifier or in angle brackets and no space
+    ("C-c", "<f5>") is one event.
+    """
+    if " " in key:
+        return key.split()
+    if re.match(r"^(?:[ACHMSs]-|<)", key):
+        return [key]
+    return list(key)
+
+
 def check_menu_keys():
-    """One key, two different entries in one menu.
+    """One key, two different entries in one menu; or a key that begins another.
 
     `my/transient-append' and `my/transient-insert' skip an entry whose
     key is taken: the module loaded first keeps the key, the other's
@@ -466,6 +480,13 @@ def check_menu_keys():
     is not a conflict (a module re-adding its own entry).  A key taken
     over on purpose goes through `my/transient-replace', which this
     check leaves alone.
+
+    Since 2026-12-06 a menu may have keys of two letters ("ll", "lu" in
+    the Insert menu).  A key that is the beginning of another key of
+    the same menu ("l" beside "ll") is worse than a taken key:
+    transient refuses to open the whole menu.  212-transient.el leaves
+    such an entry out at start-up (`my/transient--key-clash'); this
+    finds it before Emacs runs.
     """
     entries, replaced = menu_entries()
     seen = defaultdict(list)
@@ -478,6 +499,14 @@ def check_menu_keys():
         if len({command for command, _ in uses}) > 1:
             problems.append(f"{menu} \"{key}\": " + ", ".join(
                 f"{command} ({name})" for command, name in uses))
+    for (menu, key), uses in sorted(seen.items()):
+        mine = key_events(key)
+        for (other_menu, other), other_uses in sorted(seen.items()):
+            theirs = key_events(other)
+            if other_menu == menu and len(theirs) > len(mine) and theirs[:len(mine)] == mine:
+                problems.append(
+                    f"{menu} \"{key}\" ({uses[0][1]}) begins \"{other}\" ({other_uses[0][1]}):"
+                    " transient would not open the menu")
     return problems
 
 
@@ -1006,7 +1035,7 @@ CHECKS = {
     "coverage": (check_menu_coverage, "menu commands function_helper.org never mentions"),
     "menus": (check_menu_reachability, "documented commands no menu or key reaches"),
     "modules": (check_module_contract, "module contract: headers, provide, declared dependencies"),
-    "menukeys": (check_menu_keys, "one key given to two different entries of one menu"),
+    "menukeys": (check_menu_keys, "one key given to two different entries of one menu, or a key that begins another"),
     "codefolder": (check_code_folder, "files named in ~/.emacs.d that the repository does not hold"),
     "loader": (check_loader, "every module in init.el's list once; every MyPKS-Switch defined; slots"),
     "tests": (check_tests, "modules without a test; modules changed without one of their tests"),

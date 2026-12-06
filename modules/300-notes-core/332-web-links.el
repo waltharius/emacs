@@ -29,9 +29,11 @@ looks like one, per `org-web-tools' default behaviour) and inserts
     (user-error "org-web-tools is not installed (M-x package-install RET org-web-tools)"))
   (call-interactively #'org-web-tools-insert-link-for-url))
 
-;; In the Link column of the Insert menu, after "L" (212-transient.el).
+;; In the Link column of the Insert menu, after "lL" (212-transient.el).
 ;; Anchored on "I" (331-org-images.el) until 2026-10-19, so the entry
 ;; vanished without the images module; a web link is a link anyway.
+;; The key was "u" until 2026-12-06, when every link entry of the menu
+;; moved under "l" (212-transient.el, the Insert menu).
 (defgroup my/web-links nil
   "Web links with fetched titles (332-web-links.el)."
   :tag "Web links"
@@ -41,17 +43,17 @@ looks like one, per `org-web-tools' default behaviour) and inserts
 ;; ON AND OFF
 ;; ============================================================
 ;; `my/web-links-mode' is this module's switch (module contract, rule
-;; 12): on, Web link in the Insert menu (C-c n i u); off, gone.  The
+;; 12): on, Web link in the Insert menu (C-c n i l u); off, gone.  The
 ;; commands stay defined for M-x.  Customize saves the position in this
 ;; machine's settings (M-x customize-option RET my/web-links-mode).
 
 (defconst my/web-links--menu-entries
-  '((append my/notes-insert-menu "L" ("u" "Web link (auto title)" my/insert-web-link)))
+  '((append my/notes-insert-menu "lL" ("lu" "Web link (auto title)" my/insert-web-link)))
   "Menu entries of this module, for `my/transient-entries'.")
 
 (define-minor-mode my/web-links-mode
   "Web links as a module, switched on and off.
-On: Web link in the Insert menu (C-c n i u).  Off: they are gone, and
+On: Web link in the Insert menu (C-c n i l u).  Off: they are gone, and
 the commands remain for M-x.  Customize saves the position in this
 machine's settings."
   :global t

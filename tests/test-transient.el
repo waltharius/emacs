@@ -44,7 +44,7 @@
   "An entry added by a module goes when the module is switched off,
 with the transient installed here -- whichever version it is."
   (skip-unless (fboundp 'my/notes-insert-menu))
-  (let ((entries '((append my/notes-insert-menu "L"
+  (let ((entries '((append my/notes-insert-menu "lL"
                            ("Z" "Test entry" my/transient-test--command)))))
     (unwind-protect
         (progn
@@ -61,14 +61,74 @@ with the transient installed here -- whichever version it is."
   (skip-unless (fboundp 'my/notes-insert-menu))
   (unwind-protect
       (progn
-        (my/transient-entries t '((append my/notes-insert-menu "L"
+        (my/transient-entries t '((append my/notes-insert-menu "lL"
                                           ("Z" "Other" my/transient-test--other))))
-        (my/transient-entries nil '((append my/notes-insert-menu "L"
+        (my/transient-entries nil '((append my/notes-insert-menu "lL"
                                             ("Z" "Mine" my/transient-test--command))))
         (should (eq (my/transient--layout-command
                      (transient-get-suffix 'my/notes-insert-menu "Z"))
                     'my/transient-test--other)))
     (ignore-errors (transient-remove-suffix 'my/notes-insert-menu "Z"))))
+
+;; Keys of two letters (2026-12-06): the Insert menu's links are "l"
+;; and a second key, and a key that is the beginning of another would
+;; stop transient from opening the menu at all.
+
+(ert-deftest my/transient-test-insert-menu-link-keys ()
+  "The Insert menu's links are \"ll\" and \"lL\"; \"l\" alone is no key."
+  (skip-unless (fboundp 'my/notes-insert-menu))
+  (should (eq (my/transient--layout-command (transient-get-suffix 'my/notes-insert-menu "ll"))
+              'denote-link))
+  (should (eq (my/transient--layout-command (transient-get-suffix 'my/notes-insert-menu "lL"))
+              'my/denote-linked-note))
+  (should-not (ignore-errors (transient-get-suffix 'my/notes-insert-menu "l"))))
+
+(ert-deftest my/transient-test-key-clash ()
+  "A key clashes with another when one is the beginning of the other."
+  (skip-unless (fboundp 'my/notes-insert-menu))
+  (should (equal (my/transient--key-clash 'my/notes-insert-menu "l") "ll"))
+  (should (equal (my/transient--key-clash 'my/notes-insert-menu "lLx") "lL"))
+  ;; The same key is `taken', not a clash; another second key is free.
+  (should-not (my/transient--key-clash 'my/notes-insert-menu "ll"))
+  (should-not (my/transient--key-clash 'my/notes-insert-menu "lx"))
+  (should-not (my/transient--key-clash 'my/notes-insert-menu "x")))
+
+(ert-deftest my/transient-test-clashing-entry-left-out ()
+  "An entry on \"l\" is not added beside \"ll\": the menu would not open.
+It is recorded, with the key it clashes with, and warned about."
+  (skip-unless (fboundp 'my/notes-insert-menu))
+  (let ((my/transient-skipped nil))
+    (unwind-protect
+        (progn
+          (my/transient-append 'my/notes-insert-menu "lL"
+                               '("l" "Clash" my/transient-test--command))
+          (should-not (ignore-errors (transient-get-suffix 'my/notes-insert-menu "l")))
+          (should (eq (my/transient--layout-command (transient-get-suffix 'my/notes-insert-menu "ll"))
+                      'denote-link))
+          (let ((record (car my/transient-skipped)))
+            (should (eq (plist-get record :reason) 'clash))
+            (should (equal (plist-get record :holder) "ll"))
+            (should (string-match-p "beginning of the other"
+                                    (my/transient--skip-line record)))))
+      (ignore-errors (transient-remove-suffix 'my/notes-insert-menu "l")))))
+
+(ert-deftest my/transient-test-end-of-column-stays-last ()
+  "An entry appended at (0 0 -1) stays below links added after \"lL\" later.
+That is how 333-denote-hubs.el keeps \"H\" last in the Link column,
+whichever module loads first."
+  (skip-unless (fboundp 'my/notes-insert-menu))
+  (let ((my/transient-skipped nil))
+    (unwind-protect
+        (progn
+          (my/transient-append 'my/notes-insert-menu '(0 0 -1)
+                               '("Y" "Last" my/transient-test--other))
+          (my/transient-append 'my/notes-insert-menu "lL"
+                               '("lZ" "Link" my/transient-test--command))
+          (let ((keys (my/transient--layout-keys 'my/notes-insert-menu)))
+            (should (equal (seq-take keys 4) '("ll" "lL" "lZ" "Y"))))
+          (should-not my/transient-skipped))
+      (ignore-errors (transient-remove-suffix 'my/notes-insert-menu "Y"))
+      (ignore-errors (transient-remove-suffix 'my/notes-insert-menu "lZ")))))
 
 (provide 'test-transient)
 ;;; test-transient.el ends here

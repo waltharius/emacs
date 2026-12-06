@@ -4,7 +4,7 @@
 
 ;;; Commentary:
 
-;; 332-web-links hands the work to org-web-tools: C-c n i u asks for an
+;; 332-web-links hands the work to org-web-tools: C-c n i l u asks for an
 ;; address, fetches the page's title and inserts an Org link.  Tested
 ;; here: the command is org-web-tools' own, called interactively (an
 ;; advice stands in for it, so nothing reaches the network), and the
@@ -43,14 +43,14 @@ own prompt and clipboard handling apply; nothing else is fetched."
     (should (equal calls '((("https://example.org/") t))))))
 
 (ert-deftest my/wl-test-menu-entry-follows-the-switch ()
-  "Insert → u runs the command while the switch is on, and is gone when
-it is off."
-  (should (eq (my/transient--layout-command (transient-get-suffix 'my/notes-insert-menu "u"))
+  "Insert → l u runs the command while the switch is on, and is gone when
+it is off.  The key was \"u\" until 2026-12-06."
+  (should (eq (my/transient--layout-command (transient-get-suffix 'my/notes-insert-menu "lu"))
               #'my/insert-web-link))
   (unwind-protect
       (progn
         (my/web-links-mode -1)
-        (should-not (ignore-errors (transient-get-suffix 'my/notes-insert-menu "u"))))
+        (should-not (ignore-errors (transient-get-suffix 'my/notes-insert-menu "lu"))))
     (my/web-links-mode 1)))
 
 (provide 'test-web-links)

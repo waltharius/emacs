@@ -825,12 +825,19 @@ existing hub instead of making a second one of nearly the same name."
 ;; ============================================================
 ;; MENU INTEGRATION  (C-c n i H)
 ;; ============================================================
-;; Anchored on "L" (Linked note), which 212-transient.el defines itself.
-;; Anchoring on a key contributed by another optional module is how the
-;; Insert menu lost four entries at once in August 2026.
+;; Last in the Link column: appended at the coordinate (0 0 -1), the
+;; last entry of the first column, which 212-transient.el defines
+;; itself.  Anchoring on a key contributed by another optional module is
+;; how the Insert menu lost four entries at once in August 2026.
+;;
+;; Until 2026-12-06 it was appended after "L" (Linked note).  Since then
+;; the link entries are two keys starting with "l" ("ll", "lL", "lu")
+;; and "H" stays a single key, below them: an entry anchored after "lL"
+;; would put "H" between the links, depending on which module loaded
+;; first.
 
 (with-eval-after-load '212-transient
-  (my/transient-append 'my/notes-insert-menu "L"
+  (my/transient-append 'my/notes-insert-menu '(0 0 -1)
                        '("H" "Add to HUB" my/denote-add-to-hub)))
 
 (provide '333-denote-hubs)

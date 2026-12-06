@@ -114,7 +114,7 @@
    "729-writing-export"       ; ODT/DOCX export via ox-odt + LibreOffice
    "630-link-tooltips"        ; Cheap mouse tooltips over denote: links
    "331-org-images"           ; Image attachments (C-c n i i)
-   "332-web-links"            ; insert web link (C-c n i u)
+   "332-web-links"            ; insert web link (C-c n i l u)
    "333-denote-hubs"          ; Hub notes (C-c n i H)
    ;; Loaded last, and optional.  It appends to the View menu
    ;; from 212-transient.el and defines the faces that 815-workspace.el

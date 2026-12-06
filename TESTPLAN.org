@@ -645,6 +645,17 @@ first: on exit it still writes to the old places.
 - [ ] =M-x my/repo-docs-mode= off: the preview server stops and Export
       has no =r=; on again: =r= back.
 
+** R81. Links of the Insert menu: two keys under l [0/4]
+- [ ] =C-c n i=: the Link column reads =ll= Insert link, =lL= Linked
+      note, =lu= Web link, =H= Add to HUB, descriptions lined up; no
+      warning "Menu entries left out" in =*Warnings*= after start-up.
+- [ ] =C-c n i l=: only the =l= entries stay lit; =l= a second time
+      inserts a link to a note (as =l= did).
+- [ ] =C-c n i l= then =C-g=: back to the whole menu; =C-g= again
+      closes it.
+- [ ] =C-c n i l L= creates a linked note; =C-c n i l u= asks for a URL;
+      =C-c n i H= still adds to a hub, =h= still inserts the time.
+
 ** R80. Close titles: hubs and writing projects [0/3]
 - [ ] In a note, =C-c n i H= (add to hub) -> =[Nowy HUB]=, a title one
       letter off an existing hub's: "A hub close to ..."; =y=, a

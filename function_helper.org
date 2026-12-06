@@ -135,6 +135,7 @@ that point at a mistake:
 | Reason      | Meaning                                         | Warned |
 |-------------+-------------------------------------------------+--------|
 | =taken=     | the key already runs another command            | yes    |
+| =clash=     | the key is the beginning of another, or another is its beginning (=l= beside =ll=) | yes |
 | =no-anchor= | the entry to add next to is missing             | yes    |
 | =no-prefix= | the whole menu is missing: its module is off    | no, listed only |
 
@@ -143,9 +144,17 @@ of each command.  The same command added twice under the same key is
 not recorded: that is a module re-adding its own entry when its file
 is evaluated again.
 
+A =clash= (since 2026-12-06, when the Insert menu's links became two
+keys) is left out because adding it would cost more than the entry:
+transient refuses to open a menu holding =l= and =ll= (/Key sequence l l
+starts with non-prefix key l/), so the whole menu would be gone.  Keys
+are compared as key sequences (=key-parse=), by
+=my/transient--key-clash=.
+
 Before Emacs runs, the pre-commit check =menukeys= (=hooks/lint.py=)
 reads every menu definition and every addition in =modules/= and fails
-on a key given to two different commands of one menu.  A key taken
+on a key given to two different commands of one menu, and on two keys
+of one menu one of which is the beginning of the other.  A key taken
 over on purpose goes through =my/transient-replace= (=g= of
 =341-notes-search.el=) and is not a conflict.  Reserved keys need no
 list of their own: the modules' code is the list the check reads.
@@ -993,15 +1002,29 @@ Module: =modules/800-overview/821-dashboards.el=
 :END:
 
 Insert links, timestamps, and other content at point. =t=, =i=, =I=,
-=u=, =H= and =g= are appended dynamically by =420-transclusion.el=,
+=lu=, =H= and =g= are appended dynamically by =420-transclusion.el=,
 =331-org-images.el=, =332-web-links.el=, =333-denote-hubs.el= and
 =405c-journal-places.el=; =H= is the one entry that writes into another
 file rather than at point, and =g= the one that writes front matter
 rather than text.
-=u= sits in the Link column, after =L=, since 2026-10-19: it was
-anchored on =I= of the images module and vanished without it. =w=
-is declared here rather than appended, because its module,
+=w= is declared here rather than appended, because its module,
 =205-notes.el=, is mandatory and there is nothing to degrade around.
+
+*Links are two keys* (since 2026-12-06): =l= and a second key --
+=ll= a link to a note, =lL= a link to a new note, =lu= a web link.
+After =l= the menu greys out every entry that does not start with it;
+=C-g= goes back to the whole menu, a second =C-g= closes it.  Until
+then the keys were =l=, =L= and =u=.  =H= stays a single key, last in
+the Link column (appended at the end of the column, the coordinate
+=(0 0 -1)=), so a fast =h= or =H= never lands on a link.
+=lu= sits after =lL= since 2026-10-19 (after =L= then): it was
+anchored on =I= of the images module and vanished without it.
+
+No entry of the menu may be =l= alone: transient does not open a menu
+where one key is the beginning of another.  A module adding such an
+entry has it left out, with a warning after start-up (reason =clash=,
+[[#menu-key-collisions][When two modules want one key]]), and
+the pre-commit check =menukeys= finds it before Emacs runs.
 
 Module: =modules/200-foundation/212-transient.el=
 
@@ -1184,7 +1207,9 @@ Function: =org-transclusion-promote-subtree= (org-transclusion package)
 
 Demotes the transcluded Org subtree at point by one level.
 
-Function: =org-transclusion-demote-subtree= (org-transclusion package)*** l — Insert link
+Function: =org-transclusion-demote-subtree= (org-transclusion package)
+
+*** ll — Insert link
 :PROPERTIES:
 :CUSTOM_ID: fn-denote-link
 :END:
@@ -1512,7 +1537,7 @@ again gives a better result, because the insertion path can choose the
 format.
 
 Function: =my/org-image-recompress-attachments= | Module: =modules/300-notes-core/331-org-images.el=
-*** u — Web link (auto title)
+*** lu — Web link (auto title)
 :PROPERTIES:
 :CUSTOM_ID: fn-my-insert-web-link
 :END:
@@ -7798,7 +7823,7 @@ module's loading together.
 | =my/zettelkasten-mode=    | =422-zettelkasten.el=    | =C-c n z= |
 | =my/maintenance-mode=     | =826-maintenance.el=     | =C-c n != |
 | =my/maintenance-repairs-mode= | =826b-maintenance-repairs.el= | =K= in =C-c n !=, the keyword buttons of =k= |
-| =my/web-links-mode=       | =332-web-links.el=       | Insert → =u= |
+| =my/web-links-mode=       | =332-web-links.el=       | Insert → =lu= |
 | =my/capture-mode=         | =306-capture.el=         | the Ideas template (=i=), =C-c c=, Create → Capture column, the right-hand window and the questions at =C-c C-c= |
 | =my/journal-gaps-module-mode= | =835-journal-gaps.el= | Find → =j= |
 | =my/notes-stats-module-mode= | =836-notes-stats.el=  | Find → =s=, =C-c w s= |

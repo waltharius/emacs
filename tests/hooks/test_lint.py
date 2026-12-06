@@ -206,6 +206,45 @@ class Keys(unittest.TestCase):
         self.assertTrue(self.problems('(defun my/x () "Bound to \\"C-c x\\" once." nil)'))
 
 
+class MenuKeys(unittest.TestCase):
+    """Keys of one menu: no two commands on one key, no key beginning another
+    (keys of two letters in the Insert menu, 2026-12-06)."""
+
+    def problems(self, entries):
+        with mock.patch.object(lint, "menu_entries", return_value=(entries, set())):
+            return lint.check_menu_keys()
+
+    def test_two_letter_keys_side_by_side(self):
+        self.assertEqual([], self.problems([
+            ("my/m", "ll", "denote-link", "212-a.el"),
+            ("my/m", "lL", "my/linked", "212-a.el"),
+            ("my/m", "lu", "my/web", "332-b.el"),
+            ("my/m", "H", "my/hub", "333-c.el")]))
+
+    def test_key_beginning_another(self):
+        problems = self.problems([
+            ("my/m", "ll", "denote-link", "212-a.el"),
+            ("my/m", "l", "my/other", "419-d.el")])
+        self.assertEqual(1, len(problems))
+        self.assertIn('"l" (419-d.el) begins "ll"', problems[0])
+
+    def test_same_key_in_two_menus(self):
+        self.assertEqual([], self.problems([
+            ("my/m", "ll", "denote-link", "212-a.el"),
+            ("my/n", "l", "my/other", "419-d.el")]))
+
+    def test_modifier_key_is_one_event(self):
+        """"C-c" is one event, not C, - and c: it begins neither "C" nor "-"."""
+        self.assertEqual([], self.problems([
+            ("my/m", "C", "my/a", "212-a.el"),
+            ("my/m", "C-c", "my/b", "212-a.el")]))
+
+    def test_key_events(self):
+        self.assertEqual(["l", "u"], lint.key_events("lu"))
+        self.assertEqual(["C-c", "C-c"], lint.key_events("C-c C-c"))
+        self.assertEqual(["<f5>"], lint.key_events("<f5>"))
+
+
 class Functions(unittest.TestCase):
     """Every name of a Function line must exist (audit 2026-10-20)."""
 

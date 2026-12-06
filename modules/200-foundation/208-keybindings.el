@@ -313,8 +313,8 @@ C-c n -- NOTES TRANSIENT MENU TREE
        h  History ->  (t/j = this-day-in-history, m/M = same-day-every-month)
        j  Journal gaps      s  Statistics
   i  Insert ->
-       l  Insert link       L  Linked note       u  Web link (auto title)
-       H  Add to HUB
+       ll Insert link       lL Linked note       lu Web link (auto title)
+       H  Add to HUB         (links: l then a second key)
        h  Time (HH:MM)      d  Date (YYYY-MM-DD) w  Week's days
        g  Place of the day
        i  Image from disk   I  Attachments folder

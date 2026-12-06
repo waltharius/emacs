@@ -77,9 +77,27 @@
   ;; is being retired.  Its replacement lives in the Create menu and is
   ;; appended there by 405b-journal-metrics.el, so that removing the metrics
   ;; module removes the menu entry with it.
-  [["Link"
-    ("l" "Insert link"  denote-link)
-    ("L" "Linked note"  my/denote-linked-note)]
+  ;;
+  ;; LINKS ARE TWO KEYS, "l" AND A SECOND ONE (since 2026-12-06).  Every
+  ;; entry that inserts a link starts with "l": "ll" a link to a note,
+  ;; "lL" a link to a new note, "lu" a web link (332-web-links.el).
+  ;; Transient takes a key of two letters as it takes one: after "l" it
+  ;; greys out every entry that does not start with it, and C-g goes
+  ;; back to the whole menu.  "H" (Add to HUB, 333-denote-hubs.el),
+  ;; which writes into another file rather than at point, stays a key
+  ;; of its own, last in the column: it is appended at the coordinate
+  ;; (0 0 -1), the end of this column, so every "l" entry added after
+  ;; "lL" stays above it whatever the order the modules load in.
+  ;;
+  ;; No entry of this menu may be "l" alone: transient cannot open a
+  ;; menu where one key is the beginning of another
+  ;; (`my/transient--key-clash' leaves such an entry out).
+  ;;
+  ;; :pad-keys lines the descriptions up after keys of one and two
+  ;; letters.
+  [["Link" :pad-keys t
+    ("ll" "Insert link"  denote-link)
+    ("lL" "Linked note"  my/denote-linked-note)]
    ["Date & Time"
     ("h" "Time (HH:MM)"      insert-current-time)
     ("d" "Date (YYYY-MM-DD)" insert-current-date)
@@ -194,8 +212,16 @@
 ;; after start-up one warning lists the ones that point at a mistake:
 ;;
 ;;   taken       the key already runs another command        warned
+;;   clash       the key starts another key, or another      warned
+;;               key starts it ("l" beside "ll")
 ;;   no-anchor   the neighbour to add next to is missing     warned
 ;;   no-prefix   the whole menu is missing (its module off)  listed only
+;;
+;; A clash is worse than a taken key: transient refuses to open a menu
+;; holding "l" and "ll" ("Key sequence l l starts with non-prefix key
+;; l"), so one module's entry would take the whole menu away.  Keys of
+;; two letters came in with the Link entries of the Insert menu
+;; (2026-12-06).
 ;;
 ;; `my/transient-skipped-report' lists all three.  The same command on
 ;; the same key is not recorded: that is a module re-adding its own
@@ -204,10 +230,11 @@
 
 (defvar my/transient-skipped nil
   "Menu entries left out while modules added them, oldest first.
-Each is a plist: :menu, :key, :command, :reason (`taken', `no-anchor',
-`no-prefix' or `error'), :module (the file defining the command), and
-for `taken' :holder (the command already on the key), for `no-anchor'
-:anchor.  Shown by `my/transient-skipped-report'.")
+Each is a plist: :menu, :key, :command, :reason (`taken', `clash',
+`no-anchor', `no-prefix' or `error'), :module (the file defining the
+command), and for `taken' :holder (the command already on the key), for
+`clash' :holder (the key it clashes with), for `no-anchor' :anchor.
+Shown by `my/transient-skipped-report'.")
 
 (defun my/transient--command-of (suffix)
   "Return the command of SUFFIX, or of the first entry when it is a group.
@@ -264,14 +291,59 @@ first entry stands for the whole group in the already-there test."
       (car (seq-find #'consp (append suffix nil)))
     (car suffix)))
 
+(defun my/transient--layout-keys (prefix)
+  "Return the keys of every entry in the menu PREFIX, as written.
+Read from the layout transient keeps on PREFIX, by the same walk as
+`my/transient--layout-command': whatever the shape a version of
+transient gives an entry, its key is the string after :key."
+  (let ((todo (list (get prefix 'transient--layout))) (keys nil))
+    (while todo
+      (let ((x (pop todo)))
+        (when (vectorp x) (setq x (append x nil)))
+        (when (consp x)
+          (if (proper-list-p x)
+              (let ((tail (memq :key x)))
+                (when (stringp (cadr tail))
+                  (push (cadr tail) keys))
+                (setq todo (append x todo)))
+            (setq todo (append (list (car x) (cdr x)) todo))))))
+    (nreverse (delete-dups keys))))
+
+(defun my/transient--key-events (key)
+  "Return KEY, a key as a menu entry writes it, as a vector of events.
+`key-parse' reads \"lu\" as l then u, as transient does; a key it
+cannot read is taken character by character."
+  (or (ignore-errors (key-parse key)) (vconcat key)))
+
+(defun my/transient--key-clash (prefix key)
+  "Return a key of the menu PREFIX that clashes with KEY, or nil.
+Two keys clash when one is the beginning of the other, as \"l\" and
+\"ll\": transient then refuses to open the whole menu.  The same key is
+not a clash; that is the `taken' case of `my/transient--add'."
+  (let ((new (my/transient--key-events key)))
+    (seq-find
+     (lambda (other)
+       (let* ((old (my/transient--key-events other))
+              (n (min (length old) (length new))))
+         (and (/= (length old) (length new))
+              (equal (seq-take old n) (seq-take new n)))))
+     (my/transient--layout-keys prefix))))
+
 (defun my/transient--add (prefix anchor suffix before)
   "Add SUFFIX to PREFIX next to ANCHOR; before it when BEFORE is non-nil.
 The shared body of `my/transient-append' and `my/transient-insert'.
 SUFFIX may be a group (a vector); ANCHOR is then a coordinate list such
-as \='(0 0), the first column."
+as \='(0 0), the first column, or \='(0 0 -1), the last entry of the
+first column.
+
+An entry whose key clashes with a key already in the menu
+\(`my/transient--key-clash') is left out and recorded, since adding it
+would stop the menu from opening at all."
   (let* ((key (my/transient--suffix-key suffix))
          (existing (and (fboundp prefix)
-                        (ignore-errors (transient-get-suffix prefix key)))))
+                        (ignore-errors (transient-get-suffix prefix key))))
+         (clash (and (fboundp prefix) (not existing)
+                     (my/transient--key-clash prefix key))))
     (cond
      ((not (fboundp prefix))
       (my/transient--record-skip prefix key suffix 'no-prefix))
@@ -280,6 +352,8 @@ as \='(0 0), the first column."
       (let ((holder (my/transient--layout-command existing)))
         (unless (eq holder (my/transient--command-of suffix))
           (my/transient--record-skip prefix key suffix 'taken :holder holder))))
+     (clash
+      (my/transient--record-skip prefix key suffix 'clash :holder clash))
      ((not (ignore-errors (transient-get-suffix prefix anchor)))
       (my/transient--record-skip prefix key suffix 'no-anchor :anchor anchor))
      (t
@@ -405,6 +479,8 @@ twice with the same ON is harmless."
       ('taken (format "%s, key %s: %s (%s) not added -- the key already runs %s"
                       menu key command module
                       (or (plist-get record :holder) "another command")))
+      ('clash (format "%s, key %s: %s (%s) not added -- one of %s and %s is the beginning of the other, and the menu would not open"
+                      menu key command module key (plist-get record :holder)))
       ('no-anchor (format "%s, key %s: %s (%s) not added -- its neighbour %S is missing"
                           menu key command module (plist-get record :anchor)))
       ('no-prefix (format "%s, key %s: %s (%s) not added -- the menu does not exist (its module is off)"
@@ -416,7 +492,7 @@ twice with the same ON is harmless."
   "After start-up, warn once about entries left out by mistake.
 A taken key or a missing neighbour is a mistake in a module; a missing
 menu is a module turned off, and only listed by the report."
-  (let ((mistakes (seq-filter (lambda (r) (memq (plist-get r :reason) '(taken no-anchor error)))
+  (let ((mistakes (seq-filter (lambda (r) (memq (plist-get r :reason) '(taken clash no-anchor error)))
                               my/transient-skipped)))
     (when mistakes
       (display-warning
