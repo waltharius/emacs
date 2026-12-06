@@ -645,6 +645,18 @@ first: on exit it still writes to the old places.
 - [ ] =M-x my/repo-docs-mode= off: the preview server stops and Export
       has no =r=; on again: =r= back.
 
+** R85. A link chosen by a content search [0/5]
+- [ ] =C-c n i=: =ls= Link from search, after =lh=.
+- [ ] In a pks note, =C-c n i l s=, two words of a line under a heading
+      of another Org note, =RET=, choose that line: the link reads
+      "Title::Heading"; the other note has a =:CUSTOM_ID:= drawer under
+      the heading, saved, no buffer of it left open.
+- [ ] A line above the first heading of a note: the link reads the
+      note's title; nothing is written into that note.
+- [ ] A word selected first: it becomes the link's description.
+- [ ] =C-g= in the search: no link, the note unchanged; the windows as
+      before.
+
 ** R84. Note prompts: newest note first [0/2]
 - [ ] =C-c n i l l=: the list begins with the notes created last,
       whatever silo; an old journal entry edited today is not at the top.

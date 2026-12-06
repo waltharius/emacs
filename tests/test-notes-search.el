@@ -14,9 +14,12 @@
 ;; or all tests at once: hooks/check-all.  The module is loaded by
 ;; tests/helper.el, in a sandbox.
 ;;
-;; No notes, no processes, no minibuffer: the two commands themselves
-;; are covered only by the menu test at the end, which needs the full
-;; configuration and skips without it.
+;; No processes, no minibuffer: `my/notes-grep' and
+;; `my/notes-find-by-name' are covered only by the menu test at the end.
+;; `my/notes-link-from-search' (2026-12-06f) is tested with notes in a
+;; temporary folder, the search itself answered by advice on
+;; `my/notes-search--pick-location' (TESTING.org, rule 13): what is
+;; tested is what is done with the line chosen.
 
 ;;; Code:
 
@@ -25,7 +28,7 @@
 
 (load (expand-file-name "helper" (file-name-directory (or load-file-name buffer-file-name)))
       nil t)
-(my/test-load-modules "212-transient" "341-notes-search")
+(my/test-load-modules "204-denote" "212-transient" "341-notes-search")
 
 ;; ============================================================
 ;; TOKENISER
@@ -261,6 +264,117 @@ command.  Found when the skip was made to count (hooks/check-all)."
   (skip-unless (fboundp 'my/notes-find-menu))
   (should (eq (my/ns-test--suffix-command 'my/notes-find-menu "g") 'my/notes-grep))
   (should (transient-get-suffix 'my/notes-find-menu "n")))
+
+(ert-deftest my/ns-test-insert-menu-link-from-search ()
+  "Insert → l s runs the link from a search, after l h."
+  (skip-unless (fboundp 'my/notes-insert-menu))
+  (should (eq (my/ns-test--suffix-command 'my/notes-insert-menu "ls")
+              'my/notes-link-from-search))
+  (let ((keys (my/transient--layout-keys 'my/notes-insert-menu)))
+    (should (< (seq-position keys "lh") (seq-position keys "ls")))))
+
+;; ============================================================
+;; LINK FROM A SEARCH  (2026-12-06f)
+;; ============================================================
+
+(defvar my/ns-test--chosen nil
+  "What the stubbed search chooses: (FILE . TEXT ON THE LINE), or nil.")
+
+(defun my/ns-test--pick (&rest _)
+  "Stand in for the search: open the file of `my/ns-test--chosen' as
+consult does and return a marker at its line, or nil."
+  (when my/ns-test--chosen
+    (with-current-buffer (find-file-noselect (car my/ns-test--chosen))
+      (goto-char (point-min))
+      (search-forward (cdr my/ns-test--chosen))
+      (copy-marker (line-beginning-position)))))
+
+(defmacro my/ns-test-with-notes (&rest body)
+  "Run BODY with `source' and `target', two Org notes in a fresh folder.
+The target has a line above its first heading and one under \"Kant\"."
+  (declare (indent 0))
+  `(let* ((dir (file-name-as-directory (make-temp-file "my-ns-notes" t)))
+          (denote-directory dir)
+          (source (expand-file-name "20260101T100000--zrodlo__test.org" dir))
+          (target (expand-file-name "20260102T100000--cel__test.org" dir)))
+     (with-temp-file source
+       (insert "#+title: Zrodlo\n#+identifier: 20260101T100000\n\nZobacz \n"))
+     (with-temp-file target
+       (insert "#+title: Cel\n#+identifier: 20260102T100000\n\nWstep przed naglowkiem.\n\n* Kant\nImperatyw kategoryczny.\n"))
+     (advice-add 'my/notes-search--pick-location :override #'my/ns-test--pick)
+     (unwind-protect
+         (progn ,@body)
+       (advice-remove 'my/notes-search--pick-location #'my/ns-test--pick)
+       (dolist (file (list source target))
+         (when-let* ((buffer (get-file-buffer file)))
+           (with-current-buffer buffer (set-buffer-modified-p nil))
+           (kill-buffer buffer)))
+       (delete-directory dir t))))
+
+(defun my/ns-test--link-in (source)
+  "Run the command in SOURCE at the end of its text; return that text."
+  (with-current-buffer (find-file-noselect source)
+    (goto-char (point-max))
+    (my/notes-link-from-search "kategoryczny")
+    (buffer-string)))
+
+(defun my/ns-test--file-text (file)
+  "Return the text of FILE on disk."
+  (with-temp-buffer (insert-file-contents file) (buffer-string)))
+
+(ert-deftest my/ns-test-link-from-search-heading ()
+  "A line under a heading: a link to the heading by its CUSTOM_ID, written
+into the target note and saved; the note, not open before, is closed."
+  (my/ns-test-with-notes
+    (setq my/ns-test--chosen (cons target "Imperatyw"))
+    (let ((text (my/ns-test--link-in source)))
+      (should (string-match "\\[\\[denote:20260102T100000::#\\(h:[^]]+\\)\\]\\[Cel::Kant\\]\\]" text))
+      (should (string-search (concat ":CUSTOM_ID: " (match-string 1 text))
+                             (my/ns-test--file-text target)))
+      (should-not (get-file-buffer target)))))
+
+(ert-deftest my/ns-test-link-from-search-above-heading ()
+  "A line above the first heading: a link to the note, nothing written
+into it."
+  (my/ns-test-with-notes
+    (setq my/ns-test--chosen (cons target "Wstep"))
+    (let ((text (my/ns-test--link-in source)))
+      (should (string-search "[[denote:20260102T100000][Cel]]" text))
+      (should-not (string-search "CUSTOM_ID" (my/ns-test--file-text target))))))
+
+(ert-deftest my/ns-test-link-from-search-nothing-chosen ()
+  "No line chosen: an error saying so, and the note is left as it was."
+  (my/ns-test-with-notes
+    (setq my/ns-test--chosen nil)
+    (with-current-buffer (find-file-noselect source)
+      (let ((before (buffer-string)))
+        (goto-char (point-max))
+        (should-error (my/notes-link-from-search "nic") :type 'user-error)
+        (should (equal before (buffer-string)))))))
+
+(ert-deftest my/ns-test-link-from-search-region ()
+  "A selected region becomes the description and gives way to the link."
+  (my/ns-test-with-notes
+    (setq my/ns-test--chosen (cons target "Imperatyw"))
+    (with-current-buffer (find-file-noselect source)
+      (goto-char (point-min))
+      (search-forward "Zobacz")
+      (set-mark (match-beginning 0))
+      (activate-mark)
+      (let ((transient-mark-mode t))
+        (my/notes-link-from-search "kategoryczny"))
+      (should (string-match-p "\\[\\[denote:20260102T100000::#h:[^]]+\\]\\[Zobacz\\]\\]"
+                              (buffer-string)))
+      (should-not (string-search "\nZobacz " (buffer-string))))))
+
+(ert-deftest my/ns-test-pick-location-nothing-chosen ()
+  "When the search returns without moving point, nothing was chosen."
+  (with-temp-buffer
+    (insert "abc")
+    (advice-add 'my/notes-grep :override #'ignore '((name . my/ns-test--no-jump)))
+    (unwind-protect
+        (should-not (my/notes-search--pick-location "x"))
+      (advice-remove 'my/notes-grep 'my/ns-test--no-jump))))
 
 (provide 'test-notes-search)
 ;;; test-notes-search.el ends here

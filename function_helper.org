@@ -1015,7 +1015,8 @@ rather than text.
 
 *Links are two keys* (since 2026-12-06): =l= and a second key --
 =ll= a link to a note, =lL= a link to a new note, =lu= a web link,
-=lh= a link to a heading of a note (=204-denote.el=).
+=lh= a link to a heading of a note (=204-denote.el=), =ls= a link
+chosen by a content search (=341-notes-search.el=).
 After =l= the menu greys out every entry that does not start with it;
 =C-g= goes back to the whole menu, a second =C-g= closes it.  Until
 then the keys were =l=, =L= and =u=.  =H= stays a single key, last in
@@ -1231,6 +1232,9 @@ Files without an identifier come last.  Set in
 reads too (=modules/200-foundation/204-denote.el=,
 =my/denote-sort-newest-first=).
 
+To find the note by words inside it rather than by its name, =ls=
+([[#fn-notes-link-from-search][Link from search]]).
+
 Function: =denote-link= (Denote package), =my/denote-sort-newest-first=
 
 *** lh — Link to a heading
@@ -1275,7 +1279,41 @@ is kept or not.
 Not yet: a link to a paragraph (BACKLOG.org, /Links to a paragraph, for
 capture and hubs/).
 
-Function: =my/denote-link-to-heading=, =my/denote-org-usable-p=, =denote-org-link-to-heading= (denote-org package) | Module: =modules/200-foundation/204-denote.el= | Tests: =tests/test-denote-settings.el=
+Function: =my/denote-link-to-heading=, =my/denote-org-usable-p=, =my/denote-call-tidily=, =denote-org-link-to-heading= (denote-org package) | Module: =modules/200-foundation/204-denote.el= | Tests: =tests/test-denote-settings.el=
+
+*** ls — Link from search
+:PROPERTIES:
+:CUSTOM_ID: fn-notes-link-from-search
+:END:
+
+Chooses where a link goes by words *inside* the notes (since
+2026-12-06f).  The search is the content search of the Find menu
+([[#fn-notes-grep][g — Grep notes]]), with its query language -- words
+on one line, ="a phrase"=, =date:2025-11..2026-01= -- and its live
+results.  The line chosen says where the link goes:
+
+| The chosen line                                   | The link goes to                  |
+|---------------------------------------------------+-----------------------------------|
+| under a heading of an Org note                    | that heading, by its =CUSTOM_ID=  |
+| above the first heading, or in a non-Org note     | the note                          |
+| (link typed into a note that is not Org)          | the note, in that note's syntax   |
+
+A heading link reads "Title::Heading", like Denote's own
+([[#fn-my-denote-link-to-heading][lh — Link to a heading]]).  A heading
+without a =CUSTOM_ID= gets one; the note is then saved, and closed when
+it was not open before.  A note with unsaved changes of its own keeps
+them, the =CUSTOM_ID= among them (=my/denote-call-tidily=, shared with
+=lh=).  A region selected before the command becomes the link's
+description.  Nothing chosen (=C-g=, or the search left without a
+line): no link, and the note is untouched.
+
+The chosen line is read where the search jumps to, inside
+=save-window-excursion=, so the windows come back as they were;
+consult's own grep functions are internal to it.  Later the same
+choice could link to the paragraph itself (BACKLOG.org, /Links to a
+paragraph/).
+
+Function: =my/notes-link-from-search=, =my/notes-search--pick-location=, =my/notes-search--link-to= | Module: =modules/300-notes-core/341-notes-search.el= | Tests: =tests/test-notes-search.el=
 
 *** h — Time (HH:MM)
 :PROPERTIES:

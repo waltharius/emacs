@@ -144,27 +144,25 @@ otherwise."
                 (my/denote--installed-version 'denote)))
   t)
 
-(defun my/denote-link-to-heading (&optional current-file)
-  "Insert a link to a heading of a note; save and close what it opened.
-Runs `denote-org-link-to-heading' (CURRENT-FILE, from \\[universal-argument]:
-a heading of the current note).
+(defun my/denote-call-tidily (function)
+  "Call FUNCTION; then save and close the notes it opened or changed.
+Every file buffer other than the current one that had no unsaved change
+before FUNCTION ran is saved if it has one now, and closed if FUNCTION
+opened it.  A buffer with unsaved changes of its own is left as it was:
+saving it would save the owner's half-done edit with ours.  Runs also
+when FUNCTION is quit or fails.  Return what FUNCTION returns.
 
-That command opens the chosen note in a buffer, writes a CUSTOM_ID
-under the heading when there is none, and leaves the buffer open and
-unsaved: the identifier the new link points at would wait in a buffer
-nobody looks at.  Afterwards every file buffer other than the current
-one that had no unsaved change before is saved if the command changed
-it, and closed if the command opened it.  A buffer with unsaved
-changes of its own is left as it was, as the capture's link to a
-heading does (306-capture.el)."
-  (interactive "P")
-  (my/denote-org-usable-p)
+Shared by the commands that link to a place in another note: Denote's
+`denote-org-link-to-heading' and the content search of
+341-notes-search.el both open that note and write a CUSTOM_ID into it,
+and neither would otherwise save it -- the link would point at an
+identifier that exists only in a buffer nobody looks at.  The capture's
+link to a heading does the same for its one note (306-capture.el)."
   (let ((here (current-buffer))
         (open (buffer-list))
         (unsaved (seq-filter #'buffer-modified-p (buffer-list))))
     (unwind-protect
-        (let ((current-prefix-arg current-file))
-          (call-interactively #'denote-org-link-to-heading))
+        (funcall function)
       (dolist (buffer (buffer-list))
         (unless (or (eq buffer here)
                     (memq buffer unsaved)
@@ -174,6 +172,24 @@ heading does (306-capture.el)."
               (save-buffer)))
           (unless (memq buffer open)
             (kill-buffer buffer)))))))
+
+(defun my/denote-link-to-heading (&optional current-file)
+  "Insert a link to a heading of a note; save and close what it opened.
+Runs `denote-org-link-to-heading' (CURRENT-FILE, from \\[universal-argument]:
+a heading of the current note).
+
+That command opens the chosen note in a buffer, writes a CUSTOM_ID
+under the heading when there is none, and leaves the buffer open and
+unsaved: the identifier the new link points at would wait in a buffer
+nobody looks at.  `my/denote-call-tidily' saves that note afterwards
+and closes it if the command opened it; a note with unsaved changes of
+its own is left as it was."
+  (interactive "P")
+  (my/denote-org-usable-p)
+  (my/denote-call-tidily
+   (lambda ()
+     (let ((current-prefix-arg current-file))
+       (call-interactively #'denote-org-link-to-heading)))))
 
 (with-eval-after-load '212-transient
   (my/transient-append 'my/notes-insert-menu "lL"

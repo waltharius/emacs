@@ -4,12 +4,15 @@
 ;; MyPKS-Optional: yes
 
 ;;; Commentary:
-;; Two commands, both thin layers over machinery that already exists:
+;; Three commands, all thin layers over machinery that already exists:
 ;;
 ;;   `my/notes-grep'          content search, with quoted phrases and a
 ;;                            date range taken from the Denote identifier
 ;;   `my/notes-find-by-name'  file-name search, with `title:' and `tag:'
 ;;                            selectors
+;;   `my/notes-link-from-search'  the content search, and a link to the
+;;                            heading the chosen line stands under
+;;                            (C-c n i l s, since 2026-12-06f)
 ;;
 ;; WHY THE OLD GREP WALKED INTO .snapshots
 ;; ---------------------------------------
@@ -445,10 +448,11 @@ the dot: `.git', `.snapshots', also `..', never `.'."
 (defvar my/notes-search-query-history nil
   "Minibuffer history for `my/notes-grep'.")
 
-(defun my/notes-search--query-prompt ()
-  "Read a content-search query in the minibuffer."
+(defun my/notes-search--query-prompt (&optional what)
+  "Read a content-search query in the minibuffer.
+WHAT starts the prompt, \"Search notes\" by default."
   (read-string
-   "Search notes (\"phrase\" words date:2012-01..2015-05): "
+   (format "%s (\"phrase\" words date:2012-01..2015-05): " (or what "Search notes"))
    nil 'my/notes-search-query-history))
 
 ;;;###autoload
@@ -489,6 +493,137 @@ Docs: ~/.emacs.d/function_helper.org::#fn-notes-grep"
           (consult-ripgrep my-notes-dir pattern))
       (let ((consult-grep-args grep-args))
         (consult-grep my-notes-dir pattern)))))
+
+;; ============================================================
+;; COMMAND: link from a content search  (C-c n i l s)
+;; ============================================================
+;; Asked by the owner on 2026-12-06: to choose the note a link goes to
+;; by words inside it, not only by its title and tags.  The search is
+;; `my/notes-grep' as it is -- the same query language, the same live
+;; consult search -- and the line chosen in it says where the link
+;; goes:
+;;
+;;   a line under a heading of an Org note   the heading, by its
+;;                                           CUSTOM_ID (made if missing)
+;;   a line above the first heading, or a    the note
+;;   note that is not Org, or a link typed
+;;   into a note that is not Org
+;;
+;; HOW THE CHOSEN LINE IS READ.  `my/notes-grep' ends as consult ends:
+;; it jumps to the chosen line.  It runs inside `save-window-excursion',
+;; the place it jumped to is kept as a marker, and the windows are put
+;; back.  The alternative, consult's own grep internals, is declared
+;; internal in consult.el; the jump is its public result.  When the
+;; search ends without a jump (nothing chosen), point has not moved,
+;; and that is how "nothing chosen" is told.
+;;
+;; THE NOTE IT OPENED.  Saved and closed afterwards when it was not
+;; open, left alone when it had unsaved changes of its own:
+;; `my/denote-call-tidily' (204-denote.el), shared with the heading link
+;; of C-c n i l h.  The heading text and the description follow
+;; Denote's heading links: "Title::Heading".  A region selected before
+;; the command becomes the description and is replaced by the link.
+
+(declare-function denote-retrieve-filename-identifier "denote" (file))
+(declare-function denote-retrieve-title-or-filename "denote" (file type))
+(declare-function denote-get-link-description "denote" (file &optional file-type))
+(declare-function denote-format-link "denote" (file description file-type id-only))
+(declare-function denote-filetype-heuristics "denote" (file))
+(declare-function denote-link-ol-get-id "denote" ())
+(declare-function my/denote-call-tidily "204-denote" (function))
+(declare-function org-before-first-heading-p "org" ())
+(declare-function org-back-to-heading "org" (&optional invisible-ok))
+(declare-function org-get-heading "org" (&optional no-tags no-todo no-priority no-comment))
+(declare-function org-link-make-string "ol" (link &optional description))
+
+(defun my/notes-search--pick-location (query)
+  "Run the content search for QUERY; return a marker at the chosen line.
+Nil when the search ended without a choice.  See the comment above."
+  (let ((start (point-marker)))
+    (save-window-excursion
+      (my/notes-grep query)
+      (let ((landed (point-marker)))
+        (unless (and (eq (marker-buffer landed) (marker-buffer start))
+                     (= landed start))
+          landed)))))
+
+(defun my/notes-search--link-to (target org-link description)
+  "Return the text of a link to the place of the marker TARGET.
+ORG-LINK non-nil: the link is written into an Org note, so it may go
+to a heading.  DESCRIPTION, when non-nil, replaces the one made here.
+Writes a CUSTOM_ID under the heading when it has none."
+  (with-current-buffer (marker-buffer target)
+    (save-excursion
+      (goto-char target)
+      (let* ((file (buffer-file-name))
+             (id (and file (denote-retrieve-filename-identifier file))))
+        (unless id
+          (user-error "Not a note with a Denote identifier: %s" (buffer-name)))
+        (if (and org-link
+                 (derived-mode-p 'org-mode)
+                 (not (org-before-first-heading-p)))
+            (progn
+              (org-back-to-heading t)
+              (let ((custom-id (denote-link-ol-get-id))
+                    (heading (org-get-heading t t t t)))
+                (org-link-make-string
+                 (format "denote:%s::#%s" id custom-id)
+                 (or description
+                     (format "%s::%s"
+                             (denote-retrieve-title-or-filename file 'org)
+                             heading)))))
+          file)))))
+
+;;;###autoload
+(defun my/notes-link-from-search (query)
+  "Search the notes for QUERY and link to the place chosen.
+
+The search is `my/notes-grep', with its query language and its live
+results.  The line chosen there says where the link goes: under a
+heading of an Org note, to that heading, by its CUSTOM_ID, made when
+it has none; above the first heading, or in a note that is not Org,
+to the note.  Into a note that is not Org, the link always goes to the
+note, in that note's own link syntax.
+
+The note the search opened is saved when the CUSTOM_ID was written
+into it, and closed when it was not open before; a note with unsaved
+changes of its own keeps them, the CUSTOM_ID among them.  A selected
+region becomes the link's description.
+
+Docs: ~/.emacs.d/function_helper.org::#fn-notes-link-from-search"
+  (interactive (list (my/notes-search--query-prompt "Link to (search notes)")))
+  (unless (fboundp 'denote-link-ol-get-id)
+    (user-error "Denote is not available; links need it"))
+  (let* ((here (current-buffer))
+         (at (point-marker))
+         (region (and (use-region-p)
+                      (cons (region-beginning) (region-end))))
+         (description (and region
+                           (string-trim (buffer-substring-no-properties
+                                         (car region) (cdr region)))))
+         (org-link (derived-mode-p 'org-mode))
+         (result
+          (my/denote-call-tidily
+           (lambda ()
+             (let ((target (my/notes-search--pick-location query)))
+               (unless target
+                 (user-error "No line chosen, no link inserted"))
+               (my/notes-search--link-to target org-link description))))))
+    (with-current-buffer here
+      (goto-char at)
+      (when region
+        (delete-region (car region) (cdr region))
+        (goto-char (car region)))
+      (insert
+       (if (string-prefix-p "[[" result)
+           result
+         ;; The note, in the link syntax of the note it is written into.
+         (let ((type (and buffer-file-name
+                          (denote-filetype-heuristics buffer-file-name))))
+           (denote-format-link result
+                               (or description
+                                   (denote-get-link-description result type))
+                               type nil)))))))
 
 ;; ============================================================
 ;; COMMAND: file-name search
@@ -621,7 +756,13 @@ Docs: ~/.emacs.d/function_helper.org::#fn-notes-find-by-name"
                           '("g" "Grep notes" my/notes-grep)))
   (when (fboundp 'my/transient-append)
     (my/transient-append 'my/notes-find-menu "g"
-                         '("n" "Find by title/tag" my/notes-find-by-name))))
+                         '("n" "Find by title/tag" my/notes-find-by-name))
+    ;; Insert menu, Link column: after "lh" of 204-denote.el, a module
+    ;; that is always loaded, so the anchor does not vanish with an
+    ;; optional module.  The key is two letters, "l" then "s" (see the
+    ;; Insert menu in 212-transient.el).
+    (my/transient-append 'my/notes-insert-menu "lh"
+                         '("ls" "Link from search" my/notes-link-from-search))))
 
 (provide '341-notes-search)
 ;;; 341-notes-search.el ends here

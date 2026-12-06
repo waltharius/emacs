@@ -1043,7 +1043,10 @@ A capture's source link, and a hub's link to a note, point at a note or
 (since 2026-11-27a) at a heading; a link typed in a note can point at a
 heading since 2026-12-06c (=C-c n i l h=, Denote's
 =denote-org-link-to-heading=), so a link to a paragraph would join it
-as one more key under =l= in the Insert menu.  The owner would like a paragraph too,
+as one more key under =l= in the Insert menu.  Since 2026-12-06f
+=C-c n i l s= chooses the place by a content search and links to the
+heading of the chosen line: linking to that line's paragraph would be
+the same choice with a target instead of a CUSTOM_ID.  The owner would like a paragraph too,
 as Obsidian's block references allow.  Org has no identifier for a
 paragraph; the two ways Org offers, both weighed on 2026-11-27:
 - a dedicated target =<<name>>= written at the end of the paragraph, a
