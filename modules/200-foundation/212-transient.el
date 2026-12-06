@@ -80,7 +80,8 @@
   ;;
   ;; LINKS ARE TWO KEYS, "l" AND A SECOND ONE (since 2026-12-06).  Every
   ;; entry that inserts a link starts with "l": "ll" a link to a note,
-  ;; "lL" a link to a new note, "lu" a web link (332-web-links.el).
+  ;; "lL" a link to a new note, "lu" a web link (332-web-links.el), "lh"
+;; a link to a heading of a note (204-denote.el).
   ;; Transient takes a key of two letters as it takes one: after "l" it
   ;; greys out every entry that does not start with it, and C-g goes
   ;; back to the whole menu.  "H" (Add to HUB, 333-denote-hubs.el),

@@ -314,7 +314,7 @@ C-c n -- NOTES TRANSIENT MENU TREE
        j  Journal gaps      s  Statistics
   i  Insert ->
        ll Insert link       lL Linked note       lu Web link (auto title)
-       H  Add to HUB         (links: l then a second key)
+       lh Link to heading   H  Add to HUB        (links: l then a second key)
        h  Time (HH:MM)      d  Date (YYYY-MM-DD) w  Week's days
        g  Place of the day
        i  Image from disk   I  Attachments folder

@@ -1040,7 +1040,10 @@ owner's decisions of 2026-11-27.
 
 ** TODO Links to a paragraph, for capture and hubs
 A capture's source link, and a hub's link to a note, point at a note or
-(since 2026-11-27a) at a heading.  The owner would like a paragraph too,
+(since 2026-11-27a) at a heading; a link typed in a note can point at a
+heading since 2026-12-06c (=C-c n i l h=, Denote's
+=denote-org-link-to-heading=), so a link to a paragraph would join it
+as one more key under =l= in the Insert menu.  The owner would like a paragraph too,
 as Obsidian's block references allow.  Org has no identifier for a
 paragraph; the two ways Org offers, both weighed on 2026-11-27:
 - a dedicated target =<<name>>= written at the end of the paragraph, a

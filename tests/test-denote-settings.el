@@ -4,11 +4,16 @@
 
 ;;; Commentary:
 
-;; 204-denote sets Denote and Org up; it has one function of its own.
-;; Tested is what the rest relies on: Denote's folder is the notes
-;; folder; an `elisp:' link in a note asks before it runs (a note from
-;; elsewhere could carry one); electric indentation is off in Org, by
-;; a named function on the hook.
+;; 204-denote sets Denote and Org up.  Tested is what the rest relies
+;; on: Denote's folder is the notes folder; an `elisp:' link in a note
+;; asks before it runs (a note from elsewhere could carry one);
+;; electric indentation is off in Org, by a named function on the hook.
+;;
+;; Since 2026-12-06c it also has `my/denote-link-to-heading' (C-c n i
+;; l h): denote-org's command, then the note it opened is saved when it
+;; had no unsaved change and closed when it was not open before.  The
+;; two prompts of denote-org are answered by advice, not `cl-letf'
+;; (TESTING.org, rule 13).
 ;;
 ;;   emacs -Q --batch --eval '(package-initialize)' -l ert \
 ;;     -l tests/test-denote-settings.el -f ert-run-tests-batch-and-exit
@@ -53,6 +58,99 @@
     (org-mode)
     (should-not electric-indent-mode)
     (should-not electric-indent-chars)))
+
+(defvar my/ds-test--answers nil
+  "The note and the heading the prompts of denote-org answer, in turn.")
+
+(defun my/ds-test--answer (&rest _)
+  "Answer a prompt of denote-org with the next of `my/ds-test--answers'."
+  (pop my/ds-test--answers))
+
+(defmacro my/ds-test-with-notes (&rest body)
+  "Run BODY with a source and a target note in a fresh folder.
+`source' and `target' are bound to their file names; the target note
+has one heading, \"Kant\", without properties.  Every buffer of the
+two files is killed afterwards."
+  (declare (indent 0))
+  `(let* ((dir (file-name-as-directory (make-temp-file "my-ds-notes" t)))
+          (denote-directory dir)
+          (source (expand-file-name "20260101T100000--zrodlo__test.org" dir))
+          (target (expand-file-name "20260102T100000--cel__test.org" dir)))
+     (with-temp-file source
+       (insert "#+title: Zrodlo\n#+identifier: 20260101T100000\n\n"))
+     (with-temp-file target
+       (insert "#+title: Cel\n#+identifier: 20260102T100000\n\n* Kant\nTekst.\n"))
+     (advice-add 'denote-file-prompt :override #'my/ds-test--answer)
+     (advice-add 'denote-org-outline-prompt :override #'my/ds-test--answer)
+     (unwind-protect
+         (progn ,@body)
+       (advice-remove 'denote-file-prompt #'my/ds-test--answer)
+       (advice-remove 'denote-org-outline-prompt #'my/ds-test--answer)
+       (dolist (file (list source target))
+         (when-let* ((buffer (get-file-buffer file)))
+           (with-current-buffer buffer (set-buffer-modified-p nil))
+           (kill-buffer buffer)))
+       (delete-directory dir t))))
+
+(defun my/ds-test--link-from (source target)
+  "Run `my/denote-link-to-heading' in SOURCE, choosing \"Kant\" of TARGET.
+Return the text the source buffer holds afterwards."
+  (setq my/ds-test--answers (list target "5\t* Kant"))
+  (with-current-buffer (find-file-noselect source)
+    (goto-char (point-max))
+    (my/denote-link-to-heading)
+    (buffer-string)))
+
+(defun my/ds-test--file-text (file)
+  "Return the text of FILE on disk."
+  (with-temp-buffer (insert-file-contents file) (buffer-string)))
+
+(ert-deftest my/ds-test-heading-link-target-saved-and-closed ()
+  "The link names the heading's CUSTOM_ID; the target note, not open
+before, has that CUSTOM_ID on disk and no buffer left."
+  (skip-unless (locate-library "denote-org"))
+  (require 'denote-org)
+  (my/ds-test-with-notes
+    (let* ((text (my/ds-test--link-from source target))
+           (on-disk (my/ds-test--file-text target)))
+      (should (string-match "\\[\\[denote:20260102T100000::#\\(h:[^]]+\\)\\]\\[Cel::Kant\\]\\]" text))
+      (should (string-search (concat ":CUSTOM_ID: " (match-string 1 text)) on-disk))
+      (should-not (get-file-buffer target)))))
+
+(ert-deftest my/ds-test-heading-link-open-target-saved-and-kept ()
+  "A target note open and saved before is saved and stays open."
+  (skip-unless (locate-library "denote-org"))
+  (require 'denote-org)
+  (my/ds-test-with-notes
+    (let ((buffer (find-file-noselect target)))
+      (my/ds-test--link-from source target)
+      (should (buffer-live-p buffer))
+      (should-not (buffer-modified-p buffer))
+      (should (string-search ":CUSTOM_ID: h:" (my/ds-test--file-text target))))))
+
+(ert-deftest my/ds-test-heading-link-unsaved-target-left-alone ()
+  "A target note with unsaved changes of its own is not saved: the
+CUSTOM_ID waits with those changes, as the owner left them."
+  (skip-unless (locate-library "denote-org"))
+  (require 'denote-org)
+  (my/ds-test-with-notes
+    (let ((buffer (find-file-noselect target)))
+      (with-current-buffer buffer
+        (goto-char (point-max))
+        (insert "Niezapisane.\n"))
+      (my/ds-test--link-from source target)
+      (should (buffer-modified-p buffer))
+      (should-not (string-search "CUSTOM_ID" (my/ds-test--file-text target)))
+      (should (with-current-buffer buffer
+                (string-search ":CUSTOM_ID: h:" (buffer-string)))))))
+
+(ert-deftest my/ds-test-heading-link-in-insert-menu ()
+  "Insert → l h runs `my/denote-link-to-heading' once 212-transient loads."
+  (my/test-load-modules "205-notes" "212-transient")
+  (skip-unless (fboundp 'my/notes-insert-menu))
+  (should (eq (my/transient--layout-command
+               (transient-get-suffix 'my/notes-insert-menu "lh"))
+              #'my/denote-link-to-heading)))
 
 (provide 'test-denote-settings)
 ;;; test-denote-settings.el ends here

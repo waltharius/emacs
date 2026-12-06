@@ -124,8 +124,13 @@ whichever module loads first."
                                '("Y" "Last" my/transient-test--other))
           (my/transient-append 'my/notes-insert-menu "lL"
                                '("lZ" "Link" my/transient-test--command))
+          ;; "lh" of 204-denote.el may be in the column too; what
+          ;; counts is that "Y" comes after the links and is the last
+          ;; of the Link column, the Date column starting with "h".
           (let ((keys (my/transient--layout-keys 'my/notes-insert-menu)))
-            (should (equal (seq-take keys 4) '("ll" "lL" "lZ" "Y"))))
+            (should (equal (seq-take keys 2) '("ll" "lL")))
+            (should (< (seq-position keys "lZ") (seq-position keys "Y")))
+            (should (equal (nth (1+ (seq-position keys "Y")) keys) "h")))
           (should-not my/transient-skipped))
       (ignore-errors (transient-remove-suffix 'my/notes-insert-menu "Y"))
       (ignore-errors (transient-remove-suffix 'my/notes-insert-menu "lZ")))))

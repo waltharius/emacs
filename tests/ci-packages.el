@@ -45,6 +45,9 @@
     (citar) (citar-denote)
     ;; test-web-links: the command is org-web-tools' own (2026-10-25p).
     (org-web-tools)
+    ;; test-denote-settings: a link to a heading is denote-org's
+    ;; `denote-org-link-to-heading' (2026-12-06c).
+    (denote-org)
     ;; test-sentence-capitals types through captain (2026-11-13g).
     (captain)
     ;; Not the transient built into Emacs: the one the configuration

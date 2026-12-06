@@ -42,6 +42,70 @@
   (consult-denote-mode 1))
 
 ;; ============================================================
+;; DENOTE-ORG: Links to a heading  (C-c n i l h)
+;; Docs: ~/.emacs.d/function_helper.org::#fn-my-denote-link-to-heading
+;; ============================================================
+;; denote-org is Denote's own package for Org notes, by the same author,
+;; on GNU ELPA (split out of Denote in its version 4.0).  Its command
+;; `denote-org-link-to-heading' asks for a note, then for one of its
+;; headings, and inserts [[denote:ID::#CUSTOM_ID][Title::Heading]].  A
+;; heading without a CUSTOM_ID gets one, in a PROPERTIES drawer under
+;; the heading, so the link survives renaming the heading.  With C-u the
+;; heading is one of the current note.  Org notes only: in a Markdown
+;; note it says so.
+;;
+;; `denote-org-store-link-to-heading' stays nil on purpose.  The command
+;; does not need it, and set to `id' it would make `org-store-link'
+;; write a CUSTOM_ID under the heading of every capture started in a
+;; note -- `org-capture' calls `org-store-link' -- whether the capture's
+;; link is kept or not: what 306-capture.el avoids
+;; (`my/capture-link-to-heading', 2026-11-27b).
+;;
+;; :defer t because the command is autoloaded by package.el.
+
+(use-package denote-org
+  :ensure t
+  :defer t)
+
+(declare-function denote-org-link-to-heading "denote-org" (&optional current-file))
+
+(defun my/denote-link-to-heading (&optional current-file)
+  "Insert a link to a heading of a note; save and close what it opened.
+Runs `denote-org-link-to-heading' (CURRENT-FILE, from \\[universal-argument]:
+a heading of the current note).
+
+That command opens the chosen note in a buffer, writes a CUSTOM_ID
+under the heading when there is none, and leaves the buffer open and
+unsaved: the identifier the new link points at would wait in a buffer
+nobody looks at.  Afterwards every file buffer other than the current
+one that had no unsaved change before is saved if the command changed
+it, and closed if the command opened it.  A buffer with unsaved
+changes of its own is left as it was, as the capture's link to a
+heading does (306-capture.el)."
+  (interactive "P")
+  (unless (fboundp 'denote-org-link-to-heading)
+    (user-error "Links to a heading need the package denote-org: M-x package-install RET denote-org"))
+  (let ((here (current-buffer))
+        (open (buffer-list))
+        (unsaved (seq-filter #'buffer-modified-p (buffer-list))))
+    (unwind-protect
+        (let ((current-prefix-arg current-file))
+          (call-interactively #'denote-org-link-to-heading))
+      (dolist (buffer (buffer-list))
+        (unless (or (eq buffer here)
+                    (memq buffer unsaved)
+                    (not (buffer-file-name buffer)))
+          (with-current-buffer buffer
+            (when (buffer-modified-p)
+              (save-buffer)))
+          (unless (memq buffer open)
+            (kill-buffer buffer)))))))
+
+(with-eval-after-load '212-transient
+  (my/transient-append 'my/notes-insert-menu "lL"
+                       '("lh" "Link to heading" my/denote-link-to-heading)))
+
+;; ============================================================
 ;; HOW MULTI-SILO SEARCH WORKS
 ;; ============================================================
 ;;

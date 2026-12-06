@@ -1011,7 +1011,8 @@ rather than text.
 =205-notes.el=, is mandatory and there is nothing to degrade around.
 
 *Links are two keys* (since 2026-12-06): =l= and a second key --
-=ll= a link to a note, =lL= a link to a new note, =lu= a web link.
+=ll= a link to a note, =lL= a link to a new note, =lu= a web link,
+=lh= a link to a heading of a note (=204-denote.el=).
 After =l= the menu greys out every entry that does not start with it;
 =C-g= goes back to the whole menu, a second =C-g= closes it.  Until
 then the keys were =l=, =L= and =u=.  =H= stays a single key, last in
@@ -1218,6 +1219,43 @@ Inserts a =[[denote:ID][Title]]= link to an existing note, with
 completion over all notes.
 
 Function: =denote-link= (Denote package)
+
+*** lh — Link to a heading
+:PROPERTIES:
+:CUSTOM_ID: fn-my-denote-link-to-heading
+:END:
+
+Asks for an Org note, then for one of its headings, and inserts a link
+to that heading: =[[denote:ID::#CUSTOM_ID][Title::Heading]]=.  =C-u=
+first: a heading of the current note.  A region selected before the
+command becomes the link's description.  Org notes only, at both ends:
+in a Markdown note the command says so.
+
+*The heading gets an identifier.*  A heading without a =CUSTOM_ID= gets
+one (=h:= and a UUID) in a =PROPERTIES= drawer under it, written into
+the chosen note; one already there is used as it is.  The link follows
+the identifier, not the heading's text, so renaming the heading breaks
+nothing.  Following it (=C-c C-o=) opens the note at the heading.
+
+*What the command does after Denote's.*  The work is Denote's own
+=denote-org-link-to-heading=, from the package =denote-org= (GNU ELPA,
+by Denote's author).  It leaves the chosen note open in a buffer and
+unsaved, so the identifier the new link points at would wait in a
+buffer nobody looks at.  =my/denote-link-to-heading= therefore saves
+that note afterwards and closes its buffer if it was not open before.
+A note that already had unsaved changes is left as it was, identifier
+included, as the capture does
+([[#capture-system][Capture System]], /To the heading/).
+
+=denote-org-store-link-to-heading= stays =nil=: the command does not
+need it, and set to =id= it would make every capture started under a
+heading write a =CUSTOM_ID= into the note, whether the capture's link
+is kept or not.
+
+Not yet: a link to a paragraph (BACKLOG.org, /Links to a paragraph, for
+capture and hubs/).
+
+Function: =my/denote-link-to-heading=, =denote-org-link-to-heading= (denote-org package) | Module: =modules/200-foundation/204-denote.el= | Tests: =tests/test-denote-settings.el=
 
 *** h — Time (HH:MM)
 :PROPERTIES:
@@ -11278,7 +11316,12 @@ Function: =my/silo-dir=, =my/silo-dir-by-role=, =my/silo-keys=, =my/silo-dirs=, 
 Denote's folder is the notes folder; an =elisp:= link in a note asks
 before it runs (=org-link-elisp-confirm-function=); electric indentation
 is off in Org, by the named =my/org-no-electric-indent= on the hook (a
-nameless function until 2026-10-25, review item B2).
+nameless function until 2026-10-25, review item B2).  A link to a
+heading (=my/denote-link-to-heading=, since 2026-12-06c): the link
+names the heading's =CUSTOM_ID=, which is on disk in the chosen note
+and its buffer gone when it was not open before; a note open and saved
+before is saved and stays open; one with unsaved changes of its own is
+left unsaved; Insert → =lh= runs the command.
 * Commands without a menu entry
 :PROPERTIES:
 :CUSTOM_ID: commands-without-menu

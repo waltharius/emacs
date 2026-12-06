@@ -645,6 +645,20 @@ first: on exit it still writes to the old places.
 - [ ] =M-x my/repo-docs-mode= off: the preview server stops and Export
       has no =r=; on again: =r= back.
 
+** R82. A link to a heading from a note [0/5]
+- [ ] =C-c n i=: =lh= Link to heading in the Link column, between =lu=
+      and =H=.
+- [ ] In a pks note (on notes2), =C-c n i l h=, another Org note, a
+      heading without properties: the link reads "Title::Heading";
+      the chosen note has a =:CUSTOM_ID: h:...= drawer under the heading,
+      saved (=git -C ~/notes2 diff= shows it), no buffer of it left
+      open (=C-x C-b=).
+- [ ] =C-c C-o= on the link opens the note at that heading; renaming
+      the heading, the link still finds it.
+- [ ] =C-u C-c n i l h=: the headings of the current note.
+- [ ] The chosen note open with unsaved changes: after =l h= it is still
+      unsaved (=**= in the mode line), the CUSTOM_ID among the changes.
+
 ** R81. Links of the Insert menu: two keys under l [0/4]
 - [ ] =C-c n i=: the Link column reads =ll= Insert link, =lL= Linked
       note, =lu= Web link, =H= Add to HUB, descriptions lined up; no

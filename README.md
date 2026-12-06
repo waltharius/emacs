@@ -156,7 +156,7 @@ Nothing is vendored and there is no lockfile.
 
 | Area | Packages |
 |------|----------|
-| Notes | `denote`, `consult-denote`, `denote-explore`, `denote-sequence` |
+| Notes | `denote`, `consult-denote`, `denote-org`, `denote-explore`, `denote-sequence` |
 | Completion | `vertico`, `orderless`, `marginalia`, `consult` |
 | Org | `org-modern`, `org-transclusion`, `org-web-tools` |
 | Bibliography | `citar`, `citar-denote`, `citeproc` |
@@ -328,7 +328,7 @@ startup. Optional ones can be removed.
 | `303-spelling.el` | required | Hunspell, Polish and English. |
 | `304-sentence-capitals.el` | optional | Capital letter at sentence start while typing in Org (captain); the owner's abbreviations in the settings folder. Off on a new machine. |
 | `503b-fonts.el` | required | Per-silo fonts: journal Playpen Sans, pks Source Sans 3, docu JetBrains Mono. |
-| `204-denote.el` | required | Denote itself, multi-silo setup, backlink window placement. |
+| `204-denote.el` | required | Denote itself, multi-silo setup, backlink window placement, links to a heading (`denote-org`, `C-c n i l h`). |
 | `208-keybindings.el` | required | Not where keys are defined — a reference buffer (`C-c h k`) plus a few helpers. |
 | `212-transient.el` | required | The `C-c n` menu skeleton and `my/transient-append`. |
 
