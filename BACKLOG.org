@@ -1068,8 +1068,8 @@ with the owner on 2026-11-27:
   headings), in a small frame of the running Emacs (=emacsclient -c=)
   that closes when the capture ends.
 - Emacs starts at login.  Not as a systemd daemon: the owner's
-  run-or-raise key (=<Control><Alt>e,emacs,emacs= in
-  =~/nixos/users/marcin/home/gnome.nix=) raises Emacs's window or starts
+  run-or-raise key (=<Control><Alt>e,emacs,emacs= in the GNOME
+  settings of the NixOS repository, =~/nixos=) raises Emacs's window or starts
   =emacs=; a daemon has no window, so the key would start a second
   Emacs beside it.  Instead: =emacs= started by GNOME's autostart
   (home-manager on NixOS, =~/.config/autostart= on Fedora) and

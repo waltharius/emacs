@@ -201,3 +201,11 @@ notes-root.eld
 
 # Python byte code of hooks/lint.py, written when it runs.
 __pycache__/
+
+# Written by DankMaterialShell (the niri desktop shell), not by this
+# configuration: its matugen template "Emacs" (on by default, Settings ->
+# Theme & Colors) writes ~/.emacs.d/themes/dank-emacs-theme.el in the
+# colours of the wallpaper whenever the shell's colours change.  Nothing
+# here loads it.  Generated per machine and rewritten with every
+# wallpaper, so it is not configuration (2026-12-06a).
+/themes/dank-emacs-theme.el
