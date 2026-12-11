@@ -194,6 +194,33 @@ is gone while the other stays."
       (should-not (string-search "** One" left))
       (should (string-search "** Two" left)))))
 
+(ert-deftest my/capture-test-promote-ignores-last-path ()
+  "The promoted text goes into the note `denote' made, not into the note
+`denote-last-path' names: only `denote-org-capture' sets that, so it can
+name an older note still open (2026-12-12)."
+  (my/capture-test--with-notes
+    (my/capture-test--write my-journal-captures my/capture-test--captures)
+    (let* ((older (my/capture-test--write
+                   (expand-file-name "20261201T100000--older.org" my-notes-pks)
+                   "#+title: Older\n"))
+           (denote-last-path older))
+      (find-file-noselect older)
+      (with-current-buffer (find-file-noselect my-journal-captures)
+        (org-mode)
+        (goto-char (point-min))
+        (re-search-forward "^First idea")
+        (cl-letf (((symbol-function 'read-string) (lambda (_prompt &optional initial &rest _) initial))
+                  ((symbol-function 'my/notes-read-keywords) (lambda (&rest _) nil))
+                  ((symbol-function 'completing-read)
+                   (lambda (_prompt _collection &optional _p _r _i _h default &rest _) default))
+                  ((symbol-function 'y-or-n-p) (lambda (&rest _) (error "Asked"))))
+          (my/capture-promote-to-note)))
+      (should (equal (my/capture-test--read older) "#+title: Older\n"))
+      (let ((new (seq-remove (lambda (f) (equal f older))
+                             (directory-files my-notes-pks t "\\.org\\'"))))
+        (should (= (length new) 1))
+        (should (string-search "First idea." (my/capture-test--read (car new))))))))
+
 ;; ============================================================
 ;; THE SOURCE LINK OF A CAPTURE (C-c n c i)
 ;; ============================================================

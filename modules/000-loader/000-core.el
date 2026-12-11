@@ -1061,22 +1061,37 @@ in the template, such as \='(function my/x--target)."
 (declare-function denote-retrieve-title-or-filename "denote" (file type))
 (declare-function denote-filetype-heuristics "denote" (file))
 
+(defconst my/org-capture--escape-regexp
+  (concat "\\(\\\\*\\)%"
+          "\\(?:\\[.*\\]\\|(\\|:[-A-Za-z]\\|<[^>\n]+>"
+          "\\|\\\\[1-9]\\|[aAcfFikKlLntTuUx^]\\)")
+  "A `%' that org-capture would expand, with the backslashes before it.
+The beginnings of Org's own escapes, as `org-capture-fill-template'
+searches for them (Org 9.6 and 9.7): %[file], %(sexp), %:keyword,
+%<time format>, %\\N, the letters, and %^ with whatever follows.")
+
 (defun my/org-capture-literal (text)
-  "Return TEXT with every `%' escaped for org-capture's template.
+  "Return TEXT with every `%' org-capture would expand escaped.
 Org's own escape, a backslash before `%' (`org-capture-escaped-%').
-Backslashes already before a `%' are doubled first, so that they stay
-as they were.
+Backslashes already before such a `%' are doubled first, so that they
+stay as they were.
 
 For a template string, or one a template function returns: Org
 expands it after, so `%(...)', `%a' or `%^{...}' in a note's title or
-a typed task would otherwise be evaluated or replaced.  Not for the
-value of a `%(...)' inside a template, which Org expands only
-partially: the backslashes before a plain `%' would stay."
+a typed task would otherwise be evaluated or replaced.
+
+Only a `%' that begins one of Org's escapes is escaped
+\(`my/org-capture--escape-regexp').  Org removes the backslash only
+where it finds an escape, so until 2026-12-12 a plain `%' -- \"50%
+done\", \"Zasada 80%\" -- kept the backslash added before it and the
+note read \"50\\% done\".  `%?' is left alone: Org finds it by a plain
+search, which no backslash stops."
   (replace-regexp-in-string
-   "\\(\\\\*\\)%"
+   my/org-capture--escape-regexp
    (lambda (match)
-     (let ((backslashes (substring match 0 -1)))
-       (concat backslashes backslashes "\\%")))
+     (let* ((percent (string-search "%" match))
+            (backslashes (substring match 0 percent)))
+       (concat backslashes backslashes "\\" (substring match percent))))
    text t t))
 
 (defun my/org-capture-origin (&optional buffer)

@@ -189,12 +189,27 @@ title ending in `]' gives a whole link."
                                inbox))))))
 
 (ert-deftest my/tasks-test-literal ()
-  "The escape itself (in 000-core.el since 2026-11-26): every `%' gets one backslash, and backslashes
-already before it are doubled, as `org-capture-escaped-%' expects."
+  "The escape itself (in 000-core.el since 2026-11-26): a `%' that begins
+one of Org's escapes gets one backslash, and backslashes already before
+it are doubled, as `org-capture-escaped-%' expects.  A plain `%' is left
+as it is (2026-12-12): Org removes no backslash before it."
   (should (equal (my/org-capture-literal "no percent") "no percent"))
-  (should (equal (my/org-capture-literal "50% and %a") "50\\% and \\%a"))
-  (should (equal (my/org-capture-literal "a\\%b") "a\\\\\\%b"))
-  (should (equal (my/org-capture-literal "a\\b%") "a\\b\\%")))
+  (should (equal (my/org-capture-literal "50% and %a") "50% and \\%a"))
+  (should (equal (my/org-capture-literal "a\\%a") "a\\\\\\%a"))
+  (should (equal (my/org-capture-literal "a\\b%") "a\\b%"))
+  (should (equal (my/org-capture-literal "%(x) %^{Q} %[f] %<%Y> %:from %\\1")
+                 "\\%(x) \\%^{Q} \\%[f] \\%<%Y> \\%:from \\%\\1")))
+
+(ert-deftest my/tasks-test-literal-round-trip ()
+  "What Org makes of the escaped text is the text typed, `%' and all.
+Until 2026-12-12 \"50% done\" came out of a capture as \"50\\% done\"."
+  (require 'org-capture)
+  (dolist (text '("50% done" "Zasada 80%" "100%: x" "%a and %(+ 1 2)"
+                  "%^{Q} %[f] %<%Y> %:from" "a\\%a" "a\\b%"))
+    (should (equal (with-temp-buffer
+                     (org-mode)
+                     (org-capture-fill-template (my/org-capture-literal text)))
+                   (concat text "\n")))))
 
 (ert-deftest my/tasks-test-read-date ()
   "Date answers: none is no date; a fixed answer is that day, counted

@@ -67,8 +67,8 @@
 (require 'org-element)
 (require 'subr-x)
 (require 'seq)
-;; This module calls `denote', `denote-retrieve-filename-identifier'
-;; and reads `denote-last-path', so declare the dependency explicitly
+;; This module calls `denote' and `denote-retrieve-filename-identifier',
+;; so declare the dependency explicitly
 ;; instead of relying on load order of other modules.
 (require 'denote)
 
@@ -1365,16 +1365,17 @@ had."
      (t
       ;; `denote-directory' is a defcustom (special variable), so a
       ;; dynamic let-binding redirects note creation into the silo.
-      (let ((denote-directory target-dir))
-        (denote title keywords))
-      ;; `denote' leaves the new note buffer current, but do not rely on
-      ;; that implicitly: operate on the file it records in
-      ;; `denote-last-path'.
-      (with-current-buffer (or (and denote-last-path
-                                    (find-buffer-visiting denote-last-path))
-                               (current-buffer))
-        (my/--insert-note-body-at-top segments)
-        (save-buffer))
+      ;; The new note is the file `denote' returns.  Until 2026-12-12
+      ;; this read `denote-last-path', which only `denote-org-capture'
+      ;; sets: after a note made that way, the body went into that older
+      ;; note if it was still open; otherwise into the current buffer,
+      ;; right only because `denote' leaves the new note current.
+      (let ((file (let ((denote-directory target-dir))
+                    (denote title keywords))))
+        (with-current-buffer (or (and (stringp file) (find-buffer-visiting file))
+                                 (current-buffer))
+          (my/--insert-note-body-at-top segments)
+          (save-buffer)))
       (my/--capture-remove-heading captures-buf heading-beg heading-end)
       (message "✓ Note created: \"%s\" → %s/" title silo)))))
 

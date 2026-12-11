@@ -645,6 +645,12 @@ first: on exit it still writes to the old places.
 - [ ] =M-x my/repo-docs-mode= off: the preview server stops and Export
       has no =r=; on again: =r= back.
 
+** R87. A % in a capture [0/2]
+- [ ] =<f8>=, a task "Przeczytać 50% rozdziału": the task in the
+      planner reads so, with no backslash.
+- [ ] =C-c n c i= from a note whose title has a % ("Zasada 80%"): the
+      SOURCE link's text reads the title as it is.
+
 ** R86. Glossary: looking up a term [7/7]
 Preparation: a note in docu with the keyword =slownik= (=C-c n c n=,
 keywords =slownik=), holding two terms in the shape of
