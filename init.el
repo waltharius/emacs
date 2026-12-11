@@ -208,6 +208,10 @@
    ;; export will render it.  Needs 417-bibliography.el, whose renderer
    ;; and settings it uses; adds no key and no menu entry.
    "450-cite-preview"         ; Citation preview (echo area)
+   ;; Optional: glossary of terms and concept notes, looked up from any
+   ;; buffer into a side window.  Loaded after 212-transient.el, whose
+   ;; Find menu it appends to (it waits for it otherwise).
+   "451-glossary"             ; Glossary (C-c i, C-c n f p)
    ))
 
 (add-hook 'emacs-startup-hook

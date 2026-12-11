@@ -502,8 +502,8 @@ Function: =my/capture-promote-to-note=, =my/capture--promote-guard= | Module: =m
 :END:
 
 Search, navigate, and review notes. =f/g/n/b= locate specific notes;
-=d/t/r= give overview/serendipity views; =h= opens historical
-dashboards (dynamic submenu).
+=p= looks up a term in the glossary; =d/t/r= give overview/serendipity
+views; =h= opens historical dashboards (dynamic submenu).
 
 The Overview column holds only =q= Quit in =212-transient.el=; the
 modules insert their entries before it, in load order (since
@@ -526,6 +526,10 @@ entry declared in =212-transient.el= runs the plain
 load time through =my/transient-replace=. Deleting that module
 therefore restores the plain command on the next start rather than
 leaving a void command behind; =n= disappears with it.
+
+=p= (Glossary) comes from =451-glossary.el=, appended after =b=, a key
+of =212-transient.el= itself; it goes when that module is turned off
+([[#glossary][p — Glossary]]).
 
 Module: =modules/200-foundation/212-transient.el=
 
@@ -672,6 +676,95 @@ Function: =my/notes-find-by-name= | Module: =modules/300-notes-core/341-notes-se
 Shows all notes linking to the current note.
 
 Function: =denote-backlinks= (Denote package)
+
+*** p — Glossary
+:PROPERTIES:
+:CUSTOM_ID: glossary
+:END:
+
+Looks up a term in the glossary and in the concept notes, and shows it
+in a side window on the right without leaving the text being written.
+Also =C-c i=, from any buffer.
+
+*The glossary* is an Org note carrying the Denote keyword
+=my/glossary-keyword= (=slownik=), in the documentation silo.  It is
+found by the keyword, not by a stored path: its title may change, and
+several notes with the keyword are read together.  One term is one
+top-level heading:
+
+#+begin_src org
+,* Alienacja                                  :filozofia:socjologia:
+:PROPERTIES:
+:ALIASES:  wyobcowanie; Entfremdung; alienation
+:END:
+Working definition in one's own words.
+
+,** u Marksa
+[cite:@key] ...
+#+end_src
+
+| Part                  | Meaning                                                           |
+|-----------------------+-------------------------------------------------------------------|
+| heading               | the term                                                          |
+| tags                  | disciplines                                                       |
+| =:ALIASES:=           | synonyms, names in other languages; separated by =;=, so a synonym of several words stays one |
+| first paragraph       | the definition, shown beside the candidate                        |
+| subheadings           | senses of different authors, with citations                       |
+
+Nothing but this structure is read -- level-1 headings, =ALIASES=, the
+keyword -- never a label's text, so the labels can be changed to any
+language without touching the glossary.
+
+*Concept notes* (keyword =pojęcie=, made by =C-c n l p=,
+[[#menu-notes-philosophy][Philosophy notes]]) are offered beside the
+terms, in a group of their own: the glossary is a quick reference, a
+concept note one's own thinking about the concept.
+
+*The prompt.*  The selected text, or the word at point, starts it; the
+word loses its last =my/glossary-trim-letters= (2) letters when it has
+at least five, so an inflected form ("alienacji") still finds the term.
+A word or selected text that is exactly a term or an alias of a single
+entry opens it with no prompt.  Each candidate is the term with its
+aliases, "Alienacja (wyobcowanie, Entfremdung)"; its annotation shows
+the tags and the first sentence of the definition.  With Orderless,
+=&word= searches the annotations, so a term is found by a word of its
+definition; =%= ignores Polish letters, =~= forgives typos.  The
+candidates are grouped under the two labels, so the source of each is
+visible.  A name a term and a note share appears twice, the note's
+copy followed by its group's label.
+
+*The window* is an indirect buffer of the note: same text, its own
+narrowing, point and folding, so the note is untouched where it is open
+elsewhere.  A term is shown narrowed to its subtree, a concept note
+whole.  The header line names the source: "Słownik — Alienacja",
+"Notatka (pks) — Alienacja".
+
+| Key in the window | Effect                                                         |
+|-------------------+----------------------------------------------------------------|
+| =q=               | closes the window and its buffer; point returns to the text    |
+| =e=               | makes the entry editable; =C-x C-s= saves it into the note, =C-x 0= closes |
+| =SPC=, =DEL=      | scroll (Emacs's own, in a read-only buffer)                    |
+
+A term not in the glossary is reported as missing; adding one from the
+prompt is the next step (BACKLOG.org, /Glossary/).
+
+Options (=C-c n , ,=, /Notes/ → /Glossary/):
+
+| Option                          | Default                  | Meaning                                         |
+|---------------------------------+--------------------------+-------------------------------------------------|
+| =my/glossary-keyword=           | =slownik=                | Denote keyword of the glossary note; changed, the old note is found only once its keywords are changed too |
+| =my/glossary-concept-keywords=  | =("pojęcie" "pojecie")=  | keywords of concept notes offered beside it; empty: the glossary only |
+| =my/glossary-window-width=      | =0.4=                    | below 1 a fraction of the frame, else columns   |
+| =my/glossary-select-window=     | =t=                      | the window is selected; nil keeps point in the text (close with =M-x my/glossary-close=) |
+| =my/glossary-trim-letters=      | =2=                      | letters dropped from the word at point; 0 none  |
+| =my/glossary-label-glossary=    | =Słownik=                | the glossary's group and header                 |
+| =my/glossary-label-notes=       | =Notatki pojęć=          | the concept notes' group                        |
+| =my/glossary-label-note=        | =Notatka=                | one note's header, before its silo              |
+
+The switch =my/glossary-mode= (on by default; =C-c n , m=) adds =C-c i=
+and this entry; off, both go and a shown entry is closed.
+
+Function: =my/glossary-lookup=, =my/glossary-close=, =my/glossary-edit= | Module: =modules/400-notes-extensions/451-glossary.el= | Tests: =tests/test-glossary.el=
 
 *** d — Dashboard
 :PROPERTIES:
@@ -7928,6 +8021,7 @@ module's loading together.
 | =my/repo-docs-mode=       | =747-repo-docs.el=       | regeneration on save while the preview runs, Export → =r=; off also stops the preview server |
 | =my/packages-mode=        | =149-packages.el=        | Maintenance → the Emacs packages column (=U=, =B=, =L=) |
 | =my/cite-preview-mode=    | =450-cite-preview.el=    | the citation under point in the echo area, in every Org buffer (ElDoc) |
+| =my/glossary-mode=        | =451-glossary.el=        | =C-c i=, Find → =p=; off also closes a shown entry |
 
 How a module writes one, with two helpers:
 
@@ -8118,6 +8212,7 @@ Optional (47):
 | =148-settings-tools= | Favourite and recently changed settings | -- |
 | =149-packages= | Upgrade the installed packages, with a copy to go back to | -- |
 | =450-cite-preview= | The citation under point shown as it will export | =417-bibliography= |
+| =451-glossary= | Glossary of terms, looked up without leaving the text | -- |
 
 * One symbol, one owner
 :PROPERTIES:
@@ -8884,6 +8979,7 @@ hand-editing either from memory.
 | C-c n     | =my/notes-menu=                 | =212-transient.el=                          |
 | C-c n z   | =my/zettelkasten-menu=          | =422-zettelkasten.el= (appended)            |
 | C-c c     | =org-capture=                   | =306-capture.el=                            |
+| C-c i     | =my/glossary-lookup=            | =451-glossary.el=                           |
 | C-c x     | =my/bibliography-menu=          | =417-bibliography.el=                       |
 | C-c b c   | =my/cite-check-keys=            | =417-bibliography.el=                       |
 | C-c r s   | =my/readwise-sync=              | =424-readwise.el=                           |

@@ -137,6 +137,10 @@ settles; a line is a reminder, not the text to paste.
 - /Optional modules/: 450-cite-preview, the citation under point in the
   echo area (2026-10-25g); 417-bibliography's =C-c x S= and =R= render
   through CSL (2026-10-25f).
+- /Optional modules/: 451-glossary, a glossary of terms and the concept
+  notes looked up into a side window, =C-c i= and =C-c n f p=
+  (2026-12-12a); also for the Polish guide (=docs/pl/PIERWSZE-KROKI.md=,
+  the table of keys).
 
 ** Help text of C-c h k (208-keybindings.el)
 - Brought up to date for Find, Insert and Export on 2026-10-19e; still
@@ -763,6 +767,13 @@ In order of use for the effort:
 The guide (1) can start at any time; the catalogue (2) after the names
 are settled (code review item B1), or every string key is renamed twice.
 
+Asked 2026-12-12: when this is done, the Polish texts that modules carry
+as defaults today -- 443-drill's "Karta" and "Odpowiedź", the labels
+of 451-glossary, the scaffolds of 419-philosophy-notes, and the like --
+become English defaults, and a full Polish translation is prepared of
+everything that can be translated.  Until then new modules keep Polish
+defaults, as an option each, so as not to mix two conventions.
+
 * Files the modules write: out of the code repository
 Asked 2026-10-16: =recentf= and the keylog file =keys= belong in the
 private settings folder, not in =~/.emacs.d= -- even ignored by git
@@ -1100,6 +1111,40 @@ import.
 ** Last chosen heading first at "File under"
 P6 of the review of 2026-11-26: the owner finds it of little use; kept
 here, low.
+
+* Glossary
+Asked 2026-12-11: a glossary of terms (philosophy, economics,
+sociology), looked up and added without leaving the text being
+written, as the Ideas capture is.  Decided with the owner: one Org note
+in the documentation silo, found by the keyword =slownik=; one term a
+top-level heading (=:ALIASES:=, tags for disciplines, the definition,
+subheadings for the senses of authors); the concept notes of
+419-philosophy-notes offered too, their source visible; one key that
+looks up or adds (=C-c i=, =C-c n f p=); every label an option.
+
+*Done 2026-12-12a*: 451-glossary.el, the lookup and the side window
+(function_helper.org, /p — Glossary/).
+
+** TODO Adding a term from the lookup
+The second half of the one key: text typed that is no term opens a
+capture beside the text, as the Ideas capture does
+(=my/org-capture-beside=), the term filled in, aliases and tags asked
+for (the tags already used offered), point where the definition goes;
+=C-c C-c= back to the text.  Before it, 206-similar-names.el asks
+whether a term of a close name is meant (a typo, a missing Polish
+letter).  =C-u= on an existing term: a capture of a new sense, a
+subheading of it.  The glossary note made at the first term when none
+exists (title an option, "Słownik pojęć"); the placeholder of the
+definition an option ("Moimi słowami").
+
+** Later
+- The definition in the echo area when point is on a known term
+  (ElDoc, as 450-cite-preview.el does for citations).
+- A term grown into one's own thinking extracted into a pks note
+  (Denote's extraction of a subtree), the term linking to it.
+- A search of whole entries, headings first (org-ql), if the first
+  sentence in the annotation proves too little.
+- Search by meaning, with the local language model, when there is one.
 
 * Small items
 - citeproc-el (2026-01) gives =and="text"= the first term named "and"

@@ -645,6 +645,32 @@ first: on exit it still writes to the old places.
 - [ ] =M-x my/repo-docs-mode= off: the preview server stops and Export
       has no =r=; on again: =r= back.
 
+** R86. Glossary: looking up a term [0/7]
+Preparation: a note in docu with the keyword =slownik= (=C-c n c n=,
+keywords =slownik=), holding two terms in the shape of
+function_helper.org, /p — Glossary/ -- one with =:ALIASES:= and tags,
+one with subheadings; and a concept note (=C-c n l p=) of the same name
+as one of the terms.
+- [ ] =C-c n f=: =p= Glossary, after =b=.  =C-c i= in an Org note opens
+      the same prompt (not "Not at a table").
+- [ ] Point on an inflected form of a term ("alienacji"): the prompt
+      starts with the word shortened, the term is among the first
+      candidates; two groups, "Słownik" and "Notatki pojęć", the term's
+      tags and first sentence beside it.
+- [ ] Point on an alias written in full: the term opens at once, no
+      prompt.  =&= and a word of a definition finds the term.
+- [ ] The window on the right: only the chosen term, subheadings open;
+      header "Słownik — ..."; typing a letter does not change it; =q=
+      closes it, point back in the text where it was.
+- [ ] The concept note of the same name: offered twice, the second
+      followed by "— Notatki pojęć"; opened, header "Notatka (pks) — ...".
+- [ ] =e= in the window, add a sentence, =C-x C-s=: the glossary note
+      carries it (open it with =C-c n f f=); it is not narrowed there.
+- [ ] =C-c n , ,=, search =my/glossary-label=: change the three labels to
+      English, Apply: the groups and headers follow at the next =C-c i=,
+      the terms are all still found.  Set them back.  =C-c n , m=, turn
+      =my/glossary-mode= off: no =C-c i=, no =p=; on: both back.
+
 ** R85. A link chosen by a content search [0/5]
 - [ ] =C-c n i=: =ls= Link from search, after =lh=.
 - [ ] In a pks note, =C-c n i l s=, two words of a line under a heading

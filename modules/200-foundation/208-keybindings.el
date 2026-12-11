@@ -213,6 +213,10 @@ PDF Export:
 Capture:
   C-c c   - Org-capture menu
 
+Glossary:
+  C-c i   - Look up a term (glossary and concept notes, side window;
+            q closes, e edits)  (also C-c n f p)
+
 Git / Magit:
   C-x g   - Magit status
   C-x M-g - Magit dispatch
@@ -307,6 +311,7 @@ C-c n -- NOTES TRANSIENT MENU TREE
   f  Find ->
        f  Find file        g  Grep notes        b  Backlinks
        n  Find by title/tag  (title:kant tag:filozofia, C-u = Dired)
+       p  Glossary  (term at point; also C-c i)
           g takes a query: \"quoted phrase\", plain words (AND),
             date:2014, date:2012-01..2015-05, date:<2015, from:/to:
        d  Dashboard         t  Tag stats         r  Random note
