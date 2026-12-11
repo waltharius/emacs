@@ -645,7 +645,7 @@ first: on exit it still writes to the old places.
 - [ ] =M-x my/repo-docs-mode= off: the preview server stops and Export
       has no =r=; on again: =r= back.
 
-** R86. Glossary: looking up a term [6/7]
+** R86. Glossary: looking up a term [7/7]
 Preparation: a note in docu with the keyword =slownik= (=C-c n c n=,
 keywords =slownik=), holding two terms in the shape of
 function_helper.org, /p — Glossary/ -- one with =:ALIASES:= and tags,
@@ -666,7 +666,7 @@ as one of the terms. Komunizmu socialism
       followed by "— Notatki pojęć"; opened, header "Notatka (pks) — ...".
 - [X] =e= in the window, add a sentence, =C-x C-s=: the glossary note
       carries it (open it with =C-c n f f=); it is not narrowed there.
-- [ ] =C-c n , ,=, search =my/glossary-label=: change the three labels to
+- [X] =C-c n , ,=, search =my/glossary-label=: change the three labels to
       English, Apply: the groups and headers follow at the next =C-c i=,
       the terms are all still found.  Set them back.  =C-c n , m=, turn
       =my/glossary-mode= off: no =C-c i=, no =p=; on: both back.
