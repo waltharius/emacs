@@ -5,17 +5,23 @@
 ;;; Commentary:
 
 ;; 451-glossary.el reads the terms of the glossary note (keyword
-;; `slownik') and the concept notes (keyword `pojęcie'), offers them in
-;; one prompt grouped by source, and shows the one chosen in a side
-;; window.  These tests write a small glossary and two concept notes in
+;; `słownik') and the concept notes (keyword `pojęcie'), offers them in
+;; one prompt grouped by source, shows the one chosen in a side window,
+;; and adds a term or a sense through a capture.  These tests write a small glossary and two concept notes in
 ;; a temporary notes folder and check: what is read from them (titles,
 ;; aliases, tags, the first sentence of the definition), the
 ;; candidates (unique, grouped, annotated), the word at point and its
 ;; shortening, an exact term or alias shown with no prompt, the window
 ;; (narrowed to the entry, read only, the source in its header, closed
 ;; with its buffer), editing through it, and the switch with its key and
-;; menu entry.  The prompt is answered by replacing `completing-read'
-;; (TESTING.org, rule 13).
+;; menu entry; adding: a new term filed at the end with its aliases and
+;; tags, after a last heading with no final newline too, a `%' kept
+;; literally, the hint in the capture's header line, a close name
+;; offered instead (206-similar-names.el), the first term making the
+;; glossary note, a sense filed under its term, a sense refused on a
+;; note.  The prompts are answered by replacing `completing-read',
+;; `read-string' and the like (TESTING.org, rule 13); the capture is
+;; Org's own, finished with `org-capture-finalize'.
 ;;
 ;;   emacs -Q --batch --eval '(package-initialize)' -l ert \
 ;;     -l tests/test-glossary.el -f ert-run-tests-batch-and-exit
@@ -29,7 +35,7 @@
 
 (load (expand-file-name "helper" (file-name-directory (or load-file-name buffer-file-name)))
       nil t)
-(my/test-load-modules "212-transient" "451-glossary")
+(my/test-load-modules "206-similar-names" "212-transient" "451-glossary")
 (require 'denote)
 
 (defvar denote-directory)
@@ -62,7 +68,7 @@ The glossary is in docu/, the notes in pks/; `glossary' names its file."
           (my-notes-dir notes)
           (denote-directory notes)
           (glossary (expand-file-name
-                     "docu/20260101T100000--slownik-pojec__docu_slownik.org" notes))
+                     "docu/20260101T100000--slownik-pojec__docu_słownik.org" notes))
           (inhibit-message t))
      (my/gl-test--write glossary my/gl-test-glossary)
      (my/gl-test--write
@@ -333,26 +339,162 @@ shown."
         (should (equal initial "fetyszyzmu towarowego"))
         (should-not (my/gl-test--window))))))
 
-(ert-deftest my/gl-test-command-not-found ()
-  "A term that is not there opens nothing and says so."
+(ert-deftest my/gl-test-command-empty-answer ()
+  "An empty answer opens nothing and adds nothing."
   (my/gl-test--with-notes
     (save-window-excursion
-      (let (said)
-        (cl-letf (((symbol-function 'completing-read) (lambda (&rest _) "habitus"))
-                  ((symbol-function 'message)
-                   (lambda (format &rest args) (setq said (apply #'format format args)))))
-          (my/gl-test--at-word "" (my/glossary-lookup)))
-        (should (equal said "Not in the glossary: habitus"))
-        (should-not (my/gl-test--window))))))
+      (cl-letf (((symbol-function 'completing-read) (lambda (&rest _) ""))
+                ((symbol-function 'read-string)
+                 (lambda (&rest _) (error "No question expected"))))
+        (my/gl-test--at-word "" (my/glossary-lookup)))
+      (should-not (my/gl-test--window)))))
 
-(ert-deftest my/gl-test-command-no-glossary ()
-  "Without a glossary and without concept notes the command says why."
+;; ============================================================
+;; ADDING
+;; ============================================================
+
+(defmacro my/gl-test--answering (answers &rest body)
+  "Run BODY with the prompts answered from ANSWERS, a plist:
+:term (completing-read), :aliases and :sense (read-string), :tags
+(completing-read-multiple, a list), :similar (y-or-n-p)."
+  (declare (indent 1))
+  `(let ((answers ,answers))
+     (cl-letf (((symbol-function 'completing-read)
+                (lambda (&rest _) (plist-get answers :term)))
+               ((symbol-function 'read-string)
+                (lambda (prompt &rest _)
+                  (if (string-match-p "sense" prompt)
+                      (plist-get answers :sense)
+                    (plist-get answers :aliases))))
+               ((symbol-function 'completing-read-multiple)
+                (lambda (&rest _) (plist-get answers :tags)))
+               ((symbol-function 'y-or-n-p)
+                (lambda (&rest _) (plist-get answers :similar))))
+       ,@body)))
+
+(defun my/gl-test--capture-buffer ()
+  "Return the capture buffer open now, or nil.
+Looked for, not taken as current: the command runs inside
+`with-temp-buffer' here, which makes the old buffer current again."
+  (seq-find (lambda (b) (buffer-local-value 'org-capture-mode b))
+            (buffer-list)))
+
+(defun my/gl-test--finish (text)
+  "Type TEXT into the open capture buffer, and file it."
+  (let ((buffer (my/gl-test--capture-buffer)))
+    (should buffer)
+    (with-current-buffer buffer
+      (insert text)
+      (org-capture-finalize))))
+
+(defun my/gl-test--file-text (file)
+  "Return the contents of FILE on disk."
+  (with-temp-buffer
+    (let ((coding-system-for-read 'utf-8))
+      (insert-file-contents file))
+    (buffer-string)))
+
+(ert-deftest my/gl-test-add-term ()
+  "Text that is no term becomes one: capitalised, its aliases in the
+drawer, its tags on the heading, the definition typed in the capture,
+filed at the end of the glossary and saved.  The capture's header line
+starts with the hint."
+  (my/gl-test--with-notes
+    (save-window-excursion
+      (my/gl-test--answering '(:term "habitus" :aliases "habit; nawyk"
+                               :tags ("socjologia" "Bourdieu teoria"))
+        (my/gl-test--at-word "" (my/glossary-lookup))
+        (should (string-prefix-p "Moimi słowami"
+                                 (substring-no-properties
+                                  (buffer-local-value 'header-line-format
+                                                      (my/gl-test--capture-buffer)))))
+        (my/gl-test--finish "System dyspozycji."))
+      (let ((text (my/gl-test--file-text glossary)))
+        (should (string-match-p
+                 (concat "^\\* Reifikacja\n\\* Habitus :socjologia:Bourdieu_teoria:\n"
+                         ":PROPERTIES:\n:ALIASES: habit; nawyk\n:END:\nSystem dyspozycji\\.")
+                 text)))
+      (should (my/gl-test--entry "Habitus" 'glossary)))))
+
+(ert-deftest my/gl-test-add-term-plain-and-percent ()
+  "No aliases, no tags: no drawer.  A `%' in the term is kept as typed.
+A glossary whose last heading has no final newline still gets the new
+term at the top level, not under that heading."
+  (my/gl-test--with-notes
+    (with-current-buffer (find-file-noselect glossary)
+      (goto-char (point-max))
+      (delete-char -1)
+      (save-buffer))
+    (save-window-excursion
+      (my/gl-test--answering '(:term "Zasada 80%" :aliases "" :tags nil)
+        (my/gl-test--at-word "" (my/glossary-lookup))
+        (my/gl-test--finish "Pareto."))
+      (should (string-match-p "^\\* Reifikacja\n\\* Zasada 80%\nPareto\\."
+                              (my/gl-test--file-text glossary))))))
+
+(ert-deftest my/gl-test-add-similar-offered ()
+  "A name close to a term offers the term; taken, it is shown, nothing added."
+  (skip-unless (bound-and-true-p my/similar-names-mode))
+  (my/gl-test--with-notes
+    (save-window-excursion
+      (my/gl-test--answering '(:term "Reifkacja" :similar t)
+        (my/gl-test--at-word "" (my/glossary-lookup)))
+      (should (my/gl-test--window))
+      (with-current-buffer my/glossary--buffer-name
+        (should (string-match-p "Reifikacja" (buffer-string))))
+      (should-not (string-match-p "Reifkacja" (my/gl-test--file-text glossary))))))
+
+(ert-deftest my/gl-test-add-first-term-makes-glossary ()
+  "With no glossary, the first term makes one in the documentation silo:
+the title of `my/glossary-new-title', the silo's keyword and the
+glossary's, the term in it."
   (let* ((notes (file-name-as-directory (make-temp-file "mypks-glossary-" t)))
          (my-notes-dir notes)
-         (denote-directory notes))
+         (denote-directory notes)
+         (inhibit-message t))
     (unwind-protect
-        (should-error (my/glossary-lookup) :type 'user-error)
+        (save-window-excursion
+          (my/gl-test--answering '(:term "habitus" :aliases "" :tags nil)
+            (my/gl-test--at-word "" (my/glossary-lookup))
+            (my/gl-test--finish "System dyspozycji."))
+          (let ((files (my/glossary-files)))
+            (should (= (length files) 1))
+            (should (string-prefix-p (expand-file-name "docu/" notes) (car files)))
+            (should (string-match-p "__docu_słownik\\.org\\'" (car files)))
+            (let ((text (my/gl-test--file-text (car files))))
+              (should (string-match-p "^#\\+title: +Słownik pojęć" text))
+              (should (string-match-p "^\\* Habitus\nSystem dyspozycji\\." text)))))
+      (dolist (b (buffer-list))
+        (let ((f (buffer-file-name b)))
+          (when (and f (string-prefix-p notes f))
+            (with-current-buffer b (set-buffer-modified-p nil))
+            (kill-buffer b))))
       (delete-directory notes t))))
+
+(ert-deftest my/gl-test-add-sense ()
+  "With C-u, the term chosen gets a sense: a subheading at the end of its
+subtree, before the next term."
+  (my/gl-test--with-notes
+    (save-window-excursion
+      (my/gl-test--answering '(:term "Alienacja (wyobcowanie, Entfremdung)"
+                               :sense "u Hegla")
+        (my/gl-test--at-word "" (my/glossary-lookup '(4)))
+        (my/gl-test--finish "Duch wyobcowany od siebie."))
+      (should (string-match-p
+               "Praca wyobcowana\\.\n\\*\\* u Hegla\nDuch wyobcowany od siebie\\.\n+\\* Wartość dodatkowa"
+               (my/gl-test--file-text glossary))))))
+
+(ert-deftest my/gl-test-add-sense-refused ()
+  "A sense is not added to a concept note, nor without a name."
+  (my/gl-test--with-notes
+    (save-window-excursion
+      (my/gl-test--answering '(:term "Alienacja" :sense "u Hegla")
+        (should-error (my/gl-test--at-word "" (my/glossary-lookup '(4)))
+                      :type 'user-error))
+      (my/gl-test--answering '(:term "Reifikacja" :sense "  ")
+        (should-error (my/gl-test--at-word "" (my/glossary-lookup '(4)))
+                      :type 'user-error))
+      (should-not (my/gl-test--capture-buffer)))))
 
 ;; ============================================================
 ;; SWITCH, KEY AND MENU

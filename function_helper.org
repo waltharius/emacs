@@ -683,11 +683,13 @@ Function: =denote-backlinks= (Denote package)
 :END:
 
 Looks up a term in the glossary and in the concept notes, and shows it
-in a side window on the right without leaving the text being written.
-Also =C-c i=, from any buffer.
+in a side window on the right without leaving the text being written;
+adds a term that is not there, or a new sense of one that is.  Also
+=C-c i=, from any buffer.
 
 *The glossary* is an Org note carrying the Denote keyword
-=my/glossary-keyword= (=slownik=), in the documentation silo.  It is
+=my/glossary-keyword= (=słownik=; Denote keeps the Polish letter, so
+=slownik= would be another keyword), in the documentation silo.  It is
 found by the keyword, not by a stored path: its title may change, and
 several notes with the keyword are read together.  One term is one
 top-level heading:
@@ -745,26 +747,57 @@ whole.  The header line names the source: "Słownik — Alienacja",
 | =e=               | makes the entry editable; =C-x C-s= saves it into the note, =C-x 0= closes |
 | =SPC=, =DEL=      | scroll (Emacs's own, in a read-only buffer)                    |
 
-A term not in the glossary is reported as missing; adding one from the
-prompt is the next step (BACKLOG.org, /Glossary/).
+*Adding a term.*  Text that is no term -- typed, or the word at point
+when nothing matches -- becomes a new one.  With Vertico, =RET= takes
+the highlighted candidate; when some candidates still match what was
+typed, =M-RET= (=vertico-exit-input=) submits the text itself.  Then:
+
+1. A term or alias of a close name is offered instead, one y/n
+   question ([[#similar-names][Similar names]], when loaded): a typo or a
+   missing Polish letter.  /y/ shows that term.
+2. The aliases are asked for (separated by =;=, =RET= for none), then
+   the tags (comma-separated, the tags of the glossary offered; blanks
+   become =_=).
+3. A capture opens beside the text, as the Ideas capture does: the
+   heading written (first letter capitalised), the =ALIASES= drawer
+   when there are aliases, point where the definition goes, the header
+   line starting with =my/glossary-definition-hint= ("Moimi słowami").
+   =C-c C-c= files it at the end of the glossary and saves it, the
+   window given back; =C-c C-k= drops it.
+
+With no glossary yet, the first term makes one in the documentation
+silo: titled =my/glossary-new-title= ("Słownik pojęć"), with the
+glossary's keyword and the silo's own (=docu=).
+
+*Adding a sense*: =C-u C-c i=, choose the term, name the sense (an
+author, a context: "u Hegla"); the capture is a subheading of the term,
+filed at the end of its subtree.  Refused on a concept note.
+
+The capture template is bound around the one call, not registered in
+=org-capture-templates=: it needs a term chosen here, and would be a
+dead entry of =C-c c=.  Text typed goes in through
+=my/org-capture-literal=, so a =%= stays as typed.
 
 Options (=C-c n , ,=, /Notes/ → /Glossary/):
 
 | Option                          | Default                  | Meaning                                         |
 |---------------------------------+--------------------------+-------------------------------------------------|
-| =my/glossary-keyword=           | =slownik=                | Denote keyword of the glossary note; changed, the old note is found only once its keywords are changed too |
+| =my/glossary-keyword=           | =słownik=                | Denote keyword of the glossary note; changed, the old note is found only once its keywords are changed too |
 | =my/glossary-concept-keywords=  | =("pojęcie" "pojecie")=  | keywords of concept notes offered beside it; empty: the glossary only |
 | =my/glossary-window-width=      | =0.4=                    | below 1 a fraction of the frame, else columns   |
 | =my/glossary-select-window=     | =t=                      | the window is selected; nil keeps point in the text (close with =M-x my/glossary-close=) |
 | =my/glossary-trim-letters=      | =2=                      | letters dropped from the word at point; 0 none  |
+| =my/glossary-new-title=         | =Słownik pojęć=          | title of the glossary made by the first term    |
+| =my/glossary-definition-hint=   | =Moimi słowami=          | reminder in the header line of a capture; not written into the note |
 | =my/glossary-label-glossary=    | =Słownik=                | the glossary's group and header                 |
 | =my/glossary-label-notes=       | =Notatki pojęć=          | the concept notes' group                        |
 | =my/glossary-label-note=        | =Notatka=                | one note's header, before its silo              |
 
-The switch =my/glossary-mode= (on by default; =C-c n , m=) adds =C-c i=
-and this entry; off, both go and a shown entry is closed.
+The switch =my/glossary-mode= (on by default; =C-c n , m=) adds =C-c i=,
+this entry and the hint of the capture's header line; off, they go and
+a shown entry is closed.
 
-Function: =my/glossary-lookup=, =my/glossary-close=, =my/glossary-edit= | Module: =modules/400-notes-extensions/451-glossary.el= | Tests: =tests/test-glossary.el=
+Function: =my/glossary-lookup=, =my/glossary-add=, =my/glossary-add-sense=, =my/glossary-close=, =my/glossary-edit= | Module: =modules/400-notes-extensions/451-glossary.el= | Tests: =tests/test-glossary.el=
 
 *** d — Dashboard
 :PROPERTIES:

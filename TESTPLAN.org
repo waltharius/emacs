@@ -645,6 +645,23 @@ first: on exit it still writes to the old places.
 - [ ] =M-x my/repo-docs-mode= off: the preview server stops and Export
       has no =r=; on again: =r= back.
 
+** R88. Glossary: adding a term or a sense [0/6]
+- [ ] In a note, a word not in the glossary under the cursor ("habitusu"),
+      =C-c i=, edit the text to "habitus", =M-RET= if a candidate is
+      still highlighted: asked for aliases, then tags (the glossary's
+      offered); a capture opens to the right, header line "Moimi
+      słowami -- ...", point under the heading.
+- [ ] Write a definition, =C-c C-c=: back in the note, cursor where it
+      was; the glossary has the term at its end, saved (=git status= in
+      the notes after auto-commit, or =C-c n f f= the glossary).
+- [ ] =C-c i=, "Komunism": asked whether "Komunizm" is meant; /y/ shows
+      it, nothing added.
+- [ ] =C-u C-c i=, choose a term, "u Marksa": a capture; =C-c C-c=: a
+      subheading at the end of that term, before the next term.
+- [ ] =C-u C-c i= on a concept note: "A sense is added to a term of the
+      glossary"; no capture.  =C-c C-k= in a capture: nothing added.
+- [ ] =C-c c=: no glossary template in the menu.
+
 ** R87. A % in a capture [0/2]
 - [ ] =<f8>=, a task "Przeczytać 50% rozdziału": the task in the
       planner reads so, with no backslash.

@@ -73,8 +73,27 @@
 ;; it and e makes it editable; an edit is an edit of the note, saved
 ;; with C-x C-s (an indirect buffer saves through its base buffer).
 ;;
-;; Adding a term that is not there comes in a later version: for now
-;; the lookup says it is missing.
+;; ADDING.  The same key adds what is not there.  Text typed that is
+;; no term -- with Vertico, M-RET submits it when some candidates still
+;; match -- is first compared with the terms and aliases by
+;; 206-similar-names.el, when loaded: a typo or a missing Polish letter
+;; offers the existing term instead.  Otherwise the aliases and tags are
+;; asked for in the minibuffer and a capture opens beside the text, as
+;; the Ideas capture does (`my/org-capture-beside', 000-core.el), the
+;; heading written, point where the definition goes, the header line
+;; reminding `my/glossary-definition-hint'.  C-c C-c files it at the end
+;; of the glossary and gives the window back; C-c C-k drops it.  With no
+;; glossary yet, the first term makes one in the documentation silo,
+;; titled `my/glossary-new-title'.
+;;
+;; With C-u, the term chosen gets a new sense: a capture of a
+;; subheading of it ("u Marksa"), filed at the end of its subtree.
+;;
+;; The template is bound around the one call, not registered in
+;; `org-capture-templates': it makes sense only with a term chosen
+;; here, and would be a dead entry of the C-c c menu.  Org keeps what it
+;; needs of the template in the capture buffer, so the binding may end
+;; before C-c C-c.
 
 ;;; Code:
 
@@ -90,6 +109,13 @@
 (declare-function denote-retrieve-title-or-filename "denote" (file type))
 (declare-function denote-filetype-heuristics "denote" (file))
 (declare-function org-fold-show-subtree "org-fold" ())
+(declare-function org-capture-get "org-capture" (prop &optional local))
+(declare-function my/similar-names-ask "206-similar-names" (name candidates &optional what))
+
+;; `denote-directory' is bound with `let' when the first glossary is
+;; made; declared here so that the binding is dynamic (test-declarations).
+(defvar denote-directory)
+(defvar org-capture-templates)
 
 ;; ============================================================
 ;; OPTIONS
@@ -100,10 +126,12 @@
   :tag "Glossary"
   :group 'mypks-notes)
 
-(defcustom my/glossary-keyword "slownik"
+(defcustom my/glossary-keyword "słownik"
   "Denote keyword that marks a note as the glossary.
-Matched against the keywords of the file name.  Every Org note that
-carries it is read; the documentation silo is where a new one is made.
+Matched against the keywords of the file name, as Denote writes them:
+it keeps Polish letters, so \"słownik\" and \"slownik\" are two
+keywords.  Every Org note that carries it is read; a new one, made by
+the first term added, is made in the documentation silo with it.
 
 Changing it does not rename anything: a glossary carrying the old
 keyword is no longer found until its keywords are changed too
@@ -151,6 +179,18 @@ is never shortened."
 
 (defcustom my/glossary-label-notes "Notatki pojęć"
   "Label of the group of concept notes in the lookup."
+  :type 'string
+  :group 'my/glossary)
+
+(defcustom my/glossary-new-title "Słownik pojęć"
+  "Title of the glossary note made by the first term added.
+Only when no note carries `my/glossary-keyword' yet."
+  :type 'string
+  :group 'my/glossary)
+
+(defcustom my/glossary-definition-hint "Moimi słowami"
+  "Reminder shown in the header line of the capture of a term or a sense.
+Where the definition is written; nothing of it goes into the note."
   :type 'string
   :group 'my/glossary)
 
@@ -527,7 +567,7 @@ Point returns to the window that was selected before."
                              "editing · C-x C-s save · C-x 0 close")))
 
 ;; ============================================================
-;; THE COMMAND
+;; THE PROMPT
 ;; ============================================================
 
 (defvar my/glossary-history nil
@@ -548,43 +588,189 @@ Return the entry chosen, or the text typed when it is none."
         (my/glossary-find-exact answer entries)
         (string-trim answer))))
 
-(defun my/glossary--not-found (text)
-  "Say that TEXT is not in the glossary."
-  (unless (string-empty-p text)
-    (message "Not in the glossary: %s" text)))
+;; ============================================================
+;; ADDING A TERM OR A SENSE
+;; ============================================================
 
-(defun my/glossary-lookup ()
-  "Look up a term in the glossary and the concept notes, shown on the right.
+(defconst my/glossary--capture-key "G"
+  "Key of the capture template, bound only around `my/glossary--capture'.")
+
+(defvar my/glossary--capture-place nil
+  "Where the next capture goes: (FILE . POSITION), POSITION nil for the end.
+Set by `my/glossary--capture' just before Org reads it.")
+
+(defun my/glossary--capture-target ()
+  "Move to where `my/glossary--capture-place' says, for org-capture.
+At the end of the file, a final newline is added when missing, so that
+point is not on the last heading: Org would file the new term as its
+child."
+  (pcase-let ((`(,file . ,pos) my/glossary--capture-place))
+    (set-buffer (find-file-noselect file))
+    (widen)
+    (if pos
+        (goto-char pos)
+      (goto-char (point-max))
+      (unless (bolp) (insert "\n")))))
+
+(defun my/glossary--capture (file pos template)
+  "Capture TEMPLATE into FILE, under the heading at POS or at the end.
+Beside the selected window, through `my/org-capture-beside'."
+  (require 'org-capture)
+  (setq my/glossary--capture-place (cons file pos))
+  (let ((org-capture-templates
+         `((,my/glossary--capture-key "Glossary" entry
+            (function my/glossary--capture-target)
+            ,template
+            :my/glossary t))))
+    (my/org-capture-beside my/glossary--capture-key)))
+
+(defun my/glossary--capture-hint ()
+  "Show `my/glossary-definition-hint' in the header line of a glossary capture.
+Runs from `org-capture-mode-hook' while `my/glossary-mode' is on; other
+captures are left alone."
+  (when (and (fboundp 'org-capture-get)
+             (org-capture-get :my/glossary)
+             (not (string-empty-p my/glossary-definition-hint)))
+    (setq-local header-line-format
+                (concat (string-replace "%" "%%" my/glossary-definition-hint)
+                        " -- "
+                        (if (stringp header-line-format) header-line-format "")))))
+
+(defun my/glossary--new-file ()
+  "Make the glossary note in the documentation silo and return its file.
+Titled `my/glossary-new-title', with `my/glossary-keyword' and the
+silo's own keyword when it has one.  Made through Denote, the windows
+kept as they were."
+  (unless (require 'denote nil t)
+    (user-error "Denote is not available: the glossary cannot be made"))
+  (let* ((silo (and (fboundp 'my/silo-by-role) (my/silo-by-role 'docs)))
+         (silo-keyword (and silo (my/silo-get silo :keyword)))
+         (denote-directory (my/silo-dir-by-role 'docs))
+         (keywords (delete-dups (delq nil (list silo-keyword my/glossary-keyword)))))
+    (make-directory denote-directory t)
+    (let ((file (save-window-excursion
+                  (denote my/glossary-new-title keywords))))
+      ;; Saved here: Denote leaves a new note unsaved unless
+      ;; `denote-save-buffers' says otherwise.  The file is what `denote'
+      ;; returns; `denote-last-path' is set only by `denote-org-capture'.
+      (with-current-buffer (find-file-noselect file)
+        (save-buffer))
+      (message "Glossary made: %s" (abbreviate-file-name file))
+      file)))
+
+(defun my/glossary--names (entries)
+  "Return the titles and aliases of ENTRIES."
+  (mapcan (lambda (entry)
+            (cons (plist-get entry :title) (copy-sequence (plist-get entry :aliases))))
+          entries))
+
+(defun my/glossary--entry-named (name entries)
+  "Return the first of ENTRIES whose title or an alias is NAME."
+  (seq-find (lambda (entry)
+              (member name (cons (plist-get entry :title) (plist-get entry :aliases))))
+            entries))
+
+(defun my/glossary--tag (text)
+  "Return TEXT as an Org tag: blanks and other characters Org refuses become _."
+  (replace-regexp-in-string "[^[:alnum:]_@#%]+" "_" (string-trim text)))
+
+(defun my/glossary--read-tags (entries)
+  "Read tags for a new term, offering those ENTRIES already use."
+  (let ((used (delete-dups (mapcan (lambda (e) (copy-sequence (plist-get e :tags)))
+                                   entries))))
+    (seq-remove #'string-empty-p
+                (mapcar #'my/glossary--tag
+                        (completing-read-multiple
+                         "Tags, comma-separated (RET for none): " used)))))
+
+(defun my/glossary-term-template (term aliases tags)
+  "Return the capture template of a new TERM with ALIASES and TAGS.
+Every text goes in literally (`my/org-capture-literal'): a `%' in a
+term must not start an Org escape.  No drawer when there are no
+aliases; point goes where the definition is written."
+  (concat "* " (my/org-capture-literal term)
+          (when tags
+            (concat " :" (my/org-capture-literal (string-join tags ":")) ":"))
+          "\n"
+          (when aliases
+            (concat ":PROPERTIES:\n:ALIASES: "
+                    (my/org-capture-literal (string-join aliases "; "))
+                    "\n:END:\n"))
+          "%?"))
+
+(defun my/glossary-add (text entries)
+  "Add TEXT as a new term of the glossary; ENTRIES are those there now.
+A term or alias of a close name is offered first (206-similar-names.el,
+when loaded); taken, it is shown instead.  Otherwise the aliases and
+tags are asked for and a capture opens beside the text."
+  (let* ((similar (and (fboundp 'my/similar-names-ask)
+                       (my/similar-names-ask text (my/glossary--names entries) "term")))
+         (existing (and similar (my/glossary--entry-named similar entries))))
+    (if existing
+        (my/glossary-show existing)
+      (let* ((term (concat (upcase (substring text 0 1)) (substring text 1)))
+             (aliases (my/glossary-split-aliases
+                       (read-string (format "New term \"%s\" -- aliases, separated by ; (RET for none): "
+                                            term))))
+             (tags (my/glossary--read-tags entries))
+             (file (or (car (my/glossary-files)) (my/glossary--new-file))))
+        (my/glossary--capture file nil (my/glossary-term-template term aliases tags))))))
+
+(defun my/glossary-add-sense (entry)
+  "Capture a new sense of the glossary term ENTRY, as a subheading of it.
+The sense's heading (an author, a context) is asked for first."
+  (unless (eq (plist-get entry :source) 'glossary)
+    (user-error "A sense is added to a term of the glossary; \"%s\" is a note"
+                (plist-get entry :title)))
+  (let ((sense (string-trim
+                (read-string (format "New sense of \"%s\" (author, context): "
+                                     (plist-get entry :title))))))
+    (when (string-empty-p sense)
+      (user-error "No sense named: nothing added"))
+    (my/glossary--capture (plist-get entry :file) (plist-get entry :pos)
+                          (concat "* " (my/org-capture-literal sense) "\n%?"))))
+
+;; ============================================================
+;; THE COMMAND
+;; ============================================================
+
+(defun my/glossary-lookup (&optional sense)
+  "Look up a term in the glossary and the concept notes, or add one.
 Starts from the selected text or the word at point (shortened by
 `my/glossary-trim-letters' letters); when it is exactly a term or an
-alias of one entry, that entry is shown with no prompt.  The candidates
-are grouped by source: the glossary, the concept notes."
-  (interactive)
-  (let ((entries (my/glossary-entries)))
-    (unless entries
-      (user-error "No glossary yet: no note carries the keyword `%s'"
-                  my/glossary-keyword))
-    (let* ((at-point (my/glossary--text-at-point))
-           (exact (and at-point (my/glossary-find-exact (car at-point) entries)))
-           (choice (or exact
-                       (my/glossary--read
-                        entries
-                        (when at-point
-                          (if (cdr at-point)
-                              (car at-point)
-                            (my/glossary-trim-word (car at-point))))))))
-      (if (stringp choice)
-          (my/glossary--not-found choice)
-        (deactivate-mark)
-        (my/glossary-show choice)))))
+alias of one entry, that entry is taken with no prompt.  The candidates
+are grouped by source: the glossary, the concept notes.
+
+An entry chosen is shown on the right.  Text that is no entry becomes a
+new term (`my/glossary-add').  With prefix argument SENSE, the term
+chosen gets a new sense instead (`my/glossary-add-sense')."
+  (interactive "P")
+  (let* ((entries (my/glossary-entries))
+         (at-point (my/glossary--text-at-point))
+         (exact (and at-point (my/glossary-find-exact (car at-point) entries)))
+         (choice (or exact
+                     (my/glossary--read
+                      entries
+                      (when at-point
+                        (if (cdr at-point)
+                            (car at-point)
+                          (my/glossary-trim-word (car at-point))))))))
+    (deactivate-mark)
+    (cond
+     ((stringp choice)
+      (unless (string-empty-p choice)
+        (my/glossary-add choice entries)))
+     (sense (my/glossary-add-sense choice))
+     (t (my/glossary-show choice)))))
 
 ;; ============================================================
 ;; ON AND OFF
 ;; ============================================================
 ;; `my/glossary-mode' is this module's switch (module contract, rule
-;; 12).  On: C-c i and the Find menu's p.  Off: neither, and an entry
-;; still shown is closed; the commands remain for M-x and the glossary
-;; note stays as it is.  The entry is appended after b of the Find
+;; 12).  On: C-c i, the Find menu's p, and the hint in the header line
+;; of a glossary capture.  Off: none of them, and an entry still shown
+;; is closed; the commands remain for M-x and the glossary note stays as
+;; it is.  The entry is appended after b of the Find
 ;; column, a key of 212-transient.el itself, so it does not depend on
 ;; another optional module.
 
@@ -598,13 +784,16 @@ are grouped by source: the glossary, the concept notes."
 
 (define-minor-mode my/glossary-mode
   "The glossary as a module, switched on and off.
-On: C-c i and p in the Find menu (C-c n f).  Off: neither, and an
-entry still shown is closed; the commands remain for M-x.  Customize
+On: C-c i and p in the Find menu (C-c n f), and the hint in the
+header line of a glossary capture.  Off: none of them, and an entry
+still shown is closed; the commands remain for M-x.  Customize
 saves the position in this machine's settings."
   :global t
   :init-value t
   :group 'my/glossary
-  (unless my/glossary-mode
+  (if my/glossary-mode
+      (add-hook 'org-capture-mode-hook #'my/glossary--capture-hint)
+    (remove-hook 'org-capture-mode-hook #'my/glossary--capture-hint)
     (my/glossary-close))
   (my/module-keys my/glossary-mode my/glossary--keys)
   (with-eval-after-load '212-transient

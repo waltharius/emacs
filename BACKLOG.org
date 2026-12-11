@@ -1125,7 +1125,9 @@ looks up or adds (=C-c i=, =C-c n f p=); every label an option.
 *Done 2026-12-12a*: 451-glossary.el, the lookup and the side window
 (function_helper.org, /p — Glossary/).
 
-** TODO Adding a term from the lookup
+** DONE Adding a term from the lookup
+Done 2026-12-12c (function_helper.org, /p — Glossary/).
+
 The second half of the one key: text typed that is no term opens a
 capture beside the text, as the Ideas capture does
 (=my/org-capture-beside=), the term filled in, aliases and tags asked
