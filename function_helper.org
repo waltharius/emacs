@@ -2561,12 +2561,12 @@ Every other entry is inserted before =q= by the module it opens, with
 =my/transient-insert=, so a module that is absent or turned off takes
 its entry with it and leaves the rest of the column in place:
 
-| Key | Contributed by |
-|-----+----------------|
-| =z= Bibliography | =417-bibliography.el= |
-| =r= Readwise | =424-readwise.el= |
-| =i= Inbox | =425-inbox-review.el= |
-| =m= Markdown | =440-markdown.el= |
+| Key               | Contributed by         |
+|-------------------+------------------------|
+| =z= Bibliography    | =417-bibliography.el=    |
+| =r= Readwise        | =424-readwise.el=        |
+| =i= Inbox           | =425-inbox-review.el=    |
+| =m= Markdown        | =440-markdown.el=        |
 | =o= Obsidian import | =442-obsidian-import.el= |
 
 Quit is the anchor because no module owns it.  Until 2026-10-16 the
@@ -2809,13 +2809,13 @@ loads (via =transient-append-suffix=). Five note types, each saved in
 
 Module: =modules/400-notes-extensions/419-philosophy-notes.el=
 
-| Key | Note type  | Command                        | Denote keyword |
-|-----+------------+--------------------------------+----------------|
-| l   | Literature | =my/philosophy-note-literatura= | =literatura=   |
-| p   | Concept    | =my/philosophy-note-pojecie=    | =pojęcie=      |
-| m   | Thinker    | =my/philosophy-note-mysliciel=  | =myśliciel=    |
-| b   | Problem    | =my/philosophy-note-problem=    | =problem=      |
-| i   | Map / MOC  | =my/philosophy-note-mapa=       | =mapa=         |
+| Key | Note type  | Command                       | Denote keyword |
+|-----+------------+-------------------------------+----------------|
+| l   | Literature | =my/philosophy-note-literatura= | =literatura=     |
+| p   | Concept    | =my/philosophy-note-pojecie=    | =pojęcie=        |
+| m   | Thinker    | =my/philosophy-note-mysliciel=  | =myśliciel=      |
+| b   | Problem    | =my/philosophy-note-problem=    | =problem=        |
+| i   | Map / MOC  | =my/philosophy-note-mapa=       | =mapa=           |
 
 Each command writes a scaffold of empty headings, so the note starts
 with the questions its type is supposed to answer rather than with a
@@ -5158,21 +5158,21 @@ citar's, citar-denote's or 417-bibliography's, so the menu works with a
 .bib from any program; Zotero's own part is the attachments folder
 ([[#zotero-attachments][Zotero's attachments folder]]).
 
-| Key | Function                    | Description                              |
-|-----+------------------------------+-------------------------------------------|
-| n   | =citar-create-note=         | New note from a Zotero reference ([[#bibliographic-note-front-matter][front matter]]) |
-| o   | =citar-denote-open-note=    | Open existing bibliographic note         |
+| Key | Function                     | Description                                                              |
+|-----+------------------------------+--------------------------------------------------------------------------|
+| n   | =citar-create-note=            | New note from a Zotero reference ([[#bibliographic-note-front-matter][front matter]])                          |
+| o   | =citar-denote-open-note=       | Open existing bibliographic note                                         |
 | a   | =my/zotero-annotations-insert= | Zotero's annotations of the PDF/EPUB into the note, chosen or all (417d) |
-| f   | =my/open-bib-pdf-right=     | Open PDF for current note (right split)  |
-| e   | =citar-open-entry=          | Open BibTeX entry in refs.bib            |
-| u   | =citar-open-links=          | Open URL or DOI in browser               |
-| i   | =citar-insert-citation=     | Insert in-text citation [cite:@key]      |
-| R   | =my/insert-full-reference=  | Insert the full reference, export style  |
-| S   | =my/insert-short-reference= | Insert a short reference: Author, Title (Year) |
-| c   | =my/cite-check-keys=        | Keys used in notes but absent from refs.bib |
-| C   | =my/cite-rename-key=        | Rename a citation key across the notes   |
-| ?   | =my/csl-check-setup=        | Report whether CSL export is ready       |
-| ,   | =my/bibliography-settings=  | Settings: .bib files, CSL, Zotero folder |
+| f   | =my/open-bib-pdf-right=        | Open PDF for current note (right split)                                  |
+| e   | =citar-open-entry=             | Open BibTeX entry in refs.bib                                            |
+| u   | =citar-open-links=             | Open URL or DOI in browser                                               |
+| i   | =citar-insert-citation=        | Insert in-text citation [cite:@key]                                      |
+| R   | =my/insert-full-reference=     | Insert the full reference, export style                                  |
+| S   | =my/insert-short-reference=    | Insert a short reference: Author, Title (Year)                           |
+| c   | =my/cite-check-keys=           | Keys used in notes but absent from refs.bib                              |
+| C   | =my/cite-rename-key=           | Rename a citation key across the notes                                   |
+| ?   | =my/csl-check-setup=           | Report whether CSL export is ready                                       |
+| ,   | =my/bibliography-settings=     | Settings: .bib files, CSL, Zotero folder                                 |
 
 ** ? — Check CSL export setup
 
