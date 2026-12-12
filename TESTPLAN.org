@@ -645,7 +645,7 @@ first: on exit it still writes to the old places.
 - [ ] =M-x my/repo-docs-mode= off: the preview server stops and Export
       has no =r=; on again: =r= back.
 
-** R88. Glossary: adding a term or a sense [4/6]
+** R88. Glossary: adding a term or a sense [3/7]
 - [X] In a note, a word not in the glossary under the cursor ("habitusu"),
       =C-c i=, edit the text to "habitus", =M-RET= if a candidate is
       still highlighted: asked for aliases, then tags (the glossary's
@@ -654,12 +654,18 @@ first: on exit it still writes to the old places.
 - [X] Write a definition, =C-c C-c=: back in the note, cursor where it
       was; the glossary has the term at its end, saved (=git status= in
       the notes after auto-commit, or =C-c n f f= the glossary).
-- [X] =C-c i=, "Komunism": asked whether "Komunizm" is meant; /y/ shows
-      it, nothing added.i
-- [ ] =C-u C-c i=, choose a term, "u Marksa": a capture; =C-c C-c=: a
-      subheading at the end of that term, before the next term.
-- [ ] =C-u C-c i= on a concept note: "A sense is added to a term of the
-      glossary"; no capture.  =C-c C-k= in a capture: nothing added.
+- [ ] =C-c i= with point on no word (an empty line), type the whole word
+      "Komunism", RET: asked whether "Komunizm" is meant; /y/ shows it,
+      nothing added.  (On the word itself the prompt starts shortened,
+      "Komuni", which already finds "Komunizm": no question, by design.)
+- [ ] =C-u C-c i= with point on no word: the prompt reads "Add a sense to
+      term:", lists only the glossary's terms (no "Notatki pojęć"), and
+      RET on text matching none ("u Marksa") does not accept it.
+- [ ] Choose a term there, then "u Marksa" at "New sense of ...": a
+      capture; =C-c C-c=: a subheading at the end of that term, before
+      the next term.  With point on a term's name or alias, =C-u C-c i=
+      goes straight to "New sense of ...".
+- [ ] =C-c C-k= in a capture: nothing added to the glossary.
 - [X] =C-c c=: no glossary template in the menu.
 
 ** R87. A % in a capture [2/2]

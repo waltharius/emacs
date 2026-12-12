@@ -18,8 +18,9 @@
 ;; tags, after a last heading with no final newline too, a `%' kept
 ;; literally, the hint in the capture's header line, a close name
 ;; offered instead (206-similar-names.el), the first term making the
-;; glossary note, a sense filed under its term, a sense refused on a
-;; note.  The prompts are answered by replacing `completing-read',
+;; glossary note, a sense filed under its term (C-u: the glossary's
+;; terms only, a match required, a term at point taken, nothing typed
+;; ever a new term), a sense refused on a note.  The prompts are answered by replacing `completing-read',
 ;; `read-string' and the like (TESTING.org, rule 13); the capture is
 ;; Org's own, finished with `org-capture-finalize'.
 ;;
@@ -489,17 +490,66 @@ subtree, before the next term."
                "Praca wyobcowana\\.\n\\*\\* u Hegla\nDuch wyobcowany od siebie\\.\n+\\* Wartość dodatkowa"
                (my/gl-test--file-text glossary))))))
 
-(ert-deftest my/gl-test-add-sense-refused ()
-  "A sense is not added to a concept note, nor without a name."
+(ert-deftest my/gl-test-sense-prompt-terms-only ()
+  "With C-u the prompt offers only the glossary's terms, requires a match,
+and says what it is for; the concept notes are not among the candidates."
   (my/gl-test--with-notes
     (save-window-excursion
-      (my/gl-test--answering '(:term "Alienacja" :sense "u Hegla")
+      (let (prompt candidates required)
+        (cl-letf (((symbol-function 'completing-read)
+                   (lambda (p table &optional _pred req &rest _)
+                     (setq prompt p
+                           required req
+                           candidates (all-completions "" table))
+                     "Reifikacja"))
+                  ((symbol-function 'read-string) (lambda (&rest _) "u Lukácsa")))
+          (my/gl-test--at-word "" (my/glossary-lookup '(4))))
+        (should (equal prompt "Add a sense to term: "))
+        (should required)
+        (should (= (length candidates) 3))
+        (should-not (seq-find (lambda (c) (string-match-p "Notatki" c)) candidates))
+        (my/gl-test--finish "Uprzedmiotowienie.")
+        (should (string-match-p "^\\* Reifikacja\n+\\*\\* u Lukácsa\nUprzedmiotowienie\\."
+                                (my/gl-test--file-text glossary)))))))
+
+(ert-deftest my/gl-test-sense-never-adds-term ()
+  "With C-u, text that is no term adds nothing: no capture, no new term.
+Until 2026-12-12e \"u Marksa\" typed there became a term of its own."
+  (my/gl-test--with-notes
+    (save-window-excursion
+      (my/gl-test--answering '(:term "u Marksa" :sense "u Marksa")
         (should-error (my/gl-test--at-word "" (my/glossary-lookup '(4)))
                       :type 'user-error))
+      (should-not (my/gl-test--capture-buffer))
+      (should-not (string-match-p "u Marksa\n\\'" (my/gl-test--file-text glossary)))
+      (should (equal (my/gl-test--file-text glossary) my/gl-test-glossary)))))
+
+(ert-deftest my/gl-test-sense-term-at-point ()
+  "With C-u and a term's alias at point, that term is taken with no prompt."
+  (my/gl-test--with-notes
+    (save-window-excursion
+      (cl-letf (((symbol-function 'completing-read)
+                 (lambda (&rest _) (error "No prompt expected")))
+                ((symbol-function 'read-string) (lambda (&rest _) "u Hegla")))
+        (my/gl-test--at-word "Entfremdung" (my/glossary-lookup '(4))))
+      (my/gl-test--finish "Duch.")
+      (should (string-match-p "Praca wyobcowana\\.\n+\\*\\* u Hegla\nDuch\\."
+                              (my/gl-test--file-text glossary))))))
+
+(ert-deftest my/gl-test-add-sense-refused ()
+  "A sense is not added to a concept note, nor without a name; with no
+term in the glossary, C-u says so."
+  (my/gl-test--with-notes
+    (save-window-excursion
+      (should-error (my/glossary-add-sense (my/gl-test--entry "Alienacja" 'note))
+                    :type 'user-error)
       (my/gl-test--answering '(:term "Reifikacja" :sense "  ")
         (should-error (my/gl-test--at-word "" (my/glossary-lookup '(4)))
                       :type 'user-error))
-      (should-not (my/gl-test--capture-buffer)))))
+      (should-not (my/gl-test--capture-buffer))
+      (let ((my/glossary-keyword "nothing-has-it"))
+        (should-error (my/gl-test--at-word "" (my/glossary-lookup '(4)))
+                      :type 'user-error)))))
 
 ;; ============================================================
 ;; SWITCH, KEY AND MENU

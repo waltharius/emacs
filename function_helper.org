@@ -769,9 +769,14 @@ With no glossary yet, the first term makes one in the documentation
 silo: titled =my/glossary-new-title= ("Słownik pojęć"), with the
 glossary's keyword and the silo's own (=docu=).
 
-*Adding a sense*: =C-u C-c i=, choose the term, name the sense (an
-author, a context: "u Hegla"); the capture is a subheading of the term,
-filed at the end of its subtree.  Refused on a concept note.
+*Adding a sense*: =C-u C-c i=.  The prompt, "Add a sense to term:",
+offers only the glossary's terms -- no concept notes -- and accepts
+nothing else, so a sense's name typed there by mistake adds nothing.
+With point on a term's name or alias the term is taken at once.  Then
+the sense is named (an author, a context: "u Hegla"); the capture is a
+subheading of the term, filed at the end of its subtree.  The text of
+the note being written is not copied: the definition is typed into the
+capture.
 
 The capture template is bound around the one call, not registered in
 =org-capture-templates=: it needs a term chosen here, and would be a

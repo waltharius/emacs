@@ -86,8 +86,11 @@
 ;; glossary yet, the first term makes one in the documentation silo,
 ;; titled `my/glossary-new-title'.
 ;;
-;; With C-u, the term chosen gets a new sense: a capture of a
-;; subheading of it ("u Marksa"), filed at the end of its subtree.
+;; With C-u, a new sense of a term: the prompt offers only the
+;; glossary's terms and accepts nothing else, then the sense is named
+;; ("u Marksa"), and the capture is a subheading of the term, filed at
+;; the end of its subtree.  Until 2026-12-12e the C-u prompt was the
+;; lookup's own, and a sense's name typed into it made a new term.
 ;;
 ;; The template is bound around the one call, not registered in
 ;; `org-capture-templates': it makes sense only with a term chosen
@@ -573,17 +576,19 @@ Point returns to the window that was selected before."
 (defvar my/glossary-history nil
   "Terms looked up before, for the prompt's history.")
 
-(defun my/glossary--read (entries initial)
+(defun my/glossary--read (entries initial &optional prompt require-match)
   "Read a term among ENTRIES, starting from INITIAL.
-Return the entry chosen, or the text typed when it is none."
+PROMPT replaces \"Term: \"; with REQUIRE-MATCH only a candidate is
+accepted.  Return the entry chosen, or the text typed when it is none
+\(with REQUIRE-MATCH, only an empty answer)."
   (let* ((table (my/glossary-candidates entries))
          (candidates (let (list)
                        (maphash (lambda (text _) (push text list)) table)
                        (nreverse list)))
          (completion-ignore-case t)
-         (answer (completing-read "Term: "
+         (answer (completing-read (or prompt "Term: ")
                                   (my/glossary--completion-table table candidates)
-                                  nil nil initial 'my/glossary-history)))
+                                  nil require-match initial 'my/glossary-history)))
     (or (gethash answer table)
         (my/glossary-find-exact answer entries)
         (string-trim answer))))
@@ -734,6 +739,14 @@ The sense's heading (an author, a context) is asked for first."
 ;; THE COMMAND
 ;; ============================================================
 
+(defun my/glossary--initial (at-point)
+  "Return the starting input for AT-POINT, a value of `my/glossary--text-at-point'.
+A selected text whole, a word shortened by `my/glossary-trim-word'."
+  (when at-point
+    (if (cdr at-point)
+        (car at-point)
+      (my/glossary-trim-word (car at-point)))))
+
 (defun my/glossary-lookup (&optional sense)
   "Look up a term in the glossary and the concept notes, or add one.
 Starts from the selected text or the word at point (shortened by
@@ -742,26 +755,34 @@ alias of one entry, that entry is taken with no prompt.  The candidates
 are grouped by source: the glossary, the concept notes.
 
 An entry chosen is shown on the right.  Text that is no entry becomes a
-new term (`my/glossary-add').  With prefix argument SENSE, the term
-chosen gets a new sense instead (`my/glossary-add-sense')."
+new term (`my/glossary-add').
+
+With prefix argument SENSE, a new sense is added to a term instead
+\(`my/glossary-add-sense'): only the glossary's terms are offered, one
+of them must be chosen, and then the sense is named.  Nothing typed
+there ever becomes a new term."
   (interactive "P")
   (let* ((entries (my/glossary-entries))
-         (at-point (my/glossary--text-at-point))
-         (exact (and at-point (my/glossary-find-exact (car at-point) entries)))
-         (choice (or exact
-                     (my/glossary--read
-                      entries
-                      (when at-point
-                        (if (cdr at-point)
-                            (car at-point)
-                          (my/glossary-trim-word (car at-point))))))))
-    (deactivate-mark)
-    (cond
-     ((stringp choice)
-      (unless (string-empty-p choice)
-        (my/glossary-add choice entries)))
-     (sense (my/glossary-add-sense choice))
-     (t (my/glossary-show choice)))))
+         (pool (if sense
+                   (seq-filter (lambda (e) (eq (plist-get e :source) 'glossary))
+                               entries)
+                 entries))
+         (at-point (my/glossary--text-at-point)))
+    (when (and sense (null pool))
+      (user-error "The glossary has no term yet: add one with C-c i first"))
+    (let ((choice (or (and at-point (my/glossary-find-exact (car at-point) pool))
+                      (my/glossary--read pool (my/glossary--initial at-point)
+                                         (and sense "Add a sense to term: ")
+                                         sense))))
+      (deactivate-mark)
+      (cond
+       ((and sense (stringp choice))
+        (user-error "No term chosen: nothing added"))
+       (sense (my/glossary-add-sense choice))
+       ((stringp choice)
+        (unless (string-empty-p choice)
+          (my/glossary-add choice entries)))
+       (t (my/glossary-show choice))))))
 
 ;; ============================================================
 ;; ON AND OFF
