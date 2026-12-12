@@ -687,6 +687,43 @@ in a side window on the right without leaving the text being written;
 adds a term that is not there, or a new sense of one that is.  Also
 =C-c i=, from any buffer.
 
+**** In short: how to use it
+:PROPERTIES:
+:CUSTOM_ID: glossary-in-short
+:END:
+
+| To ...                                   | Do                                                                                                                                                                                              |
+|------------------------------------------+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| look up a term                           | =C-c i= (or =C-c n f p=), type part of its name or an alias, =RET=                                                                                                                              |
+| look up the word under the cursor        | =C-c i= on it: the prompt starts from the word, two last letters dropped ("komunizmu" → "komuniz"); a word that is exactly a term or an alias opens at once                                     |
+| search tags and definitions              | in the same prompt, a word starting with =&=: =&polityka= (a tag), =&bezklasowe= (a word of the first sentence); =kom &polityka= both                                                           |
+| read it                                  | it opens on the right; =SPC= scrolls, =q= closes it and the cursor is back in the text                                                                                                          |
+| change it                                | =e= in that window on the right; edit; =C-x C-s= saves into the glossary                                                                                                                        |
+| add a new term                           | =C-c i=, type its name, =RET= -- or =M-RET= when a term is still highlighted on the list; answer aliases (=;= between them) and tags; write the definition; =C-c C-c= saves, =C-c C-k= drops it |
+| add a sense (another author, discipline) | =C-u C-c i= on an empty spot, choose the term, name the sense ("u Marksa"), write it, =C-c C-c=; on the term's name or alias in the text the choice is skipped                                  |
+
+What the list shows: the glossary's terms under "Słownik" and the
+concept notes (=C-c n l p=) under "Notatki pojęć"; each with its
+aliases in parentheses, then its tags and the first sentence of its
+definition.  A sense is added only to a glossary term, so =C-u C-c i=
+lists no notes.
+
+One term in the glossary:
+
+| Part            | What it is for                                                                                                                                                         |
+|-----------------+------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| heading         | the term                                                                                                                                                               |
+| tags            | the discipline (=:ekonomia:polityka:=); shown beside it, found with =&=                                                                                                |
+| =:ALIASES:=     | other names of the same term, =;= between them: synonyms, other languages; found by typing them.  Two terms may share an alias: both are listed, nothing opens at once |
+| =:CUSTOM_ID:=   | not needed by the glossary; the address a link to this heading uses (=C-c n i l h= adds one when it links); unique within the file                                     |
+| first paragraph | the definition; its first sentence shows on the list                                                                                                                   |
+| subheadings     | the senses: one author, one discipline each                                                                                                                            |
+
+**** Details
+:PROPERTIES:
+:CUSTOM_ID: glossary-details
+:END:
+
 *The glossary* is an Org note carrying the Denote keyword
 =my/glossary-keyword= (=słownik=; Denote keeps the Polish letter, so
 =slownik= would be another keyword), in the documentation silo.  It is
