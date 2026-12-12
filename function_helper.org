@@ -87,6 +87,27 @@ Neither default is "turn the pictures off for the whole note while I
 write", and neither is remembered when the file is closed. That is what
 =C-c u i= is for — see [[#image-display][Inline Images On and Off]].
 
+** Completing a folder or file name in the settings
+:PROPERTIES:
+:CUSTOM_ID: builtin-customize-completion
+:END:
+
+In the settings (=C-c n , ,=, Emacs's Customize), a field holding a
+folder or a file -- the notes folder, the bibliography, the settings
+folder -- completes like the minibuffer does.  With point in the field:
+
+- =C-M-i= (=widget-complete=) ::
+  Completes the name typed so far; when several folders fit, lists
+  them.  Type a letter more and press it again to go down a level.
+- =M-TAB= ::
+  The same key in Emacs's manual, but Alt+Tab is usually taken by the
+  desktop to switch windows, so =C-M-i= is the one that works.
+
+Fields of type /directory/ offer folders only, fields of type /file/
+files and folders.  Nothing here is set up by this configuration:
+Customize's file and folder fields carry their own completion
+(=wid-edit.el=).
+
 * Notes Menus (C-c n)
 :PROPERTIES:
 :CUSTOM_ID: menu-notes-main
