@@ -398,7 +398,12 @@ Looked for, not taken as current: the command runs inside
   "Text that is no term becomes one: capitalised, its aliases in the
 drawer, its tags on the heading, the definition typed in the capture,
 filed at the end of the glossary and saved.  The capture's header line
-starts with the hint."
+starts with the hint.
+
+A blank line before the new term is allowed: Org 9.7 and later put one
+there when the entries before are separated by blank lines, as in this
+glossary (`org-blank-before-new-entry', `auto'); Org 9.6 does not, and
+neither does any version in a glossary written without them."
   (my/gl-test--with-notes
     (save-window-excursion
       (my/gl-test--answering '(:term "habitus" :aliases "habit; nawyk"
@@ -411,7 +416,7 @@ starts with the hint."
         (my/gl-test--finish "System dyspozycji."))
       (let ((text (my/gl-test--file-text glossary)))
         (should (string-match-p
-                 (concat "^\\* Reifikacja\n\\* Habitus :socjologia:Bourdieu_teoria:\n"
+                 (concat "^\\* Reifikacja\n+\\* Habitus :socjologia:Bourdieu_teoria:\n"
                          ":PROPERTIES:\n:ALIASES: habit; nawyk\n:END:\nSystem dyspozycji\\.")
                  text)))
       (should (my/gl-test--entry "Habitus" 'glossary)))))
@@ -429,7 +434,7 @@ term at the top level, not under that heading."
       (my/gl-test--answering '(:term "Zasada 80%" :aliases "" :tags nil)
         (my/gl-test--at-word "" (my/glossary-lookup))
         (my/gl-test--finish "Pareto."))
-      (should (string-match-p "^\\* Reifikacja\n\\* Zasada 80%\nPareto\\."
+      (should (string-match-p "^\\* Reifikacja\n+\\* Zasada 80%\nPareto\\."
                               (my/gl-test--file-text glossary))))))
 
 (ert-deftest my/gl-test-add-similar-offered ()
