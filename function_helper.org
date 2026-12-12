@@ -2503,7 +2503,15 @@ of uniform line heights the correction never runs.
 stop drawing the images at all — =C-c u i=, see
 [[#image-display][Inline Images On and Off]].
 
-Function: =my/toggle-writeroom= | Module: =modules/300-notes-core/313-centered-writing.el=
+*On by itself.*  The notes of the silos in =my/writing-auto-silos= open
+with the mode on -- the journal by default (=C-c n , ,=, /Writing/ →
+/Writing mode/).  The option holds silo keys of =my/silos= (=journal=,
+=pks=, =docu= ...), =t= for every silo, =nil= for none; it is read when
+a note is opened, so notes already open keep their state, and =C-c n v
+w= still turns the mode off or on in one note.  A buffer without a file
+(a capture, the glossary's view of a term) never gets it.
+
+Function: =my/toggle-writeroom=, =my/writing-auto-p= | Module: =modules/300-notes-core/313-centered-writing.el= | Tests: =tests/test-centered-writing.el=
 
 **** Mode line: the front seam
 :PROPERTIES:

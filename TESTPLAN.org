@@ -645,6 +645,14 @@ first: on exit it still writes to the old places.
 - [ ] =M-x my/repo-docs-mode= off: the preview server stops and Export
       has no =r=; on again: =r= back.
 
+** R90. Writing mode on by itself in the journal [0/3]
+- [ ] =C-c n c j= (today's journal): the mode line shows =W= at once,
+      without =C-c n v w=; typing keeps the line at the same height.
+- [ ] A note of pks opened: no =W=.  =C-c n v w= turns it on there as
+      before, and off in the journal note.
+- [ ] =C-c n , ,=, search =my/writing-auto-silos=: add =pks=, Apply; a
+      pks note opened afterwards has =W=.  Set it back.
+
 ** R89. Grep: the silos (g) or the whole notes folder (G) [0/3]
 - [ ] =C-c n f g=, a word that is in a note of =inbox/= and in one of
       =pks=: only the =pks= one; the prompt of the results reads

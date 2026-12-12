@@ -2,7 +2,6 @@
 
 ;; MyPKS-Requires:
 ;; MyPKS-Optional: yes
-;; MyPKS-Tests: weekly
 ;; Docs: ~/.emacs.d/function_helper.org::#fn-my-toggle-writeroom
 
 ;;; Commentary:
@@ -20,6 +19,8 @@
 ;; - Shows "W" after the word/page count in the mode line (plain ASCII:
 ;;   see `my/writing-mode-line-construct' for why no emoji)
 ;; - Buffer-local: enable per note
+;; - On by itself in the notes of the silos named in
+;;   `my/writing-auto-silos' (the journal by default, since 2026-12-12h)
 ;;
 ;; USAGE:
 ;; - Transient menu: C-c n W (toggle writing mode)
@@ -219,10 +220,15 @@ Does NOT interfere with scrolling, clicking, or navigation."
 
 (defun my/enable-centered-writing ()
   "Enable centered cursor for writing.
-Only recenters when typing - all scrolling works normally!"
+Only recenters when typing - all scrolling works normally!
+The first recentring happens only when the selected window shows this
+buffer: turned on while a note is being opened (`my/writing-auto-silos')
+the note has no window yet, and `recenter' would act on another
+buffer's window, or signal."
   (setq my/centered-writing-mode t)
-  ;; Recenter immediately
-  (my/writing-recenter)
+  ;; Recenter immediately, when this buffer is the one on screen
+  (when (eq (window-buffer (selected-window)) (current-buffer))
+    (my/writing-recenter))
   ;; Add hook that ONLY recenters when typing
   (add-hook 'post-command-hook #'my/recenter-on-typing nil t)
   ;; Update mode line
@@ -416,16 +422,52 @@ This is buffer-local, so each note can have it on or off."
 ;; Just recenter after typing and leave everything else alone!
 
 ;; ============================================================
-;; OPTIONAL: Auto-enable for journal files
+;; ON BY ITSELF IN CHOSEN SILOS
 ;; ============================================================
+;; Asked 2026-12-12: writing mode on from the start of writing, without
+;; C-c n v w, in the journal to begin with.  Which notes is told by the
+;; silo they are in, through `my/silo-of' (000-core.el), so a silo is
+;; named by its key in `my/silos', never by its folder: renaming the
+;; folder changes nothing here.  Replaces the commented-out example that
+;; matched "journal" anywhere in the file name.
 ;;
-;; Uncomment to automatically enable for journal files:
-;;
-;; (add-hook 'org-mode-hook
-;;           (lambda ()
-;;             (when (and buffer-file-name
-;;                        (string-match-p "journal" buffer-file-name))
-;;               (my/enable-centered-writing))))
+;; Notes only: a buffer with no file (a capture, the glossary's view of
+;; a term) never gets it.  The choice is made when a note is opened;
+;; changing the option affects the notes opened afterwards, and C-c n v
+;; w still turns the mode off or on in any one note.
+
+(defgroup my/centered-writing nil
+  "Writing mode: the cursor kept at one height while typing."
+  :tag "Writing mode"
+  :group 'mypks-writing)
+
+(defcustom my/writing-auto-silos '(journal)
+  "Silos whose notes open with writing mode on (C-c n v w).
+A list of silo keys of `my/silos' (journal, pks, docu ...); t for the
+notes of every silo; nil for none.  Read when a note is opened: notes
+already open keep their state."
+  :type '(choice (const :tag "No note" nil)
+                 (const :tag "Every note of every silo" t)
+                 (repeat :tag "Notes of these silos (keys of my/silos)" symbol))
+  :group 'my/centered-writing)
+
+(defun my/writing-auto-p (file)
+  "Non-nil when FILE is a note `my/writing-auto-silos' turns writing mode on in."
+  (when-let* ((silo (and file (fboundp 'my/silo-of) (my/silo-of file))))
+    (or (eq my/writing-auto-silos t)
+        (and (listp my/writing-auto-silos)
+             (memq silo my/writing-auto-silos)))))
+
+(defun my/writing--auto-enable ()
+  "Turn writing mode on in a note of a silo of `my/writing-auto-silos'.
+From `org-mode-hook' and `markdown-mode-hook'."
+  (when (and buffer-file-name
+             (not my/centered-writing-mode)
+             (my/writing-auto-p buffer-file-name))
+    (my/enable-centered-writing)))
+
+(add-hook 'org-mode-hook #'my/writing--auto-enable)
+(add-hook 'markdown-mode-hook #'my/writing--auto-enable)
 
 ;; ============================================================
 ;; KEY AND MENU
