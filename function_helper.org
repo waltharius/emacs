@@ -2538,6 +2538,14 @@ conditional =(SYMBOL THEN ELSE)=, so a bare list of segment symbols
 would be read as a condition. =313-centered-writing.el= falls back to
 =mode-line-misc-info= when =101-ui.el= is not loaded.
 
+*The clock.*  =Options > Show/Hide > Time, Load and Mail= (Emacs's own
+=display-time-mode=) shows the time at the right end of the mode line.
+=101-ui.el= sets =display-time-24hr-format=, so it reads 14:05, not
+2:05PM; whether it is shown at all stays a choice of that menu (and
+/Save Options/).  The number after it is the system load; the menu
+item cannot hide it alone, =display-time-default-load-average= set to
+nil does.
+
 Functions: =my/mode-line-front-render= | Variable:
 =my/mode-line-front-segments= | Module: =modules/100-emacs/101-ui.el=
 

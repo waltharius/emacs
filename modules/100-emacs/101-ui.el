@@ -30,6 +30,13 @@
 ;; Set locale for Polish time/date formatting
 (setq system-time-locale "pl_PL.UTF-8")
 
+;; The clock of `display-time-mode' (menu Options > Show/Hide > Time,
+;; Load and Mail) in 24-hour form.  Emacs's own default is 12-hour with
+;; am/pm whatever `system-time-locale' says (asked 2026-12-12).  Only the
+;; form: whether the clock is shown stays the user's choice in that menu.
+(defvar display-time-24hr-format)
+(setq display-time-24hr-format t)
+
 ;; ============================================================
 ;; WINDOW SPLITTING: side by side, not stacked
 ;; ============================================================
