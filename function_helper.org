@@ -542,13 +542,26 @@ Opens existing note by completion, or creates new one if no match.
 
 Function: =denote-open-or-create= (Denote package)
 
-*** g — Grep notes
+*** g — Grep notes, G — Grep whole notes folder
 :PROPERTIES:
 :CUSTOM_ID: fn-notes-grep
 :END:
 
 Full-text search across the notes, with a small query language in front
-of it. The query is read in one prompt, translated, and handed to
+of it.
+
+| Key | Searches                                                                 | Command                |
+|-----+--------------------------------------------------------------------------+------------------------|
+| =g= | the silos switched on (=my/silos=): the search expected by default       | =my/notes-grep=        |
+| =G= | everything under =my-notes-dir=: the inbox, silos switched off, exports  | =my/notes-grep-full=   |
+
+The silos are taken from the silo configuration (=my/silo-dirs=), never
+named in the search: a silo added, renamed or switched off changes =g=
+at once.  A silo whose folder does not exist is left out.  Both keep
+the query language below and leave dot folders (=.git=, =.snapshots=)
+out.  The prompt of the results names the folders searched ("Ripgrep
+(journal, pks)").  =C-c n i l s= (link from a search) uses =g=, the
+silos. The query is read in one prompt, translated, and handed to
 consult as initial input — so the search stays live from there: editing
 the pattern re-runs it, text after a second =#= filters the results
 without re-running anything.

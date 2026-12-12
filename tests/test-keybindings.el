@@ -33,7 +33,7 @@
         (with-current-buffer "*Keybindings Help*"
           (let ((text (buffer-string)))
             (should (string-prefix-p "Keybindings Summary" text))
-            (should (string-match-p "g takes a query: \"quoted phrase\"" text))
+            (should (string-match-p "g and G take a query: \"quoted phrase\"" text))
             (should (string-match-p "function_helper.org\n*\\'" text)))))
     (when (get-buffer "*Keybindings Help*")
       (kill-buffer "*Keybindings Help*"))))

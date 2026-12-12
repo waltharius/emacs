@@ -645,6 +645,14 @@ first: on exit it still writes to the old places.
 - [ ] =M-x my/repo-docs-mode= off: the preview server stops and Export
       has no =r=; on again: =r= back.
 
+** R89. Grep: the silos (g) or the whole notes folder (G) [0/3]
+- [ ] =C-c n f g=, a word that is in a note of =inbox/= and in one of
+      =pks=: only the =pks= one; the prompt of the results reads
+      "Ripgrep (journal, pks, docu)" or so -- the silos switched on.
+- [ ] =C-c n f G=, the same word: both, the inbox note too.
+- [ ] Both with =date:2026-12=: only notes of December 2026; a ="quoted
+      phrase"= finds the phrase only.
+
 ** R88. Glossary: adding a term or a sense [7/7]
 - [X] In a note, a word not in the glossary under the cursor ("habitusu"),
       =C-c i=, edit the text to "habitus", =M-RET= if a candidate is

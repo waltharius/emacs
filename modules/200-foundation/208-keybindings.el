@@ -310,10 +310,11 @@ C-c n -- NOTES TRANSIENT MENU TREE
        e  Essay            L  Linked note       M  Markdown note
        i  Ideas capture    c  Capture menu      m  Promote to note
   f  Find ->
-       f  Find file        g  Grep notes        b  Backlinks
+       f  Find file        g  Grep notes (silos)  b  Backlinks
+       G  Grep whole notes folder (inbox too)
        n  Find by title/tag  (title:kant tag:filozofia, C-u = Dired)
        p  Glossary  (term at point, or add it; C-u: a sense; also C-c i)
-          g takes a query: \"quoted phrase\", plain words (AND),
+          g and G take a query: \"quoted phrase\", plain words (AND),
             date:2014, date:2012-01..2015-05, date:<2015, from:/to:
        d  Dashboard         t  Tag stats         r  Random note
        h  History ->  (t/j = this-day-in-history, m/M = same-day-every-month)

@@ -25,10 +25,14 @@
 
 (require 'ert)
 (require 'seq)
+(require 'cl-lib)
 
 (load (expand-file-name "helper" (file-name-directory (or load-file-name buffer-file-name)))
       nil t)
 (my/test-load-modules "204-denote" "212-transient" "341-notes-search")
+;; Consult, when installed, for the tests of where the search looks; they
+;; skip without it (it is not among the workflow's packages).
+(require 'consult nil t)
 
 ;; ============================================================
 ;; TOKENISER
@@ -208,6 +212,80 @@ find a note and leave a dot folder out.  Until 2026-10-28
               (should (string-match-p "kot w notatce" (buffer-string)))
               (should-not (string-match-p "migawce" (buffer-string))))))
       (delete-directory root t))))
+
+;; ============================================================
+;; WHERE THE SEARCH LOOKS: SILOS (g) OR THE WHOLE FOLDER (G)
+;; ============================================================
+
+(defmacro my/ns-test--with-silo-tree (&rest body)
+  "Run BODY in a notes root with three silo folders and an inbox.
+The silo docu is switched off.  `calls' collects (PATHS PATTERN ARGS
+DEFAULT-DIRECTORY) of each consult call, consult replaced."
+  (declare (indent 0))
+  `(let* ((root (file-name-as-directory (make-temp-file "mypks-grep-" t)))
+          (my-notes-dir root)
+          (my/silos '((journal :directory "journal/" :role journal)
+                      (pks :directory "pks/" :role notes)
+                      (docu :directory "docu/" :role docs :disabled t)))
+          (my/notes-search-prefer-ripgrep t)
+          (calls nil))
+     (dolist (dir '("journal" "pks" "docu" "inbox"))
+       (make-directory (expand-file-name dir root) t))
+     (cl-letf (((symbol-function 'my/notes-search--use-ripgrep-p) (lambda () t))
+               ((symbol-function 'consult-grep) #'ignore)
+               ((symbol-function 'consult-ripgrep)
+                (lambda (paths pattern)
+                  (push (list paths pattern consult-ripgrep-args default-directory)
+                        calls))))
+       (unwind-protect
+           (progn ,@body)
+         (delete-directory root t)))))
+
+(ert-deftest my/ns-test-grep-silos-only ()
+  "g searches the silos switched on, from the notes root; the date filter
+and the dot-folder exclusion stay."
+  (skip-unless (featurep 'consult))
+  (my/ns-test--with-silo-tree
+    (my/notes-grep "kant date:2014")
+    (pcase-let ((`(,paths ,pattern ,args ,dir) (car calls)))
+      (should (equal (sort (mapcar #'file-name-nondirectory
+                                   (mapcar #'directory-file-name paths))
+                           #'string<)
+                     '("journal" "pks")))
+      (should (equal pattern "kant"))
+      (should (member "2014*" args))
+      (should (member "!.*" args))
+      (should (equal dir root)))))
+
+(ert-deftest my/ns-test-grep-full-whole-folder ()
+  "G searches the whole notes folder, inbox and switched-off silos with it,
+with the same query language."
+  (skip-unless (featurep 'consult))
+  (my/ns-test--with-silo-tree
+    (my/notes-grep-full "\"imperatyw kategoryczny\" from:2020-03")
+    (pcase-let ((`(,paths ,pattern ,args ,_dir) (car calls)))
+      (should (equal paths root))
+      (should (equal pattern "imperatyw\\ kategoryczny"))
+      (should (member "202003*" args))
+      (should (member "!.*" args)))))
+
+(ert-deftest my/ns-test-grep-silos-missing-folders ()
+  "A silo whose folder is missing is left out; none at all is an error."
+  (skip-unless (featurep 'consult))
+  (my/ns-test--with-silo-tree
+    (delete-directory (expand-file-name "pks" root))
+    (my/notes-grep "kant")
+    (should (equal (mapcar #'directory-file-name (car (car calls)))
+                   (list (directory-file-name (expand-file-name "journal" root)))))
+    (delete-directory (expand-file-name "journal" root))
+    (should-error (my/notes-grep "kant") :type 'user-error)))
+
+(ert-deftest my/ns-test-grep-menu-keys ()
+  "Find menu: g the silos, then G the whole folder, then n."
+  (skip-unless (fboundp 'my/notes-find-menu))
+  (let ((keys (my/transient--layout-keys 'my/notes-find-menu)))
+    (should (< (seq-position keys "g") (seq-position keys "G")
+               (seq-position keys "n")))))
 
 ;; ============================================================
 ;; FILE-NAME SELECTORS

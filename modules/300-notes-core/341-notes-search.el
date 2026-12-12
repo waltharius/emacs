@@ -4,10 +4,14 @@
 ;; MyPKS-Optional: yes
 
 ;;; Commentary:
-;; Three commands, all thin layers over machinery that already exists:
+;; Four commands, all thin layers over machinery that already exists:
 ;;
-;;   `my/notes-grep'          content search, with quoted phrases and a
-;;                            date range taken from the Denote identifier
+;;   `my/notes-grep'          content search of the silos switched on,
+;;                            with quoted phrases and a date range taken
+;;                            from the Denote identifier (Find g); and
+;;                            `my/notes-grep-full', the same over the whole
+;;                            notes folder, inbox included (Find G,
+;;                            since 2026-12-12g)
 ;;   `my/notes-find-by-name'  file-name search, with `title:' and `tag:'
 ;;                            selectors
 ;;   `my/notes-link-from-search'  the content search, and a link to the
@@ -455,22 +459,19 @@ WHAT starts the prompt, \"Search notes\" by default."
    (format "%s (\"phrase\" words date:2012-01..2015-05): " (or what "Search notes"))
    nil 'my/notes-search-query-history))
 
-;;;###autoload
-(defun my/notes-grep (query)
-  "Search the text of the notes for QUERY.
+(defun my/notes-search--silo-paths ()
+  "Return the folders of the silos switched on, those that exist.
+From `my/silo-dirs', the silo configuration itself, so a silo added,
+renamed or switched off changes the search with no edit here.  Signals
+when no silo folder exists."
+  (or (seq-filter #'file-directory-p (my/silo-dirs))
+      (user-error "No silo folder exists under %s" my-notes-dir)))
 
-QUERY is read with the small language described in the header of this
-module: quoted phrases are literal, unquoted words are regexps that must
-all appear on the same line, and `date:', `from:' and `to:' restrict the
-search to notes whose Denote identifier falls in a range.
-
-The translated query is handed to consult as initial input, so the
-search stays live from there: editing the pattern re-runs it, and text
-typed after a second `#' filters the results without re-running
-anything.
-
-Docs: ~/.emacs.d/function_helper.org::#fn-notes-grep"
-  (interactive (list (my/notes-search--query-prompt)))
+(defun my/notes-search--grep (query paths)
+  "Search PATHS for QUERY, the body of `my/notes-grep' and `my/notes-grep-full'.
+PATHS is one folder (a string) or a list of folders.  Run from
+`my-notes-dir', so that the results read journal/..., pks/...: consult
+shows a list of folders relative to `default-directory'."
   (unless (fboundp 'consult-grep)
     (user-error "Consult is not available; content search needs it"))
   (require 'grep nil t)
@@ -487,12 +488,45 @@ Docs: ~/.emacs.d/function_helper.org::#fn-notes-grep"
          ;; expressions, so appending keeps whatever the user has set,
          ;; including the exclusion expression in the grep default.
          (rg-args (append (ensure-list consult-ripgrep-args) extra))
-         (grep-args (append (ensure-list consult-grep-args) extra)))
+         (grep-args (append (ensure-list consult-grep-args) extra))
+         (default-directory (file-name-as-directory my-notes-dir)))
     (if ripgrep
         (let ((consult-ripgrep-args rg-args))
-          (consult-ripgrep my-notes-dir pattern))
+          (consult-ripgrep paths pattern))
       (let ((consult-grep-args grep-args))
-        (consult-grep my-notes-dir pattern)))))
+        (consult-grep paths pattern)))))
+
+;;;###autoload
+(defun my/notes-grep (query)
+  "Search the text of the notes in the silos for QUERY.
+Only the silos switched on (`my/silos'), not the rest of `my-notes-dir'
+-- the inbox, exports, backups; `my/notes-grep-full' (Find menu G)
+searches all of it.
+
+QUERY is read with the small language described in the header of this
+module: quoted phrases are literal, unquoted words are regexps that must
+all appear on the same line, and `date:', `from:' and `to:' restrict the
+search to notes whose Denote identifier falls in a range.
+
+The translated query is handed to consult as initial input, so the
+search stays live from there: editing the pattern re-runs it, and text
+typed after a second `#' filters the results without re-running
+anything.
+
+Docs: ~/.emacs.d/function_helper.org::#fn-notes-grep"
+  (interactive (list (my/notes-search--query-prompt)))
+  (my/notes-search--grep query (my/notes-search--silo-paths)))
+
+;;;###autoload
+(defun my/notes-grep-full (query)
+  "Search the text of everything under `my-notes-dir' for QUERY.
+As `my/notes-grep', with the same query language, but over the whole
+notes folder: switched-off silos, the inbox and every other folder in
+it.  Dot folders (.git, .snapshots) stay out, as in the silo search.
+
+Docs: ~/.emacs.d/function_helper.org::#fn-notes-grep"
+  (interactive (list (my/notes-search--query-prompt "Search the whole notes folder")))
+  (my/notes-search--grep query my-notes-dir))
 
 ;; ============================================================
 ;; COMMAND: link from a content search  (C-c n i l s)
@@ -741,6 +775,10 @@ Docs: ~/.emacs.d/function_helper.org::#fn-notes-find-by-name"
 ;; ============================================================
 ;; MENU
 ;; ============================================================
+;; "g" searches the silos switched on, "G" the whole notes folder
+;; (2026-12-12g): the narrow search is the one expected by default, the
+;; wide one is for the inbox and the folders outside the silos.
+;;
 ;; "g" is taken over rather than added next to: the new command with an
 ;; empty date range and no quotes does exactly what the old one did, so
 ;; two entries would differ only in which one is remembered.  The
@@ -757,6 +795,10 @@ Docs: ~/.emacs.d/function_helper.org::#fn-notes-find-by-name"
   (when (fboundp 'my/transient-append)
     (my/transient-append 'my/notes-find-menu "g"
                          '("n" "Find by title/tag" my/notes-find-by-name))
+    ;; After the line above, so the column reads g, G, n: each append
+    ;; goes right after "g".
+    (my/transient-append 'my/notes-find-menu "g"
+                         '("G" "Grep whole notes folder" my/notes-grep-full))
     ;; Insert menu, Link column: after "lh" of 204-denote.el, a module
     ;; that is always loaded, so the anchor does not vanish with an
     ;; optional module.  The key is two letters, "l" then "s" (see the
