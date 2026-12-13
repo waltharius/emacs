@@ -5567,10 +5567,17 @@ printed pages; without it the link is named "Zotero".
 zotero: links open through =browse-url=, which hands the zotero://
 scheme to the system; Zotero's desktop app registers it.
 
+*On and off.*  The module is off on a new machine (it needs Zotero 10
+and its local API); =C-c n , m= turns it on.  Its switch,
+=my/zotero-annotations-mode=, takes effect at once both ways: on adds
+=a= to the bibliography menu and the zotero: link type, off removes
+both -- the links in notes stay as text -- with no restart.  Until
+2026-12-13 turning it off waited for the next start.
+
 Tests: =tests/test-zotero-annotations.el= (attachment key from the
 folder, annotations of one file in reading order, colours left out, the
 Org text, the lines to choose from and what choosing gives, a second
-run inserting only what is new, the replies of the API, the menu entry, the link type, the options among the
+run inserting only what is new, the replies of the API, the menu entry, the link type, the switch, the options among the
 bibliography's settings).  By hand: TESTPLAN.org, R57.
 
 ** Styles bundled with the configuration
@@ -8155,6 +8162,7 @@ module's loading together.
 | =my/packages-mode=        | =149-packages.el=        | Maintenance → the Emacs packages column (=U=, =B=, =L=) |
 | =my/cite-preview-mode=    | =450-cite-preview.el=    | the citation under point in the echo area, in every Org buffer (ElDoc) |
 | =my/glossary-mode=        | =451-glossary.el=        | =C-c i=, Find → =p=; off also closes a shown entry |
+| =my/zotero-annotations-mode= | =417d-zotero-annotations.el= | =C-c x a=, the zotero: link type |
 
 How a module writes one, with two helpers:
 

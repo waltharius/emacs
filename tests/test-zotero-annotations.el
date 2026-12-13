@@ -276,6 +276,26 @@ answer says to check whether Zotero runs."
       (my/zotero-annotations--follow "//open-pdf/library/items/ATT00001?annotation=ANN00001" nil))
     (should (equal opened "zotero://open-pdf/library/items/ATT00001?annotation=ANN00001"))))
 
+(ert-deftest my/zotann-test-switch ()
+  "Off: no entry a in the bibliography menu, no zotero: link type, at
+once; on: both back.  Until 2026-12-13 turning the module off waited for
+the next start."
+  (skip-unless (and (featurep 'transient) (fboundp 'my/bibliography-menu)))
+  (require 'ol)
+  (unwind-protect
+      (progn
+        (my/zotero-annotations-mode -1)
+        (should-not (ignore-errors (transient-get-suffix 'my/bibliography-menu "a")))
+        (should-not (assoc "zotero" org-link-parameters))
+        (should-not (string-match-p "zotero" org-link-types-re))
+        (my/zotero-annotations-mode 1)
+        (should (eq (my/transient--layout-command
+                     (transient-get-suffix 'my/bibliography-menu "a"))
+                    'my/zotero-annotations-insert))
+        (should (eq (org-link-get-parameter "zotero" :follow)
+                    #'my/zotero-annotations--follow)))
+    (my/zotero-annotations-mode 1)))
+
 (ert-deftest my/zotann-test-in-the-bibliography-settings ()
   "The options are among the settings the bibliography menu opens."
   (dolist (option '(my/zotero-api-url my/zotero-annotations-page-format

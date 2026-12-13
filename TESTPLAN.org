@@ -645,6 +645,13 @@ first: on exit it still writes to the old places.
 - [ ] =M-x my/repo-docs-mode= off: the preview server stops and Export
       has no =r=; on again: =r= back.
 
+** R92. Zotero annotations off without a restart [0/2]
+- [ ] With the module on, =C-c n , m=, turn /417d-zotero-annotations/
+      off: =C-c x= has no =a= at once; a zotero: link in a note is plain
+      text (RET does not open Zotero).  No restart.
+- [ ] Turn it on again: =C-c x a= lists the annotations of the note's
+      book; a zotero: link opens Zotero at the annotation.
+
 ** R91. Bibliography unchanged for weeks [0/2]
 - [ ] =C-c x ,=, =my/bibliography-stale-days= set to 1 (refs.bib older
       than a day), Save; restart Emacs: a few seconds later the echo

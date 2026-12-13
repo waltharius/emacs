@@ -3,6 +3,7 @@
 ;; MyPKS-Requires: 417-bibliography 417c-zotero
 ;; MyPKS-Optional: yes
 ;; MyPKS-Default: off
+;; MyPKS-Switch: my/zotero-annotations-mode
 ;; Docs: ~/.emacs.d/function_helper.org::#zotero-annotations
 
 ;;; Commentary:
@@ -67,6 +68,8 @@
 (declare-function citar-select-ref "citar" t)
 (declare-function citar-denote--retrieve-references "citar-denote" (file))
 (declare-function org-link-set-parameters "ol" (type &rest parameters))
+(defvar org-link-parameters)
+(declare-function org-link-make-regexps "ol" ())
 
 ;; ============================================================
 ;; SETTINGS
@@ -377,18 +380,55 @@ RET takes at once, inserts all of them."
   "Open the zotero: link PATH in Zotero."
   (browse-url (concat "zotero:" path)))
 
-(with-eval-after-load 'ol
-  (org-link-set-parameters "zotero" :follow #'my/zotero-annotations--follow))
+(defun my/zotero-annotations--links (on)
+  "Register the zotero: link type when ON is non-nil, remove it otherwise.
+Removed, a zotero: link in a note is plain text to Org again, as it is
+when the module is not loaded."
+  (if on
+      (org-link-set-parameters "zotero" :follow #'my/zotero-annotations--follow)
+    (setq org-link-parameters (assoc-delete-all "zotero" org-link-parameters))
+    ;; As `org-link-set-parameters' does after a change: the regexps of
+    ;; link types are built from the list, and would still know zotero.
+    (when (fboundp 'org-link-make-regexps)
+      (org-link-make-regexps))))
 
 ;; ============================================================
 ;; MENU
 ;; ============================================================
 
-(with-eval-after-load '212-transient
-  (when (fboundp 'my/transient-entries)
-    (my/transient-entries
-     t '((append my/bibliography-menu "o"
-                 ("a" "Zotero annotations: choose or all" my/zotero-annotations-insert))))))
+(defconst my/zotero-annotations--menu-entries
+  '((append my/bibliography-menu "o"
+            ("a" "Zotero annotations: choose or all" my/zotero-annotations-insert)))
+  "Menu entries of this module, for `my/transient-entries'.")
+
+;; ============================================================
+;; ON AND OFF
+;; ============================================================
+;; `my/zotero-annotations-mode' is this module's switch (module
+;; contract, rule 12), so that turning the module off in C-c n , m takes
+;; effect at once: until 2026-12-13 it had none, and the menu entry and
+;; the link type stayed until the next start.  On: the entry a of the
+;; bibliography menu and the zotero: link type.  Off: neither; the
+;; command and the options remain, and the links in the notes stay as
+;; text.  The module is off by default on a new machine (MyPKS-Default),
+;; so the switch is on whenever the module is loaded.
+
+(define-minor-mode my/zotero-annotations-mode
+  "Zotero's annotations into notes, as a module switched on and off.
+On: a in the bibliography menu (C-c x a) and the zotero: links
+opening in Zotero.  Off: neither, at once; the command remains for M-x.
+Customize saves the position in this machine's settings."
+  :global t
+  :init-value t
+  :group 'my/bibliography
+  (with-eval-after-load 'ol
+    (my/zotero-annotations--links my/zotero-annotations-mode))
+  (with-eval-after-load '212-transient
+    (when (fboundp 'my/transient-entries)
+      (my/transient-entries my/zotero-annotations-mode
+                            my/zotero-annotations--menu-entries))))
+
+(my/zotero-annotations-mode (if my/zotero-annotations-mode 1 -1))
 
 (provide '417d-zotero-annotations)
 ;;; 417d-zotero-annotations.el ends here
