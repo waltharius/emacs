@@ -50,6 +50,10 @@
     (denote-org)
     ;; test-sentence-capitals types through captain (2026-11-13g).
     (captain)
+    ;; test-notes-search: where g and G search, a folder or a list of
+    ;; them handed to consult-ripgrep (2026-12-12g; added 2026-12-13a,
+    ;; when the three tests skipped here and the strict run failed).
+    (consult)
     ;; Not the transient built into Emacs: the one the configuration
     ;; really runs with comes from the archives with Magit (0.13 on the
     ;; owner's machine, 2026-10-20), and its menu entries have another

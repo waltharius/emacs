@@ -30,8 +30,8 @@
 (load (expand-file-name "helper" (file-name-directory (or load-file-name buffer-file-name)))
       nil t)
 (my/test-load-modules "204-denote" "212-transient" "341-notes-search")
-;; Consult, when installed, for the tests of where the search looks; they
-;; skip without it (it is not among the workflow's packages).
+;; Consult, for the tests of where the search looks.  The workflow
+;; installs it (tests/ci-packages.el); without it, locally, they skip.
 (require 'consult nil t)
 
 ;; ============================================================
