@@ -82,6 +82,50 @@ when 417c-zotero.el is loaded."
         (message "Bibliography: %s not found; set the file in C-c x , (Bibliography files)"
                  (abbreviate-file-name file))))))
 
+(defcustom my/bibliography-stale-days 21
+  "Days after which an unchanged bibliography file is mentioned at start.
+A notice only, in the echo area and *Messages*, once per start: three
+weeks without a new reference may be just that, or Zotero's automatic
+export (Better BibTeX, \"Keep updated\") may have stopped.  0 turns
+the notice off."
+  :type 'natnum
+  :tag "Mention a bibliography file unchanged for more days than"
+  :group 'my/bibliography)
+
+(defun my/bibliography-stale-files (&optional now)
+  "Return (FILE . DAYS) for each bibliography file unchanged too long.
+Too long is more than `my/bibliography-stale-days' days before NOW
+\(the current time by default).  A missing file is not listed: that
+is told by `my/bibliography-apply'.  Nil when the option is 0."
+  (when (> my/bibliography-stale-days 0)
+    (let ((now (or now (current-time)))
+          stale)
+      (dolist (file (my/bibliography-file-list) (nreverse stale))
+        (when (file-readable-p file)
+          (let ((days (floor (float-time
+                              (time-subtract
+                               now (file-attribute-modification-time
+                                    (file-attributes file))))
+                             86400)))
+            (when (> days my/bibliography-stale-days)
+              (push (cons file days) stale))))))))
+
+(defun my/bibliography-report-stale ()
+  "Mention the bibliography files unchanged for too long, if any.
+One line in the echo area, kept in *Messages*; nothing to answer."
+  (when-let* ((stale (my/bibliography-stale-files)))
+    (message "Bibliography: %s unchanged for %s -- no new references, or Zotero's export stopped (Better BibTeX: Keep updated)"
+             (mapconcat (lambda (entry) (abbreviate-file-name (car entry))) stale ", ")
+             (mapconcat (lambda (entry) (format "%d days" (cdr entry))) stale ", "))))
+
+(defun my/bibliography--report-stale-later ()
+  "Mention stale bibliography files a few idle seconds after the start.
+Later than the start itself, whose own messages would cover the line."
+  (run-with-idle-timer 3 nil #'my/bibliography-report-stale))
+
+;; Asked 2026-12-13: a notice, not a question, once per start.
+(add-hook 'emacs-startup-hook #'my/bibliography--report-stale-later)
+
 (defun my/bibliography-settings ()
   "Open the settings of the bibliography: files, CSL, Zotero's folder."
   (interactive)

@@ -421,5 +421,38 @@ Fails when citar-denote renames the function the advice is on."
           (should (string-match-p "^#\\+publisher:   Heterodox$" note))
           (should (string-match-p "^#\\+authors:     Fred L\\. Block i Margaret R\\. Somers$" note)))))))
 
+(ert-deftest my/ref-test-stale-bibliography ()
+  "A bibliography file unchanged for more than `my/bibliography-stale-days'
+days is listed with its age, a fresh one is not, a missing one is not
+(that has its own notice), and 0 lists nothing.  The notice is one
+message."
+  (let* ((dir (file-name-as-directory (make-temp-file "mypks-bib-" t)))
+         (my-notes-dir dir)
+         (old (expand-file-name "old.bib" dir))
+         (new (expand-file-name "new.bib" dir))
+         (my/bibliography-files '("old.bib" "new.bib" "missing.bib"))
+         (now (current-time)))
+    (unwind-protect
+        (progn
+          (dolist (file (list old new))
+            (with-temp-file file (insert "@book{k, title={T}}\n")))
+          (set-file-times old (time-subtract now (* 25 86400)))
+          (set-file-times new (time-subtract now (* 3 86400)))
+          (let ((my/bibliography-stale-days 21))
+            (should (equal (my/bibliography-stale-files now) (list (cons old 25))))
+            (let (said)
+              (cl-letf (((symbol-function 'message)
+                         (lambda (fmt &rest args) (setq said (apply #'format fmt args)))))
+                (my/bibliography-report-stale))
+              (should (string-match-p "old\\.bib unchanged for 25 days" said))
+              (should-not (string-match-p "new\\.bib" said))))
+          (let ((my/bibliography-stale-days 24))
+            (should (my/bibliography-stale-files now)))
+          (let ((my/bibliography-stale-days 25))
+            (should-not (my/bibliography-stale-files now)))
+          (let ((my/bibliography-stale-days 0))
+            (should-not (my/bibliography-stale-files now))))
+      (delete-directory dir t))))
+
 (provide 'test-references)
 ;;; test-references.el ends here

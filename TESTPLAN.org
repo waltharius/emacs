@@ -645,6 +645,13 @@ first: on exit it still writes to the old places.
 - [ ] =M-x my/repo-docs-mode= off: the preview server stops and Export
       has no =r=; on again: =r= back.
 
+** R91. Bibliography unchanged for weeks [0/2]
+- [ ] =C-c x ,=, =my/bibliography-stale-days= set to 1 (refs.bib older
+      than a day), Save; restart Emacs: a few seconds later the echo
+      area reads "Bibliography: ~/notes/refs.bib unchanged for N days
+      -- ..."; it is also in *Messages*.  No window, nothing to answer.
+- [ ] Set it back to 21 (or 0): no notice at the next start.
+
 ** R90. Writing mode on by itself in the journal [0/3]
 - [ ] =C-c n c j= (today's journal): the mode line shows =W= at once,
       without =C-c n v w=; typing keeps the line at the same height.

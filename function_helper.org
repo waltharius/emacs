@@ -5423,6 +5423,14 @@ different files.  It also points =citar-notes-paths= at the silo with
 role =notes=, again when the silos change.  A file that does not exist
 is named once per session in *Messages*; =C-c x ?= lists it too.
 
+*A file unchanged for weeks.*  A few seconds after the start, a
+bibliography file unchanged for more than =my/bibliography-stale-days=
+(21) days is named in the echo area, with its age, and kept in
+*Messages*.  Only a notice, nothing to answer: no new references in
+three weeks is possible; so is an export that stopped (Better BibTeX's
+/Keep updated/ unticked, Zotero not running).  0 turns it off.
+Function: =my/bibliography-stale-files=, =my/bibliography-report-stale=.
+
 Function: =my/bibliography-apply=, =my/bibliography-settings=, =my/bibliography-file-list= | Module: =modules/400-notes-extensions/417-bibliography.el=
 
 ** Zotero's attachments folder
