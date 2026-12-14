@@ -8315,15 +8315,17 @@ first (2026-10-16d), then spelling, centred text, Org appearance and
 the writing mode (2026-10-16e), then capture, PDF export, the
 dashboard and fixed tabs (2026-10-19e).
 
-Optional (47):
+Optional (54):
 
 | Module | What | Requires |
 |---+---+---|
 | =501b-frame-bars= | Tool bar and scroll bar off, menu bar on | -- |
 | =302b-bold-marker= | Obsidian-style inline markers for org-mode | -- |
 | =303-spelling= | Spell checking configuration | -- |
+| =304-sentence-capitals= | Capital letter at the start of a sentence, while typing | -- |
 | =503b-fonts= | Font configuration, per silo | -- |
 | =405b-journal-metrics= | Structured daily metrics for journal notes | =205-notes= |
+| =405c-journal-places= | Where a journal day was spent | =205-notes= |
 | =306-capture= | Org-capture for ideas | =205-notes= |
 | =509-theme= | Theme configuration and light/dark switching | -- |
 | =510-visual-fill= | Visual fill column: single source of truth | -- |
@@ -8335,6 +8337,7 @@ Optional (47):
 | =417-bibliography= | Citations with citar: the .bib files, CSL, references, the menu (C-c x) | -- |
 | =117b-document-viewers= | PDF and EPUB viewers: pdf-tools and nov | -- |
 | =417c-zotero= | Zotero's attachments folder for citar | =417-bibliography= |
+| =417d-zotero-annotations= | Zotero's annotations of a PDF or EPUB into a note | =417-bibliography=, =417c-zotero= |
 | =419-philosophy-notes= | Philosophy note types (Denote) | -- |
 | =420-transclusion= | Obsidian-style transclusion for Denote notes | -- |
 | =821-dashboards= | Historical note dashboards | =101-ui= |
@@ -8368,6 +8371,7 @@ Optional (47):
 | =149-packages= | Upgrade the installed packages, with a copy to go back to | -- |
 | =450-cite-preview= | The citation under point shown as it will export | =417-bibliography= |
 | =451-glossary= | Glossary of terms, looked up without leaving the text | -- |
+| =206-similar-names= | Warning before a name close to an existing one | -- |
 | =103-window-tabs= | Tabs of the buffers shown in a window (tab line) | -- |
 
 * One symbol, one owner
