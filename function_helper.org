@@ -9131,9 +9131,10 @@ A row of small tabs at the top of each window, one per buffer that
 window has shown. The tab line is part of Emacs (since 27.1,
 =global-tab-line-mode=); the menu bar has it as Options → Show/Hide →
 Window Tab Line. The module turns it on at every start, hides it in
-side windows and lets a tab-bar tab admit only some buffers (Journal:
-journal notes); every other choice is Emacs's own option, left at its
-default.
+side windows, lets a tab-bar tab admit only some buffers (Journal:
+journal notes), marks the tabs of buffers that have a tab-bar tab of
+their own (a click goes there), and makes the x close the buffer; every
+other choice is Emacs's own option, left at its default.
 
 Module: =modules/100-emacs/103-window-tabs.el= (optional, group 100) | menu: [[#fn-global-tab-line-mode][C-c n v l]] | key: =C-c u l= | Tests: =tests/test-window-tabs.el=
 
@@ -9161,8 +9162,8 @@ has shown, so it stays inside the tab bar's model.
 | =C-x <left>=, =C-x C-<left>= | previous tab of this window |
 | =C-x <right>=, =C-x C-<right>= | next tab of this window |
 | =C-x M-<left>=, =C-x M-<right>= | move the current tab left or right (Emacs 31) |
-| click | that tab |
-| middle click, or the x | close the tab (see below) |
+| click | that tab; for a buffer with its own tab-bar tab, that tab-bar tab ([[#window-tabs-elsewhere][below]]) |
+| middle click, or the x | close the buffer (see below) |
 | drag | move the tab |
 | Shift + wheel over the line | previous / next tab |
 | wheel over the line | scroll a line too long for the window |
@@ -9176,12 +9177,24 @@ first =C-x <left>=.
 
 ** What the x does
 
-It *hides the tab, it does not close the buffer*
-(=tab-line-close-tab-function= is =bury-buffer=): the buffer stays open,
-=C-x b= still lists it, and opening it again in that window brings the
-tab back. =C-x k= closes the buffer and with it every tab of it. From
-Emacs 31 the x of a tab whose buffer has unsaved changes is a dot
-(=tab-line-close-modified-button-show=).
+It *closes the buffer* (=tab-line-close-tab-function= is
+=my/window-tabs-close=), as =C-x k= does: with unsaved changes it asks
+first; the buffer's tabs go from every tab line. One exception: a buffer
+that another tab-bar tab shows (an italic tab, [[#window-tabs-elsewhere][below]]) only leaves this
+tab line -- closing it would also empty the window of that tab-bar tab.
+From Emacs 31 the x of a tab whose buffer has unsaved changes is a dot
+(=tab-line-close-modified-button-show=). /Close other tabs/ in the
+right-click menu closes the buffers of every other tab on the line, by
+the same rule.
+
+Emacs's own default hides the tab and keeps the buffer
+(=bury-buffer=). Set in Customize, =tab-line-close-tab-function= is
+left as saved: the module sets it only while Customize holds no value
+for it, and puts Emacs's default back when switched off.
+
+| Function | Role |
+|----------+------|
+| =my/window-tabs-close= | The x: kills the buffer, or takes it out of this line when it has its own tab-bar tab |
 
 ** Which tabs appear, and when they disappear
 
@@ -9241,6 +9254,46 @@ everything.
 | =my/window-tabs--filter= | Around Emacs's filter: keeps what the current tab-bar tab admits |
 | =my/window-tabs--filter-apply= | Installs or removes it with the switch |
 
+** A buffer that has its own tab-bar tab
+:PROPERTIES:
+:CUSTOM_ID: window-tabs-elsewhere
+:END:
+
+A tab whose buffer is shown in a window of *another* tab-bar tab is
+drawn in italic (face =my/window-tabs-elsewhere=): the buffer has a
+place of its own. Typical case: a writing project open in its own
+tab-bar tab, reached once from the journal by a link.
+
+Click (or =RET=) on such a tab:
+1. the buffer leaves the clicked window's tab line -- it is not
+   closed;
+2. the tab-bar tab that shows it is selected;
+3. there, the window showing it is selected.
+
+Only the click and =RET=: =C-x <left>= and =C-x <right>= show the
+buffer where they are, as for any tab. The tab of the buffer the window
+shows now is marked but a click on it does nothing new.
+
+"Another tab-bar tab shows it" means one of that tab's windows has it
+on screen -- the windows of the saved layout, read by Emacs's
+=tab-bar-get-buffer-tab=. A buffer only in another tab's tab line
+(its history) does not count. When the other tab-bar tab stops showing
+it, the mark goes at the next redraw.
+
+The opposite direction -- a mark in the tab bar for a tab whose buffer
+also sits in some window's tab line -- is not made: nearly every tab
+would carry it, since a tab-bar tab's buffer has usually been opened
+from somewhere else first, so it would say nothing.
+
+| Function | Role |
+|----------+------|
+| =my/window-tabs--elsewhere-tab= | The other tab-bar tab whose windows show a buffer, or nil |
+| =my/window-tabs--face-elsewhere= | In =tab-line-tab-face-functions=: adds the face |
+| =my/window-tabs--cache-key= | Around =tab-line-cache-key-function=: redraws the line when a mark changes |
+| =my/window-tabs--select= | Around =tab-line-select-tab-buffer= (click, =RET=): goes to the buffer's tab-bar tab |
+| =my/window-tabs--forget= | Takes a buffer out of a window's tab line without killing it |
+| =my/window-tabs--elsewhere-apply= | Installs or removes all of the above with the switch |
+
 ** Side windows
 
 The glossary entry (=451-glossary.el=), Denote's backlinks
@@ -9265,7 +9318,7 @@ ones worth knowing:
 | Option | Default | Other values |
 |--------+---------+--------------|
 | =tab-line-tabs-function= | this window's buffers, fixed order | most recently used first (=tab-line-tabs-window-buffers=); every buffer of the same major mode; every buffer, in groups by mode |
-| =tab-line-close-tab-function= | =bury-buffer= (hide) | =kill-buffer= (the x closes the buffer) |
+| =tab-line-close-tab-function= | =my/window-tabs-close= (close, except a buffer with its own tab-bar tab) | =bury-buffer= (hide, Emacs's default); =kill-buffer= (close always) |
 | =tab-line-close-button-show= | on every tab | the current tab only, the others only, none |
 | =tab-line-new-button-show= | =t= (the + at the end, a menu of buffers) | =nil= |
 | =tab-line-tab-name-function= | the buffer name | shortened to =tab-line-tab-name-truncated-max= (20) characters |
@@ -9274,6 +9327,7 @@ ones worth knowing:
 | =tab-line-exclude-buffers= | none | buffer names or conditions without a tab line (Emacs 31) |
 | =tab-line-tabs-window-buffers-filter-function= | every buffer | =tab-line-tabs-non-excluded=: excluded buffers are not tabs elsewhere either (Emacs 31); the module's per-tab filter runs inside it |
 | =my/window-tabs-tab-filters= | =Journal= → journal notes | more tab-bar tabs and tests ([[#window-tabs-filters][above]]) |
+| face =my/window-tabs-elsewhere= | italic | any face attributes (=M-x customize-face=) |
 
 Colours come from the theme: modus-themes draws the =tab-line-*= faces
 from the same palette entries as the tab bar (=bg-tab-bar=,
@@ -9282,8 +9336,9 @@ from the same palette entries as the tab bar (=bg-tab-bar=,
 ** On and off
 
 The switch =my/window-tabs-mode= (on by default; =C-c n , m= for the
-whole module) adds the tab line, the per-tab filter, =C-c u l= and =l=
-in the View menu.
+whole module) adds the tab line, the per-tab filter, the marking and
+click of buffers with their own tab-bar tab, the x that closes,
+=C-c u l= and =l= in the View menu.
 =C-c u l= (=global-tab-line-mode=) shows or hides the line for this
 session; the next start follows the switch. Saving
 =global-tab-line-mode= from the Options menu does not decide it: the

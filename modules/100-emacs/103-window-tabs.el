@@ -70,11 +70,35 @@
 ;; working after this one).  Emacs 30 has no such option: there every
 ;; tab-bar tab shows every buffer, as without this module.
 ;;
-;; Every other choice -- which buffers become tabs outside the
-;; filtered tab-bar tabs, what the x does, names, buttons, cycling -- is
-;; Emacs's own option, left at its default and reachable from the
-;; settings (group "Tab Line" inside "Window tabs").  The defaults are
-;; described in function_helper.org.
+;; A BUFFER THAT HAS ITS OWN TAB-BAR TAB
+;; -------------------------------------
+;; A tab whose buffer is also shown in a window of ANOTHER tab-bar tab
+;; is drawn with the face `my/window-tabs-elsewhere' (italic): the
+;; buffer has a place of its own.  Found by Emacs's
+;; `tab-bar-get-buffer-tab', which reads the buffers of the other tabs'
+;; saved window layouts -- the buffers their windows show, not those
+;; windows' histories.
+;;
+;; A click (or RET) on such a tab goes to that tab-bar tab, selects the
+;; window showing the buffer, and takes the buffer out of the clicked
+;; window's tab line; the buffer stays open.  Around
+;; `tab-line-select-tab-buffer', which only the click and RET call:
+;; C-x <left>/<right> show the buffer where they are, as before.  The
+;; tab of the buffer the window shows now is marked but not redirected.
+;;
+;; THE x CLOSES THE BUFFER
+;; -----------------------
+;; `tab-line-close-tab-function' is `my/window-tabs-close': the x kills
+;; the buffer (asking first when it has unsaved changes, as C-x k does),
+;; except a buffer marked as above, which only leaves this tab line --
+;; killing it would also empty the window of the other tab-bar tab.  Set
+;; only while nothing was saved for that option in Customize.
+;;
+;; Every other choice -- names, buttons, cycling, which buffers become
+;; tabs outside the filtered tab-bar tabs -- is Emacs's own option, left
+;; at its default and reachable from the settings (group "Tab Line"
+;; inside "Window tabs").  The defaults are described in
+;; function_helper.org.
 ;;
 ;; KEYS
 ;;   C-x <left> / C-x <right>   previous / next tab of this window (Emacs
@@ -191,11 +215,125 @@ Nothing on Emacs 30, which has no filter option."
       (tab-line-force-update t))))
 
 ;; ============================================================
+;; A BUFFER THAT HAS ITS OWN TAB-BAR TAB
+;; ============================================================
+
+(defface my/window-tabs-elsewhere
+  '((t :slant italic))
+  "Tab of a buffer also shown in another tab-bar tab."
+  :group 'my-window-tabs)
+
+(defun my/window-tabs--elsewhere-tab (buffer &optional window)
+  "Return the other tab-bar tab whose windows show BUFFER, or nil.
+Tabs of WINDOW's frame (default: the selected window) other than the
+current one.  The result is `tab-bar-get-buffer-tab's: the tab's data,
+with `index' (from 0) added."
+  (when (buffer-live-p buffer)
+    (tab-bar-get-buffer-tab buffer (window-frame window) t)))
+
+(defun my/window-tabs--tab-buffer (tab)
+  "The buffer of tab-line TAB, a buffer or an alist with `buffer'."
+  (if (bufferp tab) tab (alist-get 'buffer tab)))
+
+(defun my/window-tabs--face-elsewhere (tab _tabs face _buffer-p _selected-p)
+  "Add `my/window-tabs-elsewhere' to FACE when TAB's buffer is elsewhere.
+One of `tab-line-tab-face-functions'."
+  (if (my/window-tabs--elsewhere-tab (my/window-tabs--tab-buffer tab))
+      (list 'my/window-tabs-elsewhere face)
+    face))
+
+(defun my/window-tabs--cache-key (orig tabs)
+  "ORIG's cache keys for TABS, plus which of them are elsewhere.
+Around `tab-line-cache-key-function': the tab line is redrawn only when
+its key changes, and opening or closing a buffer in another tab-bar tab
+changes nothing else in this one."
+  (append (funcall orig tabs)
+          (list (mapcar (lambda (tab)
+                          (and (my/window-tabs--elsewhere-tab
+                                (my/window-tabs--tab-buffer tab))
+                               t))
+                        tabs))))
+
+(defun my/window-tabs--forget (buffer window)
+  "Take BUFFER out of WINDOW's tab line without killing it.
+Removes it from the window's history (previous and next buffers) and
+from the order kept by `tab-line-tabs-fixed-window-buffers'; when the
+window shows BUFFER, it switches to the previous buffer first, as
+`bury-buffer' does."
+  (when (eq (window-buffer window) buffer)
+    (switch-to-prev-buffer window 'bury))
+  (set-window-prev-buffers
+   window (assq-delete-all buffer (copy-sequence (window-prev-buffers window))))
+  (set-window-next-buffers
+   window (delq buffer (copy-sequence (window-next-buffers window))))
+  (set-window-parameter
+   window 'tab-line-buffers
+   (delq buffer (copy-sequence (window-parameter window 'tab-line-buffers)))))
+
+(defun my/window-tabs--select (orig buffer &optional window)
+  "Go to BUFFER's own tab-bar tab instead of showing it in WINDOW.
+Around `tab-line-select-tab-buffer' (a click or RET on a tab).  When
+another tab-bar tab shows BUFFER and WINDOW does not show it now:
+BUFFER leaves WINDOW's tab line (`my/window-tabs--forget'), that tab
+is selected, and so is its window showing BUFFER.  Otherwise ORIG."
+  (let* ((window (or window (selected-window)))
+         (tab (and (not (eq (window-buffer window) buffer))
+                   (my/window-tabs--elsewhere-tab buffer window))))
+    (if (not tab)
+        (funcall orig buffer window)
+      (my/window-tabs--forget buffer window)
+      (tab-bar-select-tab (1+ (alist-get 'index tab)))
+      (let ((target (get-buffer-window buffer)))
+        (when target (select-window target)))
+      (when (fboundp 'tab-line-force-update)
+        (tab-line-force-update t)))))
+
+(defun my/window-tabs-close (tab)
+  "Close tab-line TAB: kill its buffer, unless it is elsewhere.
+The value of `tab-line-close-tab-function' while this module is on.
+A buffer shown in another tab-bar tab only leaves this window's tab
+line (`my/window-tabs--forget'); any other is killed with `kill-buffer',
+which asks first when it has unsaved changes."
+  (let ((buffer (my/window-tabs--tab-buffer tab)))
+    (when (buffer-live-p buffer)
+      (if (my/window-tabs--elsewhere-tab buffer)
+          (my/window-tabs--forget buffer (selected-window))
+        (kill-buffer buffer)))))
+
+(defvar my/window-tabs--close-set nil
+  "Non-nil when this module set `tab-line-close-tab-function'.")
+
+(defun my/window-tabs--elsewhere-apply (on)
+  "Install the marking, the click and the x when ON, remove them otherwise.
+`tab-line-close-tab-function' is set only when Customize holds no value
+for it, and put back only when this module set it."
+  (if on
+      (progn
+        (add-hook 'tab-line-tab-face-functions #'my/window-tabs--face-elsewhere t)
+        (add-function :around tab-line-cache-key-function
+                      #'my/window-tabs--cache-key)
+        (advice-add 'tab-line-select-tab-buffer :around #'my/window-tabs--select)
+        (unless (or (get 'tab-line-close-tab-function 'saved-value)
+                    (get 'tab-line-close-tab-function 'customized-value))
+          (setq tab-line-close-tab-function #'my/window-tabs-close
+                my/window-tabs--close-set t)))
+    (remove-hook 'tab-line-tab-face-functions #'my/window-tabs--face-elsewhere)
+    (remove-function tab-line-cache-key-function #'my/window-tabs--cache-key)
+    (advice-remove 'tab-line-select-tab-buffer #'my/window-tabs--select)
+    (when my/window-tabs--close-set
+      (setq tab-line-close-tab-function
+            (eval (car (get 'tab-line-close-tab-function 'standard-value)) t)
+            my/window-tabs--close-set nil)))
+  (when (fboundp 'tab-line-force-update)
+    (tab-line-force-update t)))
+
+;; ============================================================
 ;; ON AND OFF
 ;; ============================================================
 ;; `my/window-tabs-mode' is this module's switch (module contract, rule
 ;; 12).  On: the tab line in every window but side windows, the
-;; per-tab filter, C-c u l and l in the View menu.  Off: no tab line, no key, no entry.
+;; per-tab filter, the marking and click of buffers with their own
+;; tab-bar tab, the x that closes, C-c u l and l in the View menu.  Off: no tab line, no key, no entry.
 ;; `global-tab-line-mode' itself, bound to C-c u l, switches the tab line
 ;; for this session only; the switch is what is saved (Customize, or
 ;; C-c n , m for the whole module).
@@ -224,11 +362,13 @@ saves the position in this machine's settings."
         (dolist (frame (frame-list))
           (my/window-tabs--hide-in-side-windows frame))
         (my/window-tabs--filter-apply t)
+        (my/window-tabs--elsewhere-apply t)
         (global-tab-line-mode 1))
     (remove-hook 'window-buffer-change-functions
                  #'my/window-tabs--hide-in-side-windows)
     (my/window-tabs--show-in-side-windows)
     (my/window-tabs--filter-apply nil)
+    (my/window-tabs--elsewhere-apply nil)
     (global-tab-line-mode -1))
   (my/module-keys my/window-tabs-mode my/window-tabs--keys)
   (with-eval-after-load '212-transient

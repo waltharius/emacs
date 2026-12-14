@@ -5,9 +5,11 @@
 ;;; Commentary:
 
 ;; 103-window-tabs turns the built-in tab line on, hides it in side
-;; windows and filters it per tab-bar tab.  Tested: the state after load
-;; (tab line on in an ordinary buffer, the key bound, Emacs's tab-line
-;; options inside the module's settings group); a side window gets the window parameter
+;; windows, filters it per tab-bar tab, marks and redirects buffers that
+;; have their own tab-bar tab, and makes the x close the buffer.
+;; Tested: the state after load (tab line on in an ordinary buffer, the
+;; key bound, Emacs's tab-line options inside the module's settings
+;; group); a side window gets the window parameter
 ;; `tab-line-format' set to `none' while an ordinary window keeps none;
 ;; a parameter set by something else is left alone; the switch off
 ;; turns the tab line, the key, the menu entry and the hidden side
@@ -188,6 +190,120 @@ cleared by the switch."
             (should (memq day2 tabs))
             (should-not (memq note tabs))))
       (mapc #'kill-buffer (list journal note day2)))))
+
+;; ------------------------------------------------------------
+;; Buffers with their own tab-bar tab; the x
+;; ------------------------------------------------------------
+
+(ert-deftest my/wt-test-elsewhere-face-and-click ()
+  "A buffer shown in another tab-bar tab: marked; a click goes there
+and takes it out of this window's tab line, without killing it."
+  (let ((own (generate-new-buffer "wt-own"))
+        (here (generate-new-buffer "wt-here")))
+    (unwind-protect
+        (progn
+          (my/wt-test--with-tab "Own"
+            (switch-to-buffer own)
+            (my/wt-test--with-tab "Here"
+              (switch-to-buffer own)
+              (switch-to-buffer here)
+              (let ((window (selected-window)))
+                (should (my/window-tabs--elsewhere-tab own))
+                (should-not (my/window-tabs--elsewhere-tab here))
+                (should (equal (my/window-tabs--face-elsewhere own nil 'tab-line-tab t nil)
+                               '(my/window-tabs-elsewhere tab-line-tab)))
+                (should (eq (my/window-tabs--face-elsewhere here nil 'tab-line-tab t t)
+                            'tab-line-tab))
+                ;; The click, through Emacs's own command path.
+                (tab-line-select-tab-buffer own window)
+                (should (equal (alist-get 'name (tab-bar--current-tab)) "Own"))
+                (should (eq (window-buffer (selected-window)) own))
+                (should (buffer-live-p own))
+                (tab-bar-switch-to-tab "Here")
+                (should-not (assq own (window-prev-buffers window)))
+                (should-not (memq own (window-next-buffers window)))))))
+      (mapc (lambda (b) (when (buffer-live-p b) (kill-buffer b))) (list own here)))))
+
+(ert-deftest my/wt-test-elsewhere-drawn ()
+  "The drawn tab line carries the face on the tab of a buffer with its
+own tab-bar tab, and drops it when that tab no longer shows the buffer."
+  (let ((own (generate-new-buffer "wt-own"))
+        (here (generate-new-buffer "wt-here"))
+        (other (generate-new-buffer "wt-other")))
+    (cl-flet ((faces-of (name)
+                ;; The strings `tab-line-format' returns, joined with
+                ;; their properties (a batch `format-mode-line' is empty).
+                (let* ((line (mapconcat (lambda (x) (if (stringp x) x ""))
+                                        (tab-line-format) ""))
+                       (pos (string-search name line)))
+                  (and pos (ensure-list (get-text-property pos 'face line))))))
+      (unwind-protect
+          (my/wt-test--with-tab "Own"
+            (switch-to-buffer own)
+            (my/wt-test--with-tab "Here"
+              (switch-to-buffer own)
+              (switch-to-buffer here)
+              (tab-line-mode 1)
+              (should (memq 'my/window-tabs-elsewhere (flatten-tree (faces-of "wt-own"))))
+              (should-not (memq 'my/window-tabs-elsewhere (flatten-tree (faces-of "wt-here"))))
+              ;; The Own tab shows another buffer: the mark goes.
+              (tab-bar-switch-to-tab "Own")
+              (switch-to-buffer other)
+              (tab-bar-switch-to-tab "Here")
+              (should-not (memq 'my/window-tabs-elsewhere
+                                (flatten-tree (faces-of "wt-own"))))))
+        (mapc #'kill-buffer (list own here other))))))
+
+(ert-deftest my/wt-test-click-ordinary-tab ()
+  "A buffer without its own tab-bar tab is shown in the clicked window."
+  (let ((a (generate-new-buffer "wt-a")) (b (generate-new-buffer "wt-b")))
+    (unwind-protect
+        (my/wt-test--with-tab "Solo"
+          (switch-to-buffer a)
+          (switch-to-buffer b)
+          (tab-line-select-tab-buffer a (selected-window))
+          (should (equal (alist-get 'name (tab-bar--current-tab)) "Solo"))
+          (should (eq (window-buffer) a)))
+      (mapc #'kill-buffer (list a b)))))
+
+(ert-deftest my/wt-test-close ()
+  "The x kills an ordinary buffer; a buffer with its own tab-bar tab
+only leaves this tab line."
+  (should (eq tab-line-close-tab-function #'my/window-tabs-close))
+  (let ((own (generate-new-buffer "wt-own"))
+        (plain (generate-new-buffer "wt-plain"))
+        (here (generate-new-buffer "wt-here")))
+    (unwind-protect
+        (my/wt-test--with-tab "Own"
+          (switch-to-buffer own)
+          (my/wt-test--with-tab "Here"
+            (switch-to-buffer own)
+            (switch-to-buffer plain)
+            (switch-to-buffer here)
+            (my/window-tabs-close plain)
+            (should-not (buffer-live-p plain))
+            (my/window-tabs-close own)
+            (should (buffer-live-p own))
+            (should-not (assq own (window-prev-buffers)))))
+      (mapc (lambda (b) (when (buffer-live-p b) (kill-buffer b))) (list own plain here)))))
+
+(ert-deftest my/wt-test-close-respects-customize ()
+  "Off puts Emacs's default back; a value saved in Customize is never touched."
+  (unwind-protect
+      (progn
+        (my/window-tabs-mode -1)
+        (should (eq tab-line-close-tab-function 'bury-buffer))
+        (should-not (memq 'my/window-tabs--face-elsewhere tab-line-tab-face-functions))
+        (should-not (advice-member-p #'my/window-tabs--select 'tab-line-select-tab-buffer))
+        (put 'tab-line-close-tab-function 'saved-value '('kill-buffer))
+        (setq tab-line-close-tab-function 'kill-buffer)
+        (my/window-tabs-mode 1)
+        (should (eq tab-line-close-tab-function 'kill-buffer))
+        (my/window-tabs-mode -1)
+        (should (eq tab-line-close-tab-function 'kill-buffer)))
+    (put 'tab-line-close-tab-function 'saved-value nil)
+    (setq tab-line-close-tab-function 'bury-buffer)
+    (my/window-tabs-mode 1)))
 
 (provide 'test-window-tabs)
 ;;; test-window-tabs.el ends here

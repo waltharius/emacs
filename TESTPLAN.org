@@ -645,6 +645,20 @@ first: on exit it still writes to the old places.
 - [ ] =M-x my/repo-docs-mode= off: the preview server stops and Export
       has no =r=; on again: =r= back.
 
+** R95. Tab line: the x closes; buffers with their own tab-bar tab [0/4]
+- [ ] Open a note in one window, then another: the x on the first one's
+      tab closes it (=C-x b= no longer lists it).  On a note with unsaved
+      changes the x asks first.
+- [ ] Open a note in its own tab-bar tab (=C-c t n=, then the note).
+      In another tab-bar tab, open the same note and then something
+      else in one window: the note's tab is italic.
+- [ ] Click it: Emacs moves to the note's own tab-bar tab, the note's
+      window selected.  Back in the first tab-bar tab: its tab is gone
+      from the line; the note is still open.
+- [ ] Repeat, but the x on the italic tab: the tab goes, the note stays
+      open in its own tab-bar tab.  =C-c n , m=, the module off: the x
+      hides tabs again (Emacs's default); on again: it closes.
+
 ** R94. Journal tab: only journal notes in the tab line [0/3]
 - [ ] In the Journal tab open two days, then a PKS note (a link from
       the day, or =C-c n f f=) in the same window: three tabs while the
