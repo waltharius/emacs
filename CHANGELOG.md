@@ -246,6 +246,7 @@ library is checked against something it did not compute.  See Session
 | Dashboards                                          | `821-dashboards.el`       |
 | Zettelkasten / Folgezettel sequences                | `422-zettelkasten.el`     |
 | Fixed tabs (routing buffers to named tabs)          | `323-fixed-tabs.el`       |
+| Tab line (tabs of the buffers shown in a window)    | `103-window-tabs.el`      |
 | Readwise import and review                          | `424-readwise.el`         |
 | **Migrated-notes inbox review, extraction**         | **`425-inbox-review.el`** |
 | **Custom file load order, startup perf**            | **`init.el`**            |

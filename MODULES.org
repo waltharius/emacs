@@ -77,6 +77,7 @@ decided by 2026-10-25 ("the rest OK", with the changes noted).  /Plan/:
 | 101-ui                 |   100 | keep                    | decided  | 2026-10-25: sessions and completion stay in 100 (Emacs); the look goes to 500 (Look).  Split 2026-10-25zc: the frame's bars to 501b-frame-bars, the Org block display (quote faces, block-marker symbols) to 511-org-appearance, beside org-modern's matching setting.  The mode line stays: it shows the deletion warning of SAFETY.org 2.1, which must not depend on an optional look module |
 | 501b-frame-bars        |   500 | keep                    | decided  | 2026-10-25zc: tool bar and scroll bar off, menu bar on, again after a desktop restore; optional |
 | 102-editing            |   100 | keep                    | decided  |                                                                      |
+| 103-window-tabs        |   100 | keep                    | decided  | 2026-12-14a: new; the built-in tab line (tabs of the buffers a window has shown) on at start, hidden in side windows |
 | 302b-bold-marker       |   300 | keep                    | decided  |                                                                      |
 | 303-spelling           |   300 | keep                    | decided  | slot =spelling=; a jinx module would fill it instead                 |
 | 304-sentence-capitals  |   300 | keep                    | decided  | 2026-11-13g: capital letter at sentence start while typing in Org, through captain (GNU ELPA); the owner's abbreviations in the settings folder.  Off on a new machine |

@@ -237,6 +237,8 @@ Tabs:
   C-c t c - Close tab
   C-c t o - Switch tab
   C-c t r - Rename tab
+  (tabs inside a window, the tab line: C-x with the left/right arrow
+   moves between them; C-c u l shows or hides the line)
 
 Workspace / Dashboards:
   C-c w d - Open notes dashboard
@@ -277,6 +279,7 @@ Spelling:
 
 Appearance and UI (C-c u ...):
   C-c u i - Show/hide inline images in this buffer (recorded in the note)
+  C-c u l - Tabs in windows (tab line) on/off for this session
   C-c u w - Adjust the text column width (+ - 0 d s)
   C-c u f - Adjust font size in all frames
   C-c u p - Toggle spacious padding

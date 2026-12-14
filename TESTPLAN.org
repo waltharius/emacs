@@ -645,6 +645,22 @@ first: on exit it still writes to the old places.
 - [ ] =M-x my/repo-docs-mode= off: the preview server stops and Export
       has no =r=; on again: =r= back.
 
+** R93. Tabs in windows (tab line) [0/5]
+- [ ] Restart Emacs: every window has a row of tabs under the tab bar,
+      without the Options menu; =C-c n , m= lists /103-window-tabs/ on.
+- [ ] In the Journal tab, =C-c n c j=, then two other days (=C-c n c J=
+      or a journal link): three tabs in that window, in the order
+      opened.  =C-x <left>= and =C-x <right>= move between them; from
+      the last, =C-x <right>= goes to the first.
+- [ ] The x on a tab that is not the current one: the tab goes; =C-x b=
+      still lists the buffer.  Opening it again brings the tab back at
+      the end.
+- [ ] =C-c i= on a word of the glossary: the entry on the right has no
+      tab line; =C-c d b= (backlinks): no tab line in that panel either.
+- [ ] =C-c u l=: the tab lines go, in every window; =C-c n v l=: back.
+      =C-c n , m=, turn /103-window-tabs/ off: no tab line, =C-c u l=
+      unbound, View has no =l=; on again: all back.  No restart.
+
 ** R92. Zotero annotations off without a restart [0/2]
 - [ ] With the module on, =C-c n , m=, turn /417d-zotero-annotations/
       off: =C-c x= has no =a= at once; a zotero: link in a note is plain

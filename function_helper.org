@@ -2479,8 +2479,9 @@ appended after =e=, which belongs to =511-org-appearance.el= since.
 | =T= Link tooltips | =630-link-tooltips.el= |
 | =t= Theme light/dark, =y= Pick a theme, =p= Padding, =W= Text width, =S= Font size | =534-appearance.el= |
 | =m= Images in buffer | =644-image-display.el= |
+| =l= Tabs in windows (tab line) | =103-window-tabs.el= |
 
-Order, which is load order: =c i e w T t y p W S m q=.  The Detach
+Order, which is load order: =c i e w T t y p W S m l q=.  The Detach
 column (=f=, =F=) is appended after the Toggle column by
 =323-fixed-tabs.el= (since 2026-10-19).
 
@@ -2580,6 +2581,17 @@ choice in the note. Full description: [[#image-display][Inline Images On and Off
 Same command as =C-c u i=.
 
 Function: =my/image-display-toggle= | Module: =modules/600-look-modifications/644-image-display.el=
+
+*** l — Tabs in windows (tab line)
+:PROPERTIES:
+:CUSTOM_ID: fn-global-tab-line-mode
+:END:
+
+Shows or hides the tab line -- the tabs of the buffers each window has
+shown -- for this session. Full description: [[#window-tabs][Tabs in Windows (Tab Line)]].
+Same command as =C-c u l=.
+
+Function: =global-tab-line-mode= (Emacs) | Module: =modules/100-emacs/103-window-tabs.el=
 
 *** i — Indent headings
 :PROPERTIES:
@@ -6799,6 +6811,7 @@ Modules: =modules/500-look/534-appearance.el= (padding, faces, motion),
 |-----+---------+-------|
 | =C-c u t T m M C R= | theme commands | see [[#theme][Theme]] |
 | =C-c u p= | =my/toggle-spacious-padding= | frame |
+| =C-c u l= | =global-tab-line-mode= | all windows, this session; see [[#window-tabs][Tabs in Windows]] |
 | =C-c u f= | =my/font-size-adjust= | base size, all frames |
 | =C-c u w= | =my/text-width-adjust= | this buffer |
 | =C-c u s= | =my/text-scale-save-to-note= | writes front matter |
@@ -8163,6 +8176,7 @@ module's loading together.
 | =my/cite-preview-mode=    | =450-cite-preview.el=    | the citation under point in the echo area, in every Org buffer (ElDoc) |
 | =my/glossary-mode=        | =451-glossary.el=        | =C-c i=, Find → =p=; off also closes a shown entry |
 | =my/zotero-annotations-mode= | =417d-zotero-annotations.el= | =C-c x a=, the zotero: link type |
+| =my/window-tabs-mode=     | =103-window-tabs.el=     | the tab line in every window but side windows, =C-c u l=, View → =l= |
 
 How a module writes one, with two helpers:
 
@@ -8354,6 +8368,7 @@ Optional (47):
 | =149-packages= | Upgrade the installed packages, with a copy to go back to | -- |
 | =450-cite-preview= | The citation under point shown as it will export | =417-bibliography= |
 | =451-glossary= | Glossary of terms, looked up without leaving the text | -- |
+| =103-window-tabs= | Tabs of the buffers shown in a window (tab line) | -- |
 
 * One symbol, one owner
 :PROPERTIES:
@@ -9102,6 +9117,138 @@ Markdown notes is =my/markdown-display-images-on-open=
 | =440-markdown.el= | no Markdown buffer exists to toggle |
 | =000-core.el= | the choice is applied but not recorded |
 | =331-org-images.el= | none; no code is shared, on purpose |
+
+* Tabs in Windows (Tab Line)
+:PROPERTIES:
+:CUSTOM_ID: window-tabs
+:END:
+
+A row of small tabs at the top of each window, one per buffer that
+window has shown. The tab line is part of Emacs (since 27.1,
+=global-tab-line-mode=); the menu bar has it as Options → Show/Hide →
+Window Tab Line. The module turns it on at every start and hides it in
+side windows; every other choice is Emacs's own option, left at its
+default.
+
+Module: =modules/100-emacs/103-window-tabs.el= (optional, group 100) | menu: [[#fn-global-tab-line-mode][C-c n v l]] | key: =C-c u l= | Tests: =tests/test-window-tabs.el=
+
+** Two levels of tabs
+
+| Row | Where | A tab is | Keys |
+|-----+-------+----------+------|
+| tab bar | top of the frame (=101-ui.el=) | a place: a saved window layout -- Dashboard, Journal, a writing project | =C-c t n c o r= |
+| tab line | top of each window (this module) | a buffer this window has shown | =C-x <left>= / =C-x <right>= |
+
+The second nests inside the first. In the Journal tab the tab line
+holds the days opened in that tab's window; switching to another
+tab-bar tab brings back that tab's windows, each with its own tab line.
+A window split in two has two tab lines, each with its own history.
+
+=centaur-tabs= is recorded as rejected in =534-appearance.el= (buffer
+tabs grouped by rules of their own, a second model of where things
+are). The built-in tab line at its default lists only what one window
+has shown, so it stays inside the tab bar's model.
+
+** Moving between tabs
+
+| Key | Effect |
+|-----+--------|
+| =C-x <left>=, =C-x C-<left>= | previous tab of this window |
+| =C-x <right>=, =C-x C-<right>= | next tab of this window |
+| =C-x M-<left>=, =C-x M-<right>= | move the current tab left or right (Emacs 31) |
+| click | that tab |
+| middle click, or the x | close the tab (see below) |
+| drag | move the tab |
+| Shift + wheel over the line | previous / next tab |
+| wheel over the line | scroll a line too long for the window |
+
+Until Emacs 29 =C-x <left>= and =C-x <right>= are =previous-buffer= and
+=next-buffer=; from Emacs 30 the tab line binds them to its own
+commands, which follow the order shown, and from the last tab go round
+to the first (=tab-line-switch-cycling=). With =repeat-mode= on (not
+switched on in this configuration), the arrows alone repeat after the
+first =C-x <left>=.
+
+** What the x does
+
+It *hides the tab, it does not close the buffer*
+(=tab-line-close-tab-function= is =bury-buffer=): the buffer stays open,
+=C-x b= still lists it, and opening it again in that window brings the
+tab back. =C-x k= closes the buffer and with it every tab of it. From
+Emacs 31 the x of a tab whose buffer has unsaved changes is a dot
+(=tab-line-close-modified-button-show=).
+
+** Which tabs appear, and when they disappear
+
+The buffers this window has shown, in the order they were first shown;
+a new one is added at the end (=tab-line-tabs-function= is
+=tab-line-tabs-fixed-window-buffers=, Emacs's default since 30).
+
+A tab disappears when its buffer is closed. The session trim of
+=101-ui.el= closes file buffers at every save of the session (on idle
+and on quitting): it keeps the 10 most recently used
+(=my/desktop-max-buffers=), the 3 most recent of each tab
+(=my/desktop-tab-protect-depth=), pinned ones (=C-c d k=) and the files
+of =my/desktop-always-keep-regexps=. So after a day of browsing old
+journal notes the line holds the recent ones, not all of them -- by
+design of the trim, which the tab line does not change.
+=C-c d p= (=my/desktop-show-protected=) lists what the next save keeps.
+
+After a restart a window's tabs are those of its history restored with
+the session, not necessarily all it had.
+
+** Side windows
+
+The glossary entry (=451-glossary.el=), Denote's backlinks
+(=204-denote.el=) and which-key show in side windows: panels beside the
+text, not places where buffers follow one another. Their tab line would
+hold one tab, so it is hidden there, through the window parameter
+=tab-line-format= set to =none=, which Emacs reads before the buffer's
+own (=window_wants_tab_line=, window.c). A window parameter rather than
+an exclusion by name or mode: the glossary buffer is a cloned indirect
+buffer of an Org note, which inherits the note's tab line and matches
+no mode to exclude, and a future panel is covered without being named.
+Set on every change of buffers in a frame's windows
+(=window-buffer-change-functions=); a =tab-line-format= set there by
+something else is left alone.
+
+** Settings
+
+=C-c n , ,= → /Interface and appearance/ → /Window tabs/: the switch,
+and inside, Emacs's own group /Tab Line/ (=custom-add-to-group=). The
+ones worth knowing:
+
+| Option | Default | Other values |
+|--------+---------+--------------|
+| =tab-line-tabs-function= | this window's buffers, fixed order | most recently used first (=tab-line-tabs-window-buffers=); every buffer of the same major mode; every buffer, in groups by mode |
+| =tab-line-close-tab-function= | =bury-buffer= (hide) | =kill-buffer= (the x closes the buffer) |
+| =tab-line-close-button-show= | on every tab | the current tab only, the others only, none |
+| =tab-line-new-button-show= | =t= (the + at the end, a menu of buffers) | =nil= |
+| =tab-line-tab-name-function= | the buffer name | shortened to =tab-line-tab-name-truncated-max= (20) characters |
+| =tab-line-switch-cycling= | =t= | =nil= (stop at the first and last tab) |
+| =tab-line-exclude-modes= | =completion-list-mode= | more major modes without a tab line |
+| =tab-line-exclude-buffers= | none | buffer names or conditions without a tab line (Emacs 31) |
+| =tab-line-tabs-window-buffers-filter-function= | every buffer | =tab-line-tabs-non-excluded=: excluded buffers are not tabs elsewhere either (Emacs 31) |
+
+Colours come from the theme: modus-themes draws the =tab-line-*= faces
+from the same palette entries as the tab bar (=bg-tab-bar=,
+=bg-tab-current=, =bg-tab-other=), which =509-theme.el= sets.
+
+** On and off
+
+The switch =my/window-tabs-mode= (on by default; =C-c n , m= for the
+whole module) adds the tab line, =C-c u l= and =l= in the View menu.
+=C-c u l= (=global-tab-line-mode=) shows or hides the line for this
+session; the next start follows the switch. Saving
+=global-tab-line-mode= from the Options menu does not decide it: the
+switch turns it on again at start.
+
+** Degradation
+
+| Missing module | Effect |
+|----------------+--------|
+| =212-transient.el= | no =l= entry; =C-c u l= still works |
+| this module | no tab line unless switched on from the Options menu; nothing else changes |
 
 * Global Keybindings
 :PROPERTIES:

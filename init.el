@@ -212,6 +212,13 @@
    ;; buffer into a side window.  Loaded after 212-transient.el, whose
    ;; Find menu it appends to (it waits for it otherwise).
    "451-glossary"             ; Glossary (C-c i, C-c n f p)
+   ;; Optional: the built-in tab line -- a row of tabs at the top of
+   ;; each window, one per buffer the window has shown -- on at every
+   ;; start, hidden in side windows.  Loaded after 212-transient.el,
+   ;; whose View menu it inserts into (it waits for it otherwise), and
+   ;; after 644-image-display.el, so that its entry comes after m.
+   ;; Without this file the tab line is off unless switched on by hand.
+   "103-window-tabs"          ; Tabs in windows (C-c u l, C-c n v l)
    ))
 
 (add-hook 'emacs-startup-hook

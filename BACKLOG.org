@@ -141,6 +141,9 @@ settles; a line is a reminder, not the text to paste.
   notes looked up into a side window, =C-c i= and =C-c n f p=
   (2026-12-12a); also for the Polish guide (=docs/pl/PIERWSZE-KROKI.md=,
   the table of keys).
+- /Optional modules/: 103-window-tabs, the built-in tab line (tabs of the
+  buffers a window has shown) on at start, hidden in side windows,
+  =C-c u l= and =C-c n v l= (2026-12-14a); also for the Polish guide.
 
 ** Help text of C-c h k (208-keybindings.el)
 - Brought up to date for Find, Insert and Export on 2026-10-19e; still
