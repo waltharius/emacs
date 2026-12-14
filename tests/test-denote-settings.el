@@ -15,9 +15,11 @@
 ;; two prompts of denote-org are answered by advice, not `cl-letf'
 ;; (TESTING.org, rule 13).
 ;;
-;; Since 2026-12-14e, with C-u (a heading of the same note) the link is
-;; Org's internal [[#CUSTOM_ID][Heading]], not a denote: link to the
-;; note itself.
+;; Since 2026-12-14e a link to a heading of the same note is Org's
+;; internal [[#CUSTOM_ID][Heading]], not a denote: link to the note
+;; itself; since 2026-12-14f it has its own key, l i
+;; (`my/denote-link-to-heading-here'), and a capture buffer counts as
+;; the note its entry goes into.
 ;;
 ;;   emacs -Q --batch --eval '(package-initialize)' -l ert \
 ;;     -l tests/test-denote-settings.el -f ert-run-tests-batch-and-exit
@@ -214,7 +216,7 @@ both prompts with a void function (2026-12-06)."
       (fset 'denote-link--ol-format-heading-description definition))))
 
 (defun my/ds-test--link-here (source text &optional region)
-  "Write TEXT into SOURCE, then run C-u `my/denote-link-to-heading' there.
+  "Write TEXT into SOURCE, then run `my/denote-link-to-heading-here' there.
 The heading chosen is the one on line 4 of TEXT.  With REGION, a
 string, it is inserted at the end and selected before the command.
 Return the text the source buffer holds afterwards."
@@ -226,11 +228,11 @@ Return the text the source buffer holds afterwards."
       (insert region)
       (set-mark (- (point) (length region)))
       (activate-mark))
-    (my/denote-link-to-heading '(4))
+    (my/denote-link-to-heading-here)
     (buffer-string)))
 
 (ert-deftest my/ds-test-heading-link-here-is-internal ()
-  "With C-u the link is Org's internal [[#CUSTOM_ID][Heading]]: no
+  "l i: the link is Org's internal [[#CUSTOM_ID][Heading]]: no
 denote: part, the heading's text alone as description (no note title,
 no tags), and the CUSTOM_ID written under the heading of the same note."
   (skip-unless (locate-library "denote-org"))
@@ -244,7 +246,7 @@ no tags), and the CUSTOM_ID written under the heading of the same note."
       (should (string-search (concat ":CUSTOM_ID: " (match-string 1 text)) text)))))
 
 (ert-deftest my/ds-test-heading-link-here-existing-id ()
-  "With C-u a CUSTOM_ID already under the heading is the link's target."
+  "l i: a CUSTOM_ID already under the heading is the link's target."
   (skip-unless (locate-library "denote-org"))
   (require 'denote-org)
   (my/ds-test-with-notes
@@ -256,7 +258,7 @@ no tags), and the CUSTOM_ID written under the heading of the same note."
                                  (split-string text "\n")))))))
 
 (ert-deftest my/ds-test-heading-link-here-region-kept ()
-  "With C-u a region selected before the command stays the description."
+  "l i: a region selected before the command stays the description."
   (skip-unless (locate-library "denote-org"))
   (require 'denote-org)
   (my/ds-test-with-notes
@@ -275,8 +277,74 @@ was already in the note, right after point, stays as it was."
     (with-temp-buffer
       (org-mode)
       (insert old)
-      (my/denote--internal-heading-link 1 1 nil)
+      (my/denote--internal-heading-link 1 1 "20260102T100000" nil)
       (should (equal (buffer-string) old)))))
+
+(ert-deftest my/ds-test-heading-link-other-note-stays-denote ()
+  "A link to a heading of another note keeps its denote: form, even
+when the text between the positions is exactly that link."
+  (let ((old "[[denote:20260102T100000::#h:x][Cel::Kant]]"))
+    (with-temp-buffer
+      (org-mode)
+      (insert old)
+      (my/denote--internal-heading-link 1 (point-max) "20260101T100000" nil)
+      (should (equal (buffer-string) old)))))
+
+(defmacro my/ds-test-in-capture-of (source text &rest body)
+  "Run BODY in a buffer like a capture of SOURCE, holding TEXT.
+As `org-capture' does, by its own `org-capture-get-indirect-buffer':
+an indirect buffer of SOURCE's buffer, narrowed to an entry added at
+its end, point in that entry.  The capture buffer is killed afterwards."
+  (declare (indent 2))
+  `(progn
+     (require 'org-capture)
+     (with-temp-file ,source (insert ,text))
+     (let* ((base (find-file-noselect ,source))
+            (capture (org-capture-get-indirect-buffer base "CAPTURE")))
+       (unwind-protect
+           (with-current-buffer capture
+             (goto-char (point-max))
+             (let ((entry (point)))
+               (insert "* Nowy termin\nPatrz: ")
+               (narrow-to-region entry (point-max)))
+             ,@body)
+         (kill-buffer capture)))))
+
+(ert-deftest my/ds-test-heading-link-here-in-capture ()
+  "l i in a capture buffer: the headings are those of the note the entry
+goes into, its whole buffer, and the link is internal."
+  (skip-unless (locate-library "denote-org"))
+  (require 'denote-org)
+  (my/ds-test-with-notes
+    (my/ds-test-in-capture-of source
+        "#+title: Zrodlo\n#+identifier: 20260101T100000\n\n* Kant\nTekst.\n"
+      (setq my/ds-test--answers (list "4\t* Kant"))
+      (my/denote-link-to-heading-here)
+      (should (string-match "Patrz: \\[\\[#\\(h:[^]]+\\)\\]\\[Kant\\]\\]\\'" (buffer-string)))
+      (let ((id (match-string 1 (buffer-string))))
+        (save-restriction
+          (widen)
+          (should (string-search (concat ":CUSTOM_ID: " id) (buffer-string))))))))
+
+(ert-deftest my/ds-test-heading-link-to-capture-target-is-internal ()
+  "l h in a capture buffer, choosing the note the entry goes into: the
+link is internal too (the link of the glossary of 2026-12-14)."
+  (skip-unless (locate-library "denote-org"))
+  (require 'denote-org)
+  (my/ds-test-with-notes
+    (my/ds-test-in-capture-of source
+        "#+title: Zrodlo\n#+identifier: 20260101T100000\n\n* Kant\nTekst.\n"
+      (setq my/ds-test--answers (list source "4\t* Kant"))
+      (my/denote-link-to-heading)
+      (should (string-match-p "Patrz: \\[\\[#h:[^]]+\\]\\[Kant\\]\\]\\'" (buffer-string))))))
+
+(ert-deftest my/ds-test-heading-link-here-needs-a-note ()
+  "l i in a buffer with no note behind it says so."
+  (skip-unless (locate-library "denote-org"))
+  (require 'denote-org)
+  (with-temp-buffer
+    (org-mode)
+    (should-error (my/denote-link-to-heading-here) :type 'user-error)))
 
 (ert-deftest my/ds-test-heading-link-in-insert-menu ()
   "Insert → l h runs `my/denote-link-to-heading' once 212-transient loads."
@@ -285,6 +353,36 @@ was already in the note, right after point, stays as it was."
   (should (eq (my/transient--layout-command
                (transient-get-suffix 'my/notes-insert-menu "lh"))
               #'my/denote-link-to-heading)))
+
+(ert-deftest my/ds-test-heading-link-here-in-insert-menu ()
+  "Insert → l i runs `my/denote-link-to-heading-here'."
+  (my/test-load-modules "205-notes" "212-transient")
+  (skip-unless (fboundp 'my/notes-insert-menu))
+  (should (eq (my/transient--layout-command
+               (transient-get-suffix 'my/notes-insert-menu "li"))
+              #'my/denote-link-to-heading-here)))
+
+(ert-deftest my/ds-test-heading-link-here-through-the-menu ()
+  "The keys themselves, Insert menu then l i, in a note: an internal
+link.  The direct call is not enough -- C-u typed before the menu was
+lost on its way to l h, which no direct call shows (2026-12-14f)."
+  (skip-unless (locate-library "denote-org"))
+  (require 'denote-org)
+  (my/test-load-modules "205-notes" "212-transient")
+  (skip-unless (fboundp 'my/notes-insert-menu))
+  (my/ds-test-with-notes
+    (with-temp-file source
+      (insert "#+title: Zrodlo\n#+identifier: 20260101T100000\n\n* Kant\nTekst.\n"))
+    (setq my/ds-test--answers (list "4\t* Kant"))
+    ;; Keys go to the buffer of the selected window, not to the
+    ;; buffer of `with-current-buffer'.
+    (with-current-buffer (switch-to-buffer (find-file-noselect source))
+      (goto-char (point-max))
+      (let ((map (make-sparse-keymap)))
+        (define-key map (kbd "C-c z") #'my/notes-insert-menu)
+        (use-local-map map)
+        (execute-kbd-macro (kbd "C-c z l i")))
+      (should (string-match-p "\\[\\[#h:[^]]+\\]\\[Kant\\]\\]\\'" (buffer-string))))))
 
 (provide 'test-denote-settings)
 ;;; test-denote-settings.el ends here

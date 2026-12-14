@@ -749,7 +749,7 @@ One term in the glossary:
 | heading         | the term                                                                                                                                                               |
 | tags            | the discipline (=:ekonomia:polityka:=); shown beside it, found with =&=                                                                                                |
 | =:ALIASES:=     | other names of the same term, =;= between them: synonyms, other languages; found by typing them.  Two terms may share an alias: both are listed, nothing opens at once |
-| =:CUSTOM_ID:=   | not needed by the glossary; the address a link to this heading uses (=C-c n i l h= adds one when it links); unique within the file                                     |
+| =:CUSTOM_ID:=   | not needed by the glossary; the address a link to this heading uses (=C-c n i l h= / =l i= add one when they link); unique within the file                                     |
 | first paragraph | the definition; its first sentence shows on the list                                                                                                                   |
 | subheadings     | the senses: one author, one discipline each                                                                                                                            |
 
@@ -1217,8 +1217,9 @@ rather than text.
 
 *Links are two keys* (since 2026-12-06): =l= and a second key --
 =ll= a link to a note, =lL= a link to a new note, =lu= a web link,
-=lh= a link to a heading of a note (=204-denote.el=), =ls= a link
-chosen by a content search (=341-notes-search.el=).
+=lh= a link to a heading of a note and =li= one to a heading of the
+current note (=204-denote.el=), =ls= a link chosen by a content search
+(=341-notes-search.el=).
 After =l= the menu greys out every entry that does not start with it;
 =C-g= goes back to the whole menu, a second =C-g= closes it.  Until
 then the keys were =l=, =L= and =u=.  =H= stays a single key, last in
@@ -1445,16 +1446,28 @@ Function: =denote-link= (Denote package), =my/denote-sort-newest-first=
 :END:
 
 Asks for an Org note, then for one of its headings, and inserts a link
-to that heading: =[[denote:ID::#CUSTOM_ID][Title::Heading]]=.  =C-u=
-first: a heading of the current note, linked internally (below).  A
+to that heading: =[[denote:ID::#CUSTOM_ID][Title::Heading]]=.  A
 region selected before the command becomes the link's description.  Org
 notes only, at both ends: in a Markdown note the command says so.
 
-*A heading of the same note (=C-u=).*  The link is Org's own link
-inside a file, =[[#CUSTOM_ID][Heading]]=, not a =denote:= link from the
-note to itself; the description is the heading's text alone, without
-the note's title, TODO keyword or tags.  A selected region stays the
-description.  =C-c C-o= on it moves to the heading in the same buffer.
+*li — a heading of the current note.*  =C-c n i l i=
+(=my/denote-link-to-heading-here=) lists the headings of the note being
+edited and inserts Org's own link inside a file,
+=[[#CUSTOM_ID][Heading]]=, not a =denote:= link from the note to
+itself.  It has its own key because Denote's note prompt (=lh=) leaves
+the current note out, by Denote's design.  The same can be reached
+with =C-u= pressed /inside/ the menu, =C-c n i C-u l h=; a =C-u= typed
+before =C-c n= goes to the menu, not to the entry, and is lost.
+
+*A link to the same note is internal.*  Whichever key made it, a link
+to a heading of the note the text is in becomes
+=[[#CUSTOM_ID][Heading]]=: the description is the heading's text alone,
+without the note's title, TODO keyword or tags; a selected region stays
+the description.  =C-c C-o= on it moves to the heading in the same
+buffer.  In a capture buffer "the note the text is in" is the note the
+entry goes into: =li= there lists that note's headings (all of them,
+not only the entry's), and =lh= choosing that note gives an internal
+link too -- e.g. a new glossary term pointing to another term.
 Denote's command has no option for this, so the link it inserts is
 rewritten right after (=my/denote--internal-heading-link=); choosing the
 heading and writing its =CUSTOM_ID= stay Denote's.  Such a link is not
@@ -1493,7 +1506,7 @@ is kept or not.
 Not yet: a link to a paragraph (BACKLOG.org, /Links to a paragraph, for
 capture and hubs/).
 
-Function: =my/denote-link-to-heading=, =my/denote--internal-heading-link=, =my/denote-org-usable-p=, =my/denote-call-tidily=, =denote-org-link-to-heading= (denote-org package) | Module: =modules/200-foundation/204-denote.el= | Tests: =tests/test-denote-settings.el=
+Function: =my/denote-link-to-heading=, =my/denote-link-to-heading-here=, =my/denote--internal-heading-link=, =my/denote--this-note=, =my/denote-org-usable-p=, =my/denote-call-tidily=, =denote-org-link-to-heading= (denote-org package) | Module: =modules/200-foundation/204-denote.el= | Tests: =tests/test-denote-settings.el=
 
 *** ls — Link from search
 :PROPERTIES:
@@ -11878,7 +11891,11 @@ heading (=my/denote-link-to-heading=, since 2026-12-06c): the link
 names the heading's =CUSTOM_ID=, which is on disk in the chosen note
 and its buffer gone when it was not open before; a note open and saved
 before is saved and stays open; one with unsaved changes of its own is
-left unsaved; Insert → =lh= runs the command; Denote's note prompt
+left unsaved; Insert → =lh= runs the command; a link to a heading of
+the same note is internal, =[[#CUSTOM_ID][Heading]]= (2026-12-14e),
+by =li= (Insert → =li= runs it, typed as keys through the menu), in a
+capture buffer too, and by =lh= choosing the note a capture goes into
+(2026-12-14f); Denote's note prompt
 sorts newest note first by the identifier, not by the time a file was
 written, and files without one last; without the Denote 4.3
 function denote-org calls, the command stops before the first prompt.

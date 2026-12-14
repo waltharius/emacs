@@ -645,16 +645,26 @@ first: on exit it still writes to the old places.
 - [ ] =M-x my/repo-docs-mode= off: the preview server stops and Export
       has no =r=; on again: =r= back.
 
-** R96. A link to a heading of the same note is internal [0/4]
-- [ ] In the glossary note (on notes2), under one term, =C-u C-c n i l
-      h=, another term of the same note: the link reads
+** R96. A link to a heading of the same note is internal [0/6]
+Reworked 2026-12-14f: the first version needed =C-u=, which typed
+before =C-c n= never reached the entry.
+- [ ] =C-c n i=: =li= Link to heading in this note, in the Link column.
+- [ ] In the glossary note (on notes2), under one term, =C-c n i l i=:
+      the headings of this note; another term: the link reads
       =[[#h:...][Term]]= -- no =denote:=, no note title, no tags (the
-      raw text: =M-x org-toggle-link-display=).
-- [ ] =C-c C-o= on it: point goes to that term, in the same buffer.
+      raw text: =M-x org-toggle-link-display=).  =C-c C-o= on it: point
+      goes to that term, in the same buffer.
 - [ ] A term without a =CUSTOM_ID=: it gets one, the link names it.
-- [ ] A word selected first, then =C-u C-c n i l h=: the word stays the
-      link's description.  =C-c n i l h= without =C-u=, another note:
-      the link is =[[denote:...][Title::Heading]]= as before (R82).
+- [ ] A word selected first, then =C-c n i l i=: the word stays the
+      link's description.
+- [ ] Adding a new glossary term (=C-c i=), in the capture window
+      =C-c n i l i=: every term of the glossary listed, not only the new
+      one; the link is internal.  The same with =C-c n i l h= choosing
+      the glossary note.  =C-c C-c=: the link and the term's
+      =CUSTOM_ID= are in the glossary.
+- [ ] =C-c n i l h=, another note: the link is
+      =[[denote:...][Title::Heading]]= as before (R82).  =C-c n i l i=
+      in =*scratch*=: "This buffer is not a note".
 
 ** R95. Tab line: the x closes; buffers with their own tab-bar tab [0/4]
 - [ ] Open a note in one window, then another: the x on the first one's
