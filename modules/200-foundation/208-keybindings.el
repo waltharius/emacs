@@ -215,7 +215,7 @@ Capture:
 
 Glossary:
   C-c i   - Look up a term, or add it (glossary and concept notes,
-            side window; q closes, e edits)  (also C-c n f p)
+            side window; q closes, e edits)  (also C-c n c g)
             C-u C-c i adds a sense to the term chosen
 
 Git / Magit:

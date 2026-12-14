@@ -210,8 +210,8 @@
    "450-cite-preview"         ; Citation preview (echo area)
    ;; Optional: glossary of terms and concept notes, looked up from any
    ;; buffer into a side window.  Loaded after 212-transient.el, whose
-   ;; Find menu it appends to (it waits for it otherwise).
-   "451-glossary"             ; Glossary (C-c i, C-c n f p)
+   ;; Create menu it appends to (it waits for it otherwise).
+   "451-glossary"             ; Glossary (C-c i, C-c n c g)
    ;; Optional: the built-in tab line -- a row of tabs at the top of
    ;; each window, one per buffer the window has shown -- on at every
    ;; start, hidden in side windows.  Loaded after 212-transient.el,

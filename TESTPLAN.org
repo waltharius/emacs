@@ -645,6 +645,14 @@ first: on exit it still writes to the old places.
 - [ ] =M-x my/repo-docs-mode= off: the preview server stops and Export
       has no =r=; on again: =r= back.
 
+** R97. Glossary in the Create menu [0/3]
+- [ ] =C-c n c=: =g= Glossary (add / look up) in the Create column,
+      after =L=.  =C-c n f=: no =p= any more.
+- [ ] =C-c n c g=, a term that exists: it opens on the right; a name
+      that is not there: the capture of a new term, as with =C-c i=.
+- [ ] =C-c n c C-u g=: first a glossary term to choose, then the
+      subheading -- a new sense, as with =C-u C-c i=.
+
 ** R96. A link to a heading of the same note is internal [0/6]
 Reworked 2026-12-14f: the first version needed =C-u=, which typed
 before =C-c n= never reached the entry.

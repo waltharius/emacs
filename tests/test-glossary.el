@@ -561,16 +561,18 @@ in the transient version installed (see test-notes-search.el)."
   (cadr (memq :command (flatten-tree (append (transient-get-suffix menu key) nil)))))
 
 (ert-deftest my/gl-test-menu-and-key ()
-  "C-c i and p after b in the Find menu run the lookup."
-  (skip-unless (fboundp 'my/notes-find-menu))
+  "C-c i and g after L in the Create menu run the lookup; the Find
+menu no longer has it (moved 2026-12-14g)."
+  (skip-unless (fboundp 'my/notes-create-menu))
   (should (eq (global-key-binding (kbd "C-c i")) 'my/glossary-lookup))
-  (should (eq (my/gl-test--suffix-command 'my/notes-find-menu "p") 'my/glossary-lookup))
-  (let ((keys (my/transient--layout-keys 'my/notes-find-menu)))
-    (should (< (seq-position keys "b") (seq-position keys "p")))))
+  (should (eq (my/gl-test--suffix-command 'my/notes-create-menu "g") 'my/glossary-lookup))
+  (let ((keys (my/transient--layout-keys 'my/notes-create-menu)))
+    (should (< (seq-position keys "L") (seq-position keys "g"))))
+  (should-not (ignore-errors (transient-get-suffix 'my/notes-find-menu "p"))))
 
 (ert-deftest my/gl-test-switch ()
   "Off: no key, no menu entry, an entry shown is closed.  On: both back."
-  (skip-unless (fboundp 'my/notes-find-menu))
+  (skip-unless (fboundp 'my/notes-create-menu))
   (my/gl-test--with-notes
     (save-window-excursion
       (unwind-protect
@@ -579,12 +581,42 @@ in the transient version installed (see test-notes-search.el)."
             (my/glossary-mode -1)
             (should-not (get-buffer my/glossary--buffer-name))
             (should-not (eq (global-key-binding (kbd "C-c i")) 'my/glossary-lookup))
-            (should-not (ignore-errors (transient-get-suffix 'my/notes-find-menu "p")))
+            (should-not (ignore-errors (transient-get-suffix 'my/notes-create-menu "g")))
             (my/glossary-mode 1)
             (should (eq (global-key-binding (kbd "C-c i")) 'my/glossary-lookup))
-            (should (eq (my/gl-test--suffix-command 'my/notes-find-menu "p")
+            (should (eq (my/gl-test--suffix-command 'my/notes-create-menu "g")
                         'my/glossary-lookup)))
         (my/glossary-mode 1)))))
+
+(defvar my/gl-test--calls nil
+  "Prefix arguments the lookup was called with, newest first.")
+
+(defun my/gl-test--record-call (&rest _)
+  "Stand in for the lookup: note the prefix argument it got."
+  (interactive)
+  (push current-prefix-arg my/gl-test--calls))
+
+(ert-deftest my/gl-test-create-menu-keys ()
+  "Typed through the Create menu: g runs the lookup without a prefix,
+C-u g (C-u inside the menu) with one -- the new sense of a term.
+205-notes is loaded for the other commands of the menu: transient
+refuses to open a menu with an undefined command in it."
+  (my/test-load-modules "205-notes")
+  (skip-unless (fboundp 'my/notes-create-menu))
+  (setq my/gl-test--calls nil)
+  (let ((record #'my/gl-test--record-call))
+    (advice-add 'my/glossary-lookup :override record)
+    (unwind-protect
+        (with-temp-buffer
+          ;; Keys go to the buffer of the selected window.
+          (switch-to-buffer (current-buffer))
+          (let ((map (make-sparse-keymap)))
+            (define-key map (kbd "C-c z") #'my/notes-create-menu)
+            (use-local-map map)
+            (execute-kbd-macro (kbd "C-c z g"))
+            (execute-kbd-macro (kbd "C-c z C-u g"))))
+      (advice-remove 'my/glossary-lookup record))
+    (should (equal my/gl-test--calls '((4) nil)))))
 
 (provide 'test-glossary)
 ;;; test-glossary.el ends here

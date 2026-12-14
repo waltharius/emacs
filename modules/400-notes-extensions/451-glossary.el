@@ -10,7 +10,7 @@
 ;; one Org note, looked up from any buffer without leaving the text
 ;; being written.
 ;;
-;;   C-c i       look up a term (also C-c n f p)
+;;   C-c i       look up a term, or add it (also C-c n c g)
 ;;
 ;; WHAT THE GLOSSARY IS.  An ordinary Denote note in the documentation
 ;; silo, recognised by the Denote keyword `my/glossary-keyword'
@@ -788,15 +788,22 @@ there ever becomes a new term."
 ;; ON AND OFF
 ;; ============================================================
 ;; `my/glossary-mode' is this module's switch (module contract, rule
-;; 12).  On: C-c i, the Find menu's p, and the hint in the header line
+;; 12).  On: C-c i, the Create menu's g, and the hint in the header line
 ;; of a glossary capture.  Off: none of them, and an entry still shown
 ;; is closed; the commands remain for M-x and the glossary note stays as
-;; it is.  The entry is appended after b of the Find
-;; column, a key of 212-transient.el itself, so it does not depend on
-;; another optional module.
+;; it is.  The entry is appended after L of the Create column, a key of
+;; 212-transient.el itself, so it does not depend on another optional
+;; module.
+;;
+;; In the Create menu, not Find (until 2026-12-14g it was C-c n f p):
+;; the command adds terms and senses as much as it looks them up, and
+;; the owner looks for it among the things that make or change a note.
+;; The label says both.  C-u for a new sense is typed inside the menu,
+;; C-c n c C-u g: typed before C-c n it would reach the menu, not the
+;; entry.
 
 (defconst my/glossary--menu-entries
-  '((append my/notes-find-menu "b" ("p" "Glossary" my/glossary-lookup)))
+  '((append my/notes-create-menu "L" ("g" "Glossary (add / look up)" my/glossary-lookup)))
   "Menu entries of this module, for `my/transient-entries'.")
 
 (defconst my/glossary--keys
@@ -805,7 +812,7 @@ there ever becomes a new term."
 
 (define-minor-mode my/glossary-mode
   "The glossary as a module, switched on and off.
-On: C-c i and p in the Find menu (C-c n f), and the hint in the
+On: C-c i and g in the Create menu (C-c n c), and the hint in the
 header line of a glossary capture.  Off: none of them, and an entry
 still shown is closed; the commands remain for M-x.  Customize
 saves the position in this machine's settings."

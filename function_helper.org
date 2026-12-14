@@ -194,6 +194,14 @@ The Capture column (=i c m=) is inserted by =306-capture.el= since
 2026-10-19, as a whole column before the Quit column; without that
 module the menu has no Capture column.
 
+=g= (Glossary, add / look up) comes from =451-glossary.el=, appended
+after =L=, a key of =212-transient.el= itself; it goes when that module
+is turned off ([[#glossary][g — Glossary]]).  It was =p= in the Find
+menu until 2026-12-14g: the command adds terms and senses as much as it
+looks them up.  A new sense of a term: =C-u= inside the menu,
+=C-c n c C-u g= (a =C-u= typed before =C-c n= reaches the menu, not the
+entry).
+
 *** n — New note
 :PROPERTIES:
 :CUSTOM_ID: fn-my-denote-base
@@ -450,6 +458,170 @@ right in split window.
 
 Function: =my/denote-linked-note= | Module: =modules/200-foundation/205-notes.el=
 
+*** g — Glossary (add / look up)
+:PROPERTIES:
+:CUSTOM_ID: glossary
+:END:
+
+Looks up a term in the glossary and in the concept notes, and shows it
+in a side window on the right without leaving the text being written;
+adds a term that is not there, or a new sense of one that is.  Also
+=C-c i=, from any buffer.
+
+**** In short: how to use it
+:PROPERTIES:
+:CUSTOM_ID: glossary-in-short
+:END:
+
+| To ...                                   | Do                                                                                                                                                                                              |
+|------------------------------------------+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| look up a term                           | =C-c i= (or =C-c n c g=), type part of its name or an alias, =RET=                                                                                                                              |
+| look up the word under the cursor        | =C-c i= on it: the prompt starts from the word, two last letters dropped ("komunizmu" → "komuniz"); a word that is exactly a term or an alias opens at once                                     |
+| search tags and definitions              | in the same prompt, a word starting with =&=: =&polityka= (a tag), =&bezklasowe= (a word of the first sentence); =kom &polityka= both                                                           |
+| read it                                  | it opens on the right; =SPC= scrolls, =q= closes it and the cursor is back in the text                                                                                                          |
+| change it                                | =e= in that window on the right; edit; =C-x C-s= saves into the glossary                                                                                                                        |
+| add a new term                           | =C-c i=, type its name, =RET= -- or =M-RET= when a term is still highlighted on the list; answer aliases (=;= between them) and tags; write the definition; =C-c C-c= saves, =C-c C-k= drops it |
+| add a sense (another author, discipline) | =C-u C-c i= on an empty spot, choose the term, name the sense ("u Marksa"), write it, =C-c C-c=; on the term's name or alias in the text the choice is skipped                                  |
+
+What the list shows: the glossary's terms under "Słownik" and the
+concept notes (=C-c n l p=) under "Notatki pojęć"; each with its
+aliases in parentheses, then its tags and the first sentence of its
+definition.  A sense is added only to a glossary term, so =C-u C-c i=
+lists no notes.
+
+One term in the glossary:
+
+| Part            | What it is for                                                                                                                                                         |
+|-----------------+------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| heading         | the term                                                                                                                                                               |
+| tags            | the discipline (=:ekonomia:polityka:=); shown beside it, found with =&=                                                                                                |
+| =:ALIASES:=     | other names of the same term, =;= between them: synonyms, other languages; found by typing them.  Two terms may share an alias: both are listed, nothing opens at once |
+| =:CUSTOM_ID:=   | not needed by the glossary; the address a link to this heading uses (=C-c n i l h= / =l i= add one when they link); unique within the file                                     |
+| first paragraph | the definition; its first sentence shows on the list                                                                                                                   |
+| subheadings     | the senses: one author, one discipline each                                                                                                                            |
+
+**** Details
+:PROPERTIES:
+:CUSTOM_ID: glossary-details
+:END:
+
+*The glossary* is an Org note carrying the Denote keyword
+=my/glossary-keyword= (=słownik=; Denote keeps the Polish letter, so
+=slownik= would be another keyword), in the documentation silo.  It is
+found by the keyword, not by a stored path: its title may change, and
+several notes with the keyword are read together.  One term is one
+top-level heading:
+
+#+begin_src org
+,* Alienacja                                  :filozofia:socjologia:
+:PROPERTIES:
+:ALIASES:  wyobcowanie; Entfremdung; alienation
+:END:
+Working definition in one's own words.
+
+,** u Marksa
+[cite:@key] ...
+#+end_src
+
+| Part                  | Meaning                                                           |
+|-----------------------+-------------------------------------------------------------------|
+| heading               | the term                                                          |
+| tags                  | disciplines                                                       |
+| =:ALIASES:=           | synonyms, names in other languages; separated by =;=, so a synonym of several words stays one |
+| first paragraph       | the definition, shown beside the candidate                        |
+| subheadings           | senses of different authors, with citations                       |
+
+Nothing but this structure is read -- level-1 headings, =ALIASES=, the
+keyword -- never a label's text, so the labels can be changed to any
+language without touching the glossary.
+
+*Concept notes* (keyword =pojęcie=, made by =C-c n l p=,
+[[#menu-notes-philosophy][Philosophy notes]]) are offered beside the
+terms, in a group of their own: the glossary is a quick reference, a
+concept note one's own thinking about the concept.
+
+*The prompt.*  The selected text, or the word at point, starts it; the
+word loses its last =my/glossary-trim-letters= (2) letters when it has
+at least five, so an inflected form ("alienacji") still finds the term.
+A word or selected text that is exactly a term or an alias of a single
+entry opens it with no prompt.  Each candidate is the term with its
+aliases, "Alienacja (wyobcowanie, Entfremdung)"; its annotation shows
+the tags and the first sentence of the definition.  With Orderless,
+=&word= searches the annotations, so a term is found by a word of its
+definition; =%= ignores Polish letters, =~= forgives typos.  The
+candidates are grouped under the two labels, so the source of each is
+visible.  A name a term and a note share appears twice, the note's
+copy followed by its group's label.
+
+*The window* is an indirect buffer of the note: same text, its own
+narrowing, point and folding, so the note is untouched where it is open
+elsewhere.  A term is shown narrowed to its subtree, a concept note
+whole.  The header line names the source: "Słownik — Alienacja",
+"Notatka (pks) — Alienacja".
+
+| Key in the window | Effect                                                         |
+|-------------------+----------------------------------------------------------------|
+| =q=               | closes the window and its buffer; point returns to the text    |
+| =e=               | makes the entry editable; =C-x C-s= saves it into the note, =C-x 0= closes |
+| =SPC=, =DEL=      | scroll (Emacs's own, in a read-only buffer)                    |
+
+*Adding a term.*  Text that is no term -- typed, or the word at point
+when nothing matches -- becomes a new one.  With Vertico, =RET= takes
+the highlighted candidate; when some candidates still match what was
+typed, =M-RET= (=vertico-exit-input=) submits the text itself.  Then:
+
+1. A term or alias of a close name is offered instead, one y/n
+   question ([[#similar-names][Similar names]], when loaded): a typo or a
+   missing Polish letter.  /y/ shows that term.
+2. The aliases are asked for (separated by =;=, =RET= for none), then
+   the tags (comma-separated, the tags of the glossary offered; blanks
+   become =_=).
+3. A capture opens beside the text, as the Ideas capture does: the
+   heading written (first letter capitalised), the =ALIASES= drawer
+   when there are aliases, point where the definition goes, the header
+   line starting with =my/glossary-definition-hint= ("Moimi słowami").
+   =C-c C-c= files it at the end of the glossary and saves it, the
+   window given back; =C-c C-k= drops it.
+
+With no glossary yet, the first term makes one in the documentation
+silo: titled =my/glossary-new-title= ("Słownik pojęć"), with the
+glossary's keyword and the silo's own (=docu=).
+
+*Adding a sense*: =C-u C-c i=.  The prompt, "Add a sense to term:",
+offers only the glossary's terms -- no concept notes -- and accepts
+nothing else, so a sense's name typed there by mistake adds nothing.
+With point on a term's name or alias the term is taken at once.  Then
+the sense is named (an author, a context: "u Hegla"); the capture is a
+subheading of the term, filed at the end of its subtree.  The text of
+the note being written is not copied: the definition is typed into the
+capture.
+
+The capture template is bound around the one call, not registered in
+=org-capture-templates=: it needs a term chosen here, and would be a
+dead entry of =C-c c=.  Text typed goes in through
+=my/org-capture-literal=, so a =%= stays as typed.
+
+Options (=C-c n , ,=, /Notes/ → /Glossary/):
+
+| Option                          | Default                  | Meaning                                         |
+|---------------------------------+--------------------------+-------------------------------------------------|
+| =my/glossary-keyword=           | =słownik=                | Denote keyword of the glossary note; changed, the old note is found only once its keywords are changed too |
+| =my/glossary-concept-keywords=  | =("pojęcie" "pojecie")=  | keywords of concept notes offered beside it; empty: the glossary only |
+| =my/glossary-window-width=      | =0.4=                    | below 1 a fraction of the frame, else columns   |
+| =my/glossary-select-window=     | =t=                      | the window is selected; nil keeps point in the text (close with =M-x my/glossary-close=) |
+| =my/glossary-trim-letters=      | =2=                      | letters dropped from the word at point; 0 none  |
+| =my/glossary-new-title=         | =Słownik pojęć=          | title of the glossary made by the first term    |
+| =my/glossary-definition-hint=   | =Moimi słowami=          | reminder in the header line of a capture; not written into the note |
+| =my/glossary-label-glossary=    | =Słownik=                | the glossary's group and header                 |
+| =my/glossary-label-notes=       | =Notatki pojęć=          | the concept notes' group                        |
+| =my/glossary-label-note=        | =Notatka=                | one note's header, before its silo              |
+
+The switch =my/glossary-mode= (on by default; =C-c n , m=) adds =C-c i=,
+this entry and the hint of the capture's header line; off, they go and
+a shown entry is closed.
+
+Function: =my/glossary-lookup=, =my/glossary-add=, =my/glossary-add-sense=, =my/glossary-close=, =my/glossary-edit= | Module: =modules/400-notes-extensions/451-glossary.el= | Tests: =tests/test-glossary.el=
+
 *** i — Ideas capture
 :PROPERTIES:
 :CUSTOM_ID: fn-my-capture-idea
@@ -523,8 +695,10 @@ Function: =my/capture-promote-to-note=, =my/capture--promote-guard= | Module: =m
 :END:
 
 Search, navigate, and review notes. =f/g/n/b= locate specific notes;
-=p= looks up a term in the glossary; =d/t/r= give overview/serendipity
-views; =h= opens historical dashboards (dynamic submenu).
+=d/t/r= give overview/serendipity views; =h= opens historical
+dashboards (dynamic submenu).  The glossary, here as =p= until
+2026-12-14g, is in the Create menu
+([[#glossary][g — Glossary]]).
 
 The Overview column holds only =q= Quit in =212-transient.el=; the
 modules insert their entries before it, in load order (since
@@ -547,10 +721,6 @@ entry declared in =212-transient.el= runs the plain
 load time through =my/transient-replace=. Deleting that module
 therefore restores the plain command on the next start rather than
 leaving a void command behind; =n= disappears with it.
-
-=p= (Glossary) comes from =451-glossary.el=, appended after =b=, a key
-of =212-transient.el= itself; it goes when that module is turned off
-([[#glossary][p — Glossary]]).
 
 Module: =modules/200-foundation/212-transient.el=
 
@@ -710,170 +880,6 @@ Function: =my/notes-find-by-name= | Module: =modules/300-notes-core/341-notes-se
 Shows all notes linking to the current note.
 
 Function: =denote-backlinks= (Denote package)
-
-*** p — Glossary
-:PROPERTIES:
-:CUSTOM_ID: glossary
-:END:
-
-Looks up a term in the glossary and in the concept notes, and shows it
-in a side window on the right without leaving the text being written;
-adds a term that is not there, or a new sense of one that is.  Also
-=C-c i=, from any buffer.
-
-**** In short: how to use it
-:PROPERTIES:
-:CUSTOM_ID: glossary-in-short
-:END:
-
-| To ...                                   | Do                                                                                                                                                                                              |
-|------------------------------------------+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| look up a term                           | =C-c i= (or =C-c n f p=), type part of its name or an alias, =RET=                                                                                                                              |
-| look up the word under the cursor        | =C-c i= on it: the prompt starts from the word, two last letters dropped ("komunizmu" → "komuniz"); a word that is exactly a term or an alias opens at once                                     |
-| search tags and definitions              | in the same prompt, a word starting with =&=: =&polityka= (a tag), =&bezklasowe= (a word of the first sentence); =kom &polityka= both                                                           |
-| read it                                  | it opens on the right; =SPC= scrolls, =q= closes it and the cursor is back in the text                                                                                                          |
-| change it                                | =e= in that window on the right; edit; =C-x C-s= saves into the glossary                                                                                                                        |
-| add a new term                           | =C-c i=, type its name, =RET= -- or =M-RET= when a term is still highlighted on the list; answer aliases (=;= between them) and tags; write the definition; =C-c C-c= saves, =C-c C-k= drops it |
-| add a sense (another author, discipline) | =C-u C-c i= on an empty spot, choose the term, name the sense ("u Marksa"), write it, =C-c C-c=; on the term's name or alias in the text the choice is skipped                                  |
-
-What the list shows: the glossary's terms under "Słownik" and the
-concept notes (=C-c n l p=) under "Notatki pojęć"; each with its
-aliases in parentheses, then its tags and the first sentence of its
-definition.  A sense is added only to a glossary term, so =C-u C-c i=
-lists no notes.
-
-One term in the glossary:
-
-| Part            | What it is for                                                                                                                                                         |
-|-----------------+------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| heading         | the term                                                                                                                                                               |
-| tags            | the discipline (=:ekonomia:polityka:=); shown beside it, found with =&=                                                                                                |
-| =:ALIASES:=     | other names of the same term, =;= between them: synonyms, other languages; found by typing them.  Two terms may share an alias: both are listed, nothing opens at once |
-| =:CUSTOM_ID:=   | not needed by the glossary; the address a link to this heading uses (=C-c n i l h= / =l i= add one when they link); unique within the file                                     |
-| first paragraph | the definition; its first sentence shows on the list                                                                                                                   |
-| subheadings     | the senses: one author, one discipline each                                                                                                                            |
-
-**** Details
-:PROPERTIES:
-:CUSTOM_ID: glossary-details
-:END:
-
-*The glossary* is an Org note carrying the Denote keyword
-=my/glossary-keyword= (=słownik=; Denote keeps the Polish letter, so
-=slownik= would be another keyword), in the documentation silo.  It is
-found by the keyword, not by a stored path: its title may change, and
-several notes with the keyword are read together.  One term is one
-top-level heading:
-
-#+begin_src org
-,* Alienacja                                  :filozofia:socjologia:
-:PROPERTIES:
-:ALIASES:  wyobcowanie; Entfremdung; alienation
-:END:
-Working definition in one's own words.
-
-,** u Marksa
-[cite:@key] ...
-#+end_src
-
-| Part                  | Meaning                                                           |
-|-----------------------+-------------------------------------------------------------------|
-| heading               | the term                                                          |
-| tags                  | disciplines                                                       |
-| =:ALIASES:=           | synonyms, names in other languages; separated by =;=, so a synonym of several words stays one |
-| first paragraph       | the definition, shown beside the candidate                        |
-| subheadings           | senses of different authors, with citations                       |
-
-Nothing but this structure is read -- level-1 headings, =ALIASES=, the
-keyword -- never a label's text, so the labels can be changed to any
-language without touching the glossary.
-
-*Concept notes* (keyword =pojęcie=, made by =C-c n l p=,
-[[#menu-notes-philosophy][Philosophy notes]]) are offered beside the
-terms, in a group of their own: the glossary is a quick reference, a
-concept note one's own thinking about the concept.
-
-*The prompt.*  The selected text, or the word at point, starts it; the
-word loses its last =my/glossary-trim-letters= (2) letters when it has
-at least five, so an inflected form ("alienacji") still finds the term.
-A word or selected text that is exactly a term or an alias of a single
-entry opens it with no prompt.  Each candidate is the term with its
-aliases, "Alienacja (wyobcowanie, Entfremdung)"; its annotation shows
-the tags and the first sentence of the definition.  With Orderless,
-=&word= searches the annotations, so a term is found by a word of its
-definition; =%= ignores Polish letters, =~= forgives typos.  The
-candidates are grouped under the two labels, so the source of each is
-visible.  A name a term and a note share appears twice, the note's
-copy followed by its group's label.
-
-*The window* is an indirect buffer of the note: same text, its own
-narrowing, point and folding, so the note is untouched where it is open
-elsewhere.  A term is shown narrowed to its subtree, a concept note
-whole.  The header line names the source: "Słownik — Alienacja",
-"Notatka (pks) — Alienacja".
-
-| Key in the window | Effect                                                         |
-|-------------------+----------------------------------------------------------------|
-| =q=               | closes the window and its buffer; point returns to the text    |
-| =e=               | makes the entry editable; =C-x C-s= saves it into the note, =C-x 0= closes |
-| =SPC=, =DEL=      | scroll (Emacs's own, in a read-only buffer)                    |
-
-*Adding a term.*  Text that is no term -- typed, or the word at point
-when nothing matches -- becomes a new one.  With Vertico, =RET= takes
-the highlighted candidate; when some candidates still match what was
-typed, =M-RET= (=vertico-exit-input=) submits the text itself.  Then:
-
-1. A term or alias of a close name is offered instead, one y/n
-   question ([[#similar-names][Similar names]], when loaded): a typo or a
-   missing Polish letter.  /y/ shows that term.
-2. The aliases are asked for (separated by =;=, =RET= for none), then
-   the tags (comma-separated, the tags of the glossary offered; blanks
-   become =_=).
-3. A capture opens beside the text, as the Ideas capture does: the
-   heading written (first letter capitalised), the =ALIASES= drawer
-   when there are aliases, point where the definition goes, the header
-   line starting with =my/glossary-definition-hint= ("Moimi słowami").
-   =C-c C-c= files it at the end of the glossary and saves it, the
-   window given back; =C-c C-k= drops it.
-
-With no glossary yet, the first term makes one in the documentation
-silo: titled =my/glossary-new-title= ("Słownik pojęć"), with the
-glossary's keyword and the silo's own (=docu=).
-
-*Adding a sense*: =C-u C-c i=.  The prompt, "Add a sense to term:",
-offers only the glossary's terms -- no concept notes -- and accepts
-nothing else, so a sense's name typed there by mistake adds nothing.
-With point on a term's name or alias the term is taken at once.  Then
-the sense is named (an author, a context: "u Hegla"); the capture is a
-subheading of the term, filed at the end of its subtree.  The text of
-the note being written is not copied: the definition is typed into the
-capture.
-
-The capture template is bound around the one call, not registered in
-=org-capture-templates=: it needs a term chosen here, and would be a
-dead entry of =C-c c=.  Text typed goes in through
-=my/org-capture-literal=, so a =%= stays as typed.
-
-Options (=C-c n , ,=, /Notes/ → /Glossary/):
-
-| Option                          | Default                  | Meaning                                         |
-|---------------------------------+--------------------------+-------------------------------------------------|
-| =my/glossary-keyword=           | =słownik=                | Denote keyword of the glossary note; changed, the old note is found only once its keywords are changed too |
-| =my/glossary-concept-keywords=  | =("pojęcie" "pojecie")=  | keywords of concept notes offered beside it; empty: the glossary only |
-| =my/glossary-window-width=      | =0.4=                    | below 1 a fraction of the frame, else columns   |
-| =my/glossary-select-window=     | =t=                      | the window is selected; nil keeps point in the text (close with =M-x my/glossary-close=) |
-| =my/glossary-trim-letters=      | =2=                      | letters dropped from the word at point; 0 none  |
-| =my/glossary-new-title=         | =Słownik pojęć=          | title of the glossary made by the first term    |
-| =my/glossary-definition-hint=   | =Moimi słowami=          | reminder in the header line of a capture; not written into the note |
-| =my/glossary-label-glossary=    | =Słownik=                | the glossary's group and header                 |
-| =my/glossary-label-notes=       | =Notatki pojęć=          | the concept notes' group                        |
-| =my/glossary-label-note=        | =Notatka=                | one note's header, before its silo              |
-
-The switch =my/glossary-mode= (on by default; =C-c n , m=) adds =C-c i=,
-this entry and the hint of the capture's header line; off, they go and
-a shown entry is closed.
-
-Function: =my/glossary-lookup=, =my/glossary-add=, =my/glossary-add-sense=, =my/glossary-close=, =my/glossary-edit= | Module: =modules/400-notes-extensions/451-glossary.el= | Tests: =tests/test-glossary.el=
 
 *** d — Dashboard
 :PROPERTIES:
