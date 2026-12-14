@@ -1446,9 +1446,21 @@ Function: =denote-link= (Denote package), =my/denote-sort-newest-first=
 
 Asks for an Org note, then for one of its headings, and inserts a link
 to that heading: =[[denote:ID::#CUSTOM_ID][Title::Heading]]=.  =C-u=
-first: a heading of the current note.  A region selected before the
-command becomes the link's description.  Org notes only, at both ends:
-in a Markdown note the command says so.
+first: a heading of the current note, linked internally (below).  A
+region selected before the command becomes the link's description.  Org
+notes only, at both ends: in a Markdown note the command says so.
+
+*A heading of the same note (=C-u=).*  The link is Org's own link
+inside a file, =[[#CUSTOM_ID][Heading]]=, not a =denote:= link from the
+note to itself; the description is the heading's text alone, without
+the note's title, TODO keyword or tags.  A selected region stays the
+description.  =C-c C-o= on it moves to the heading in the same buffer.
+Denote's command has no option for this, so the link it inserts is
+rewritten right after (=my/denote--internal-heading-link=); choosing the
+heading and writing its =CUSTOM_ID= stay Denote's.  Such a link is not
+listed by =denote-org-backlinks-for-heading=, which looks for =denote:=
+links only.  Example, a glossary entry pointing to another one:
+=[Patrz: [[#h:f86a4a01-...][System speenhamlandzki]]]=.
 
 *The heading gets an identifier.*  A heading without a =CUSTOM_ID= gets
 one (=h:= and a UUID) in a =PROPERTIES= drawer under it, written into
@@ -1481,7 +1493,7 @@ is kept or not.
 Not yet: a link to a paragraph (BACKLOG.org, /Links to a paragraph, for
 capture and hubs/).
 
-Function: =my/denote-link-to-heading=, =my/denote-org-usable-p=, =my/denote-call-tidily=, =denote-org-link-to-heading= (denote-org package) | Module: =modules/200-foundation/204-denote.el= | Tests: =tests/test-denote-settings.el=
+Function: =my/denote-link-to-heading=, =my/denote--internal-heading-link=, =my/denote-org-usable-p=, =my/denote-call-tidily=, =denote-org-link-to-heading= (denote-org package) | Module: =modules/200-foundation/204-denote.el= | Tests: =tests/test-denote-settings.el=
 
 *** ls — Link from search
 :PROPERTIES:

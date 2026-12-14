@@ -645,6 +645,17 @@ first: on exit it still writes to the old places.
 - [ ] =M-x my/repo-docs-mode= off: the preview server stops and Export
       has no =r=; on again: =r= back.
 
+** R96. A link to a heading of the same note is internal [0/4]
+- [ ] In the glossary note (on notes2), under one term, =C-u C-c n i l
+      h=, another term of the same note: the link reads
+      =[[#h:...][Term]]= -- no =denote:=, no note title, no tags (the
+      raw text: =M-x org-toggle-link-display=).
+- [ ] =C-c C-o= on it: point goes to that term, in the same buffer.
+- [ ] A term without a =CUSTOM_ID=: it gets one, the link names it.
+- [ ] A word selected first, then =C-u C-c n i l h=: the word stays the
+      link's description.  =C-c n i l h= without =C-u=, another note:
+      the link is =[[denote:...][Title::Heading]]= as before (R82).
+
 ** R95. Tab line: the x closes; buffers with their own tab-bar tab [0/4]
 - [ ] Open a note in one window, then another: the x on the first one's
       tab closes it (=C-x b= no longer lists it).  On a note with unsaved

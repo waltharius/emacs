@@ -15,6 +15,10 @@
 ;; two prompts of denote-org are answered by advice, not `cl-letf'
 ;; (TESTING.org, rule 13).
 ;;
+;; Since 2026-12-14e, with C-u (a heading of the same note) the link is
+;; Org's internal [[#CUSTOM_ID][Heading]], not a denote: link to the
+;; note itself.
+;;
 ;;   emacs -Q --batch --eval '(package-initialize)' -l ert \
 ;;     -l tests/test-denote-settings.el -f ert-run-tests-batch-and-exit
 ;;
@@ -208,6 +212,71 @@ both prompts with a void function (2026-12-06)."
           (should-not asked))
       (advice-remove 'denote-file-prompt 'my/ds-test--asked)
       (fset 'denote-link--ol-format-heading-description definition))))
+
+(defun my/ds-test--link-here (source text &optional region)
+  "Write TEXT into SOURCE, then run C-u `my/denote-link-to-heading' there.
+The heading chosen is the one on line 4 of TEXT.  With REGION, a
+string, it is inserted at the end and selected before the command.
+Return the text the source buffer holds afterwards."
+  (with-temp-file source (insert text))
+  (setq my/ds-test--answers (list "4\t* heading"))
+  (with-current-buffer (find-file-noselect source)
+    (goto-char (point-max))
+    (when region
+      (insert region)
+      (set-mark (- (point) (length region)))
+      (activate-mark))
+    (my/denote-link-to-heading '(4))
+    (buffer-string)))
+
+(ert-deftest my/ds-test-heading-link-here-is-internal ()
+  "With C-u the link is Org's internal [[#CUSTOM_ID][Heading]]: no
+denote: part, the heading's text alone as description (no note title,
+no tags), and the CUSTOM_ID written under the heading of the same note."
+  (skip-unless (locate-library "denote-org"))
+  (require 'denote-org)
+  (my/ds-test-with-notes
+    (let ((text (my/ds-test--link-here
+                 source
+                 "#+title: Zrodlo\n#+identifier: 20260101T100000\n\n* System speenhamlandzki :ekonomia:\nTekst.\n")))
+      (should-not (string-search "denote:" text))
+      (should (string-match "\\[\\[#\\(h:[^]]+\\)\\]\\[System speenhamlandzki\\]\\]" text))
+      (should (string-search (concat ":CUSTOM_ID: " (match-string 1 text)) text)))))
+
+(ert-deftest my/ds-test-heading-link-here-existing-id ()
+  "With C-u a CUSTOM_ID already under the heading is the link's target."
+  (skip-unless (locate-library "denote-org"))
+  (require 'denote-org)
+  (my/ds-test-with-notes
+    (let ((text (my/ds-test--link-here
+                 source
+                 "#+title: Zrodlo\n#+identifier: 20260101T100000\n\n* Kant\n:PROPERTIES:\n:CUSTOM_ID: h:fixed\n:END:\nTekst.\n")))
+      (should (string-search "[[#h:fixed][Kant]]" text))
+      (should (= 1 (cl-count-if (lambda (line) (string-search ":CUSTOM_ID:" line))
+                                 (split-string text "\n")))))))
+
+(ert-deftest my/ds-test-heading-link-here-region-kept ()
+  "With C-u a region selected before the command stays the description."
+  (skip-unless (locate-library "denote-org"))
+  (require 'denote-org)
+  (my/ds-test-with-notes
+    (let ((text (my/ds-test--link-here
+                 source
+                 "#+title: Zrodlo\n#+identifier: 20260101T100000\n\n* Kant\n:PROPERTIES:\n:CUSTOM_ID: h:fixed\n:END:\nTekst.\n"
+                 "patrz wyżej")))
+      (should (string-suffix-p "[[#h:fixed][patrz wyżej]]" text)))))
+
+(ert-deftest my/ds-test-heading-link-here-leaves-other-text ()
+  "The rewrite touches only the link just inserted: a denote: link that
+was already in the note, right after point, stays as it was."
+  (skip-unless (locate-library "denote-org"))
+  (require 'denote-org)
+  (let ((old "[[denote:20260102T100000::#h:x][Cel::Kant]]"))
+    (with-temp-buffer
+      (org-mode)
+      (insert old)
+      (my/denote--internal-heading-link 1 1 nil)
+      (should (equal (buffer-string) old)))))
 
 (ert-deftest my/ds-test-heading-link-in-insert-menu ()
   "Insert → l h runs `my/denote-link-to-heading' once 212-transient loads."

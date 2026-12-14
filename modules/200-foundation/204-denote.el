@@ -96,6 +96,15 @@ four thousand notes would otherwise read it some fifty thousand times."
 ;; heading is one of the current note.  Org notes only: in a Markdown
 ;; note it says so.
 ;;
+;; WITH C-U THE LINK IS INTERNAL (since 2026-12-14e).  denote-org has
+;; no option for it: with C-u it still writes [[denote:ID::#...]] to
+;; the very note the link is in.  `my/denote-link-to-heading' then
+;; rewrites what was just inserted into Org's own link inside a file,
+;; [[#CUSTOM_ID][Heading]], described by the heading's text alone.
+;; Choosing the heading and writing its CUSTOM_ID stay Denote's.  Such a
+;; link is not found by `denote-org-backlinks-for-heading', which looks
+;; for denote: links only.
+;;
 ;; `denote-org-store-link-to-heading' stays nil on purpose.  The command
 ;; does not need it, and set to `id' it would make `org-store-link'
 ;; write a CUSTOM_ID under the heading of every capture started in a
@@ -119,6 +128,13 @@ four thousand notes would otherwise read it some fifty thousand times."
   :defer t)
 
 (declare-function denote-org-link-to-heading "denote-org" (&optional current-file))
+;; Org is loaded whenever these run: denote-org's command works only in
+;; an Org buffer.
+(declare-function org-get-heading "org" (&optional no-tags no-todo no-priority no-comment))
+(declare-function org-find-property "org" (property &optional value))
+(declare-function org-link-make-string "ol" (link &optional description))
+(declare-function org-link-unescape "ol" (link))
+(defvar org-link-bracket-re)
 
 ;; package.el is loaded by then (package-initialize, early-init.el);
 ;; the require makes its names known to the byte compiler too.
@@ -173,6 +189,44 @@ link to a heading does the same for its one note (306-capture.el)."
           (unless (memq buffer open)
             (kill-buffer buffer)))))))
 
+(defun my/denote--internal-heading-link (start end keep-description)
+  "Turn the Denote link between START and END into an internal Org link.
+The text there must be exactly one link [[denote:ID::#CUSTOM_ID][...]]
+\(or ::*Heading text, Denote's `context' form); anything else is left
+alone.  It becomes [[#CUSTOM_ID][Heading]] (or [[*Heading text][...]]):
+a link inside the same file, which Org follows by itself.
+
+The description becomes the heading's own text, without the note's
+title, TODO keyword, priority or tags -- `org-get-heading', read at the
+heading that holds the CUSTOM_ID.  With KEEP-DESCRIPTION non-nil (the
+owner selected a region, which Denote made the description) the
+description stays as it was.  The new link is built by
+`org-link-make-string', which escapes brackets in the heading's text."
+  (save-excursion
+    (goto-char start)
+    (when (and (looking-at org-link-bracket-re)
+               (= (match-end 0) end))
+      (let* ((path (org-link-unescape (match-string-no-properties 1)))
+             (old-description (match-string-no-properties 2))
+             (search (and (string-match "\\`denote:[^:]+::\\([#*].+\\)\\'" path)
+                          (match-string 1 path)))
+             (heading-pos (and search
+                               (string-prefix-p "#" search)
+                               (org-find-property "CUSTOM_ID" (substring search 1))))
+             (heading (cond (heading-pos
+                             (org-with-point-at heading-pos
+                               (org-get-heading t t t t)))
+                            ((and search (string-prefix-p "*" search))
+                             (substring search 1)))))
+        (when search
+          (delete-region start end)
+          (goto-char start)
+          (insert (org-link-make-string
+                   search
+                   (if (or keep-description (null heading))
+                       old-description
+                     heading))))))))
+
 (defun my/denote-link-to-heading (&optional current-file)
   "Insert a link to a heading of a note; save and close what it opened.
 Runs `denote-org-link-to-heading' (CURRENT-FILE, from \\[universal-argument]:
@@ -183,13 +237,30 @@ under the heading when there is none, and leaves the buffer open and
 unsaved: the identifier the new link points at would wait in a buffer
 nobody looks at.  `my/denote-call-tidily' saves that note afterwards
 and closes it if the command opened it; a note with unsaved changes of
-its own is left as it was."
+its own is left as it was.
+
+With CURRENT-FILE the link Denote inserts, [[denote:ID::#CUSTOM_ID]
+[Title::Heading]], points from the note to itself.  It is turned into
+Org's internal link [[#CUSTOM_ID][Heading]] by
+`my/denote--internal-heading-link'; a selected region stays the
+description."
   (interactive "P")
   (my/denote-org-usable-p)
-  (my/denote-call-tidily
-   (lambda ()
-     (let ((current-prefix-arg current-file))
-       (call-interactively #'denote-org-link-to-heading)))))
+  ;; Where the link will start: Denote deletes a selected region and
+  ;; inserts the link in its place, else at point.  A marker, because
+  ;; Denote may first write a PROPERTIES drawer above it in this very
+  ;; buffer (a heading of the current note without a CUSTOM_ID).
+  (let ((start (copy-marker (if (region-active-p) (region-beginning) (point))))
+        (described (region-active-p)))
+    (unwind-protect
+        (progn
+          (my/denote-call-tidily
+           (lambda ()
+             (let ((current-prefix-arg current-file))
+               (call-interactively #'denote-org-link-to-heading))))
+          (when (and current-file (> (point) start))
+            (my/denote--internal-heading-link (marker-position start) (point) described)))
+      (set-marker start nil))))
 
 (with-eval-after-load '212-transient
   (my/transient-append 'my/notes-insert-menu "lL"
