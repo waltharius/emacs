@@ -734,5 +734,88 @@ refused."
       (should-error (my/repo-docs-publish) :type 'user-error))
     (should-not commands)))
 
+;; ============================================================
+;; BATCH: tools/repo-docs-build.el
+;; ============================================================
+;; The generator run by a server (docs.home.lan), in a second Emacs as
+;; the server starts it.  That Emacs gets a temporary HOME and current
+;; folder (TESTING.org, rule 8), and a site whose theme is already in
+;; place, so nothing is downloaded (rule 9).  Its exit status is read,
+;; not its silence (rule 14).
+
+(defun my/rd-test--batch (args)
+  "Run tools/repo-docs-build.el with ARGS in a second Emacs.
+Return (STATUS STDOUT STDERR)."
+  (let* ((dir (file-name-as-directory (make-temp-file "mypks-rd-batch-" t)))
+         (stderr (expand-file-name "stderr" dir))
+         (process-environment (cons (concat "HOME=" dir) process-environment))
+         (default-directory dir))
+    (unwind-protect
+        (with-temp-buffer
+          (let ((status (apply #'call-process
+                               (expand-file-name invocation-name invocation-directory)
+                               nil (list t stderr) nil
+                               "-Q" "--batch" "-l"
+                               (expand-file-name "tools/repo-docs-build.el" my/test-repo)
+                               args)))
+            (list status (buffer-string) (my/rd-test--read stderr))))
+      (delete-directory dir t))))
+
+(defun my/rd-test--settings (repositories)
+  "Write a settings file listing REPOSITORIES; return its name."
+  (let ((file (make-temp-file "mypks-rd-settings-" nil ".eld")))
+    (with-temp-file file
+      (let ((print-length nil) (print-level nil))
+        (prin1 (list :title "Docs" :repositories repositories) (current-buffer))))
+    file))
+
+(defun my/rd-test--theme-in-place (site)
+  "Make SITE look as if the theme were installed, so none is downloaded."
+  (my/rd-test--write site "themes/hugo-geekdoc/theme.toml" "name = 'stand-in'\n"))
+
+(ert-deftest my/rd-test-batch-generates-site ()
+  "The batch run generates the site of the repositories in the settings
+file, under its title, and exits 0."
+  (my/rd-test--with-repos
+      '(("nixos" (("README.md" . "# NixOS\n") ("docs/a.md" . "# A\n\nText.\n"))))
+    (my/rd-test--theme-in-place site)
+    (let* ((settings (my/rd-test--settings my/repo-docs-repositories))
+           (result (unwind-protect (my/rd-test--batch (list settings site))
+                     (delete-file settings))))
+      (should (equal (nth 0 result) 0))
+      (should (string-match-p "^Repo docs: [0-9]+ pages" (nth 1 result)))
+      (should (string-match-p "^title: \"A\"$" (my/rd-test--page content "nixos/docs/a.md")))
+      (should (string-match-p "title = \"Docs\"" (my/rd-test--read (expand-file-name "hugo.toml" site)))))))
+
+(ert-deftest my/rd-test-batch-missing-repository-fails ()
+  "A repository of the settings that is not there fails the run: on a
+server it means the clone is gone, not a laptop without it."
+  (my/rd-test--with-repos '(("nixos" (("README.md" . "# NixOS\n"))))
+    (my/rd-test--theme-in-place site)
+    (let* ((settings (my/rd-test--settings
+                      (append my/repo-docs-repositories
+                              (list (list "gone" :directory (expand-file-name "gone" root))))))
+           (result (unwind-protect (my/rd-test--batch (list settings site))
+                     (delete-file settings))))
+      (should (equal (nth 0 result) 1))
+      (should (string-match-p "repositories not found: gone" (nth 2 result))))))
+
+(ert-deftest my/rd-test-batch-refuses-bad-arguments ()
+  "Wrong arguments, or a settings file without repositories, exit 1
+without generating anything."
+  (let ((result (my/rd-test--batch '("only-one-argument"))))
+    (should (equal (nth 0 result) 1))
+    (should (string-match-p "usage:" (nth 2 result))))
+  (let* ((settings (make-temp-file "mypks-rd-settings-" nil ".eld" "(:title \"Docs\")"))
+         (site (make-temp-file "mypks-rd-site-" t))
+         (result (unwind-protect (my/rd-test--batch (list settings site))
+                   (delete-file settings))))
+    (unwind-protect
+        (progn
+          (should (equal (nth 0 result) 1))
+          (should (string-match-p "no list of repositories" (nth 2 result)))
+          (should-not (file-exists-p (expand-file-name "content" site))))
+      (delete-directory site t))))
+
 (provide 'test-repo-docs)
 ;;; test-repo-docs.el ends here

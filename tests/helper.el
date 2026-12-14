@@ -16,6 +16,9 @@
 ;;
 ;; Not a test file itself: its name does not start with test-, so
 ;; hooks/check-all does not run it.
+;;
+;; tools/repo-docs-build.el loads it too, for the same sandbox: the
+;; repository docs site generated in batch on a server.
 
 ;;; Code:
 

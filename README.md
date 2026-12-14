@@ -852,6 +852,7 @@ tests/                   ERT tests, run with emacs -Q --batch
 hooks/                   pre-commit consistency checks
 tools/                   scripts driven from Emacs
   obsidian_import.py     incremental Obsidian → Denote import (C-c n t o)
+  repo-docs-build.el     the repository docs site generated in batch, for a server
 convert_journal.py       one-off Obsidian → Denote migration script, kept
                          as a record of the 2026-07 migration
 ui-state.el              persisted UI choices (theme, sizes)

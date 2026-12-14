@@ -119,6 +119,10 @@
 ;; refused, as for the blog (SAFETY.org 1.5).  Hugo and rsync run with
 ;; argument lists, rsync only after Hugo succeeded.
 ;;
+;; A server can build the site itself instead: tools/repo-docs-build.el
+;; runs `my/repo-docs-generate' in batch on clones of the repositories,
+;; and the server runs Hugo on the result (docs.home.lan).
+;;
 ;; MENU (C-c n x r)
 ;; ----------------
 ;;   f  find a document       v  preview in the browser   w  open on the server

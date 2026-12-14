@@ -11205,6 +11205,40 @@ Function: =my/repo-docs-open-on-server= | Module: =modules/700-output/747-repo-d
 
 Function: =my/repo-docs-publish= | Module: =modules/700-output/747-repo-docs.el=
 
+** Built by a server (batch)
+:PROPERTIES:
+:CUSTOM_ID: repo-docs-batch
+:END:
+
+A server that builds the site itself, from its own clones of the
+repositories, runs the same generator without an interactive Emacs:
+
+#+begin_src sh
+emacs -Q --batch -l tools/repo-docs-build.el SETTINGS SITE
+#+end_src
+
+=SETTINGS= is a file holding one plist, read as data and never
+evaluated: =:repositories= in the form of =my/repo-docs-repositories=,
+optionally =:title=.  =SITE= is the site folder; the content, =hugo.toml=,
+=layouts/= and, on the first run, the theme are written there, exactly
+as for the preview.  Hugo is then run by the caller
+(=hugo --source SITE --destination … --baseURL …=).  The modules are
+loaded as the tests load them (=tests/helper.el=), in a sandbox with a
+temporary HOME, so nothing of the caller's settings is read or written
+and nothing is installed; 000-core.el's messages about packages that are
+not installed are expected there.
+
+Exit status 0 when the site was generated (unresolved links are listed
+on standard output and do not fail it), 1 otherwise: wrong arguments, a
+settings file without repositories, a repository that is not there, two
+files that would make one page, the theme not installed.  The reason is
+the last line on standard error.
+
+Used by the NixOS configuration's =docs-site= service, which serves the
+site as =docs.home.lan= (its =docs/services/docs-site.md=).  The service
+takes this repository from its own pinned copy, so a change here reaches
+the server with the configuration's next update, not at once.
+
 ** Menu (C-c n x r)
 :PROPERTIES:
 :CUSTOM_ID: menu-repo-docs
