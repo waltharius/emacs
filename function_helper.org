@@ -9130,8 +9130,9 @@ Markdown notes is =my/markdown-display-images-on-open=
 A row of small tabs at the top of each window, one per buffer that
 window has shown. The tab line is part of Emacs (since 27.1,
 =global-tab-line-mode=); the menu bar has it as Options → Show/Hide →
-Window Tab Line. The module turns it on at every start and hides it in
-side windows; every other choice is Emacs's own option, left at its
+Window Tab Line. The module turns it on at every start, hides it in
+side windows and lets a tab-bar tab admit only some buffers (Journal:
+journal notes); every other choice is Emacs's own option, left at its
 default.
 
 Module: =modules/100-emacs/103-window-tabs.el= (optional, group 100) | menu: [[#fn-global-tab-line-mode][C-c n v l]] | key: =C-c u l= | Tests: =tests/test-window-tabs.el=
@@ -9201,6 +9202,45 @@ design of the trim, which the tab line does not change.
 After a restart a window's tabs are those of its history restored with
 the session, not necessarily all it had.
 
+** Per tab-bar tab: only some buffers
+:PROPERTIES:
+:CUSTOM_ID: window-tabs-filters
+:END:
+
+=my/window-tabs-tab-filters= maps a tab-bar tab's name to a test of
+buffers. In that tab, the tab line of every window lists only the
+buffers passing the test, plus the one the window shows now (always:
+the shown buffer needs a tab to switch away from).
+
+| Tab-bar tab | Admits | Test |
+|-------------+--------+------|
+| =Journal= | journal notes: the =journal= keyword in the file name | =my/window-tabs-journal-buffer-p= → =my/journal-file-p= (=205-notes.el=) |
+
+The test is the one the journal commands use, so a journal note moved
+out of the journal silo still counts, and a note that only mentions a
+date does not. Buffers left out are not closed: they stay in the
+window's history and in =C-x b=. =C-x <left>= and =C-x <right>= follow
+the line, so they skip them too. Following a link from a journal note
+to a PKS note in the Journal tab shows that note, with its tab, while
+it is shown; after switching back to a day, its tab is gone from the
+line.
+
+More tabs: =C-c n , ,= → /Interface and appearance/ → /Window tabs/,
+a pair of the tab-bar tab's name and a function of one argument, the
+buffer. A name not in the list: every buffer, as Emacs does.
+
+Emacs 31 only: applied through =tab-line-tabs-window-buffers-filter-function=
+(with =add-function=, so a filter set there by hand still runs, after
+this one). Emacs 30 has no such option; there every tab-bar tab shows
+every buffer. Without =205-notes.el= the Journal test admits
+everything.
+
+| Function | Role |
+|----------+------|
+| =my/window-tabs-journal-buffer-p= | Non-nil for a buffer visiting a journal note |
+| =my/window-tabs--filter= | Around Emacs's filter: keeps what the current tab-bar tab admits |
+| =my/window-tabs--filter-apply= | Installs or removes it with the switch |
+
 ** Side windows
 
 The glossary entry (=451-glossary.el=), Denote's backlinks
@@ -9232,7 +9272,8 @@ ones worth knowing:
 | =tab-line-switch-cycling= | =t= | =nil= (stop at the first and last tab) |
 | =tab-line-exclude-modes= | =completion-list-mode= | more major modes without a tab line |
 | =tab-line-exclude-buffers= | none | buffer names or conditions without a tab line (Emacs 31) |
-| =tab-line-tabs-window-buffers-filter-function= | every buffer | =tab-line-tabs-non-excluded=: excluded buffers are not tabs elsewhere either (Emacs 31) |
+| =tab-line-tabs-window-buffers-filter-function= | every buffer | =tab-line-tabs-non-excluded=: excluded buffers are not tabs elsewhere either (Emacs 31); the module's per-tab filter runs inside it |
+| =my/window-tabs-tab-filters= | =Journal= → journal notes | more tab-bar tabs and tests ([[#window-tabs-filters][above]]) |
 
 Colours come from the theme: modus-themes draws the =tab-line-*= faces
 from the same palette entries as the tab bar (=bg-tab-bar=,
@@ -9241,7 +9282,8 @@ from the same palette entries as the tab bar (=bg-tab-bar=,
 ** On and off
 
 The switch =my/window-tabs-mode= (on by default; =C-c n , m= for the
-whole module) adds the tab line, =C-c u l= and =l= in the View menu.
+whole module) adds the tab line, the per-tab filter, =C-c u l= and =l=
+in the View menu.
 =C-c u l= (=global-tab-line-mode=) shows or hides the line for this
 session; the next start follows the switch. Saving
 =global-tab-line-mode= from the Options menu does not decide it: the
@@ -9252,6 +9294,8 @@ switch turns it on again at start.
 | Missing module | Effect |
 |----------------+--------|
 | =212-transient.el= | no =l= entry; =C-c u l= still works |
+| =205-notes.el= | the Journal tab admits every buffer |
+| Emacs 30 (not a module) | no per-tab filter |
 | this module | no tab line unless switched on from the Options menu; nothing else changes |
 
 * Global Keybindings

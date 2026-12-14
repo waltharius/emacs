@@ -645,6 +645,16 @@ first: on exit it still writes to the old places.
 - [ ] =M-x my/repo-docs-mode= off: the preview server stops and Export
       has no =r=; on again: =r= back.
 
+** R94. Journal tab: only journal notes in the tab line [0/3]
+- [ ] In the Journal tab open two days, then a PKS note (a link from
+      the day, or =C-c n f f=) in the same window: three tabs while the
+      note is shown.
+- [ ] =C-x <left>= back to a day: the PKS note's tab is gone, the two
+      days are there; =C-x <left>= / =<right>= move only between days.
+      =C-x b= still lists the PKS note.
+- [ ] In another tab-bar tab, the same days and notes in one window:
+      every one has a tab.
+
 ** R93. Tabs in windows (tab line) [0/5]
 - [ ] Restart Emacs: every window has a row of tabs under the tab bar,
       without the Options menu; =C-c n , m= lists /103-window-tabs/ on.

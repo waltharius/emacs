@@ -4,16 +4,17 @@
 
 ;;; Commentary:
 
-;; 103-window-tabs turns the built-in tab line on and hides it in side
-;; windows.  Tested: the state after load (tab line on in an ordinary
-;; buffer, the key bound, Emacs's tab-line options inside the module's
-;; settings group); a side window gets the window parameter
+;; 103-window-tabs turns the built-in tab line on, hides it in side
+;; windows and filters it per tab-bar tab.  Tested: the state after load
+;; (tab line on in an ordinary buffer, the key bound, Emacs's tab-line
+;; options inside the module's settings group); a side window gets the window parameter
 ;; `tab-line-format' set to `none' while an ordinary window keeps none;
 ;; a parameter set by something else is left alone; the switch off
 ;; turns the tab line, the key, the menu entry and the hidden side
 ;; windows back, and on brings them again.  The hiding is called
 ;; directly: `window-buffer-change-functions' runs at redisplay, which a
-;; batch Emacs does not do.
+;; batch Emacs does not do.  The filter itself is tested as a function;
+;; that Emacs calls it is tested only where its option exists (Emacs 31).
 ;;
 ;;   emacs -Q --batch --eval '(package-initialize)' -l ert \
 ;;     -l tests/test-window-tabs.el -f ert-run-tests-batch-and-exit
@@ -98,6 +99,95 @@ cleared by the switch."
           (should (eq (window-parameter side 'tab-line-format) 'none))
           (should (ignore-errors (transient-get-suffix 'my/notes-view-menu "l"))))
       (my/window-tabs-mode 1))))
+
+;; ------------------------------------------------------------
+;; Per tab-bar tab filter
+;; ------------------------------------------------------------
+
+(defmacro my/wt-test--with-tab (name &rest body)
+  "Run BODY in a new tab-bar tab called NAME, closed afterwards."
+  (declare (indent 1))
+  `(progn
+     (tab-bar-new-tab)
+     (tab-bar-rename-tab ,name)
+     (unwind-protect (progn ,@body)
+       (tab-bar-close-tab))))
+
+(defun my/wt-test--file-buffer (name)
+  "A buffer visiting a (not existing) file called NAME, not saved."
+  (let ((buffer (generate-new-buffer name)))
+    (with-current-buffer buffer
+      (setq buffer-file-name (expand-file-name name temporary-file-directory)))
+    buffer))
+
+(ert-deftest my/wt-test-journal-buffer-p ()
+  "Journal notes by the keyword in the file name; buffers without a file not."
+  (let ((journal (my/wt-test--file-buffer "20261214T080000--dzien__journal.org"))
+        (note (my/wt-test--file-buffer "20261214T090000--notatka__pks.org"))
+        (plain (generate-new-buffer "wt-plain")))
+    (unwind-protect
+        (progn
+          (should (my/window-tabs-journal-buffer-p journal))
+          (should-not (my/window-tabs-journal-buffer-p note))
+          (should-not (my/window-tabs-journal-buffer-p plain)))
+      (mapc #'kill-buffer (list journal note plain)))))
+
+(ert-deftest my/wt-test-filter-in-journal-tab ()
+  "In Journal: journal buffers and the shown one.  Elsewhere: all."
+  (let ((journal (my/wt-test--file-buffer "20261214T080000--dzien__journal.org"))
+        (note (my/wt-test--file-buffer "20261214T090000--notatka__pks.org"))
+        (shown (generate-new-buffer "wt-shown")))
+    (unwind-protect
+        (progn
+          (my/wt-test--with-tab "Journal"
+            (switch-to-buffer shown)
+            (should (equal (my/window-tabs--filter #'identity (list journal note shown))
+                           (list journal shown))))
+          (my/wt-test--with-tab "Other"
+            (switch-to-buffer shown)
+            (should (equal (my/window-tabs--filter #'identity (list journal note shown))
+                           (list journal note shown)))))
+      (mapc #'kill-buffer (list journal note shown)))))
+
+(ert-deftest my/wt-test-filter-chains ()
+  "The previous filter runs after this one; a broken test admits all."
+  (let ((a (generate-new-buffer "wt-a")) (b (generate-new-buffer "wt-b"))
+        (my/window-tabs-tab-filters '(("Odd" . not-a-function-at-all))))
+    (unwind-protect
+        (my/wt-test--with-tab "Odd"
+          (should (equal (my/window-tabs--filter #'reverse (list a b))
+                         (list b a))))
+      (mapc #'kill-buffer (list a b)))))
+
+(ert-deftest my/wt-test-filter-installed ()
+  "Emacs 31: the filter is part of Emacs's filter option, and goes with the switch."
+  (skip-unless (boundp 'tab-line-tabs-window-buffers-filter-function))
+  (should (advice-function-member-p #'my/window-tabs--filter
+                                    tab-line-tabs-window-buffers-filter-function))
+  (unwind-protect
+      (progn
+        (my/window-tabs-mode -1)
+        (should-not (advice-function-member-p
+                     #'my/window-tabs--filter
+                     tab-line-tabs-window-buffers-filter-function)))
+    (my/window-tabs-mode 1)))
+
+(ert-deftest my/wt-test-filter-drives-tab-line ()
+  "Emacs 31: in Journal the tab line of a window lists only journal notes."
+  (skip-unless (boundp 'tab-line-tabs-window-buffers-filter-function))
+  (let ((journal (my/wt-test--file-buffer "20261214T080000--dzien__journal.org"))
+        (note (my/wt-test--file-buffer "20261214T090000--notatka__pks.org"))
+        (day2 (my/wt-test--file-buffer "20261213T080000--dzien__journal.org")))
+    (unwind-protect
+        (my/wt-test--with-tab "Journal"
+          (switch-to-buffer journal)
+          (switch-to-buffer note)
+          (switch-to-buffer day2)
+          (let ((tabs (funcall tab-line-tabs-function)))
+            (should (memq journal tabs))
+            (should (memq day2 tabs))
+            (should-not (memq note tabs))))
+      (mapc #'kill-buffer (list journal note day2)))))
 
 (provide 'test-window-tabs)
 ;;; test-window-tabs.el ends here

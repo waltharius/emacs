@@ -40,7 +40,8 @@
 ;;
 ;; WHAT IS SET HERE, AND WHAT IS NOT
 ;; ---------------------------------
-;; Only two things: the mode on, and no tab line in SIDE windows.  A
+;; The mode on; no tab line in SIDE windows; per tab-bar tab, which
+;; buffers may be tabs (below).  A
 ;; side window -- the glossary entry (451-glossary.el), Denote's
 ;; backlinks (204-denote.el), which-key -- is a panel beside the text,
 ;; not a place where buffers follow one another; its tab line would
@@ -52,10 +53,28 @@
 ;; inherits the note's tab line and matches no mode to exclude, and a
 ;; future panel is covered without being named here.
 ;;
-;; Every other choice -- which buffers become tabs, what the x does,
-;; names, buttons, cycling -- is Emacs's own option, left at its default
-;; and reachable from the settings (group "Tab Line" inside "Window
-;; tabs").  The defaults are described in function_helper.org.
+;; A TAB-BAR TAB MAY ADMIT ONLY SOME BUFFERS
+;; -----------------------------------------
+;; `my/window-tabs-tab-filters' maps a tab-bar tab's name to a test of
+;; buffers: in that tab, the tab line lists only the buffers passing
+;; it, plus the one the window shows now (a window without a tab for
+;; its own buffer would have nothing to switch away from).  Default:
+;; "Journal" admits journal notes, `my/journal-file-p' from
+;; 205-notes.el -- the `journal' keyword in the file name, the same
+;; test the journal commands use.  The other buffers are not closed:
+;; they stay in the window's history and in C-x b, out of the line and
+;; out of C-x <left>/<right>, which follow the line.
+;;
+;; Applied through Emacs 31's `tab-line-tabs-window-buffers-filter-
+;; function' (`add-function', so a filter set there by hand keeps
+;; working after this one).  Emacs 30 has no such option: there every
+;; tab-bar tab shows every buffer, as without this module.
+;;
+;; Every other choice -- which buffers become tabs outside the
+;; filtered tab-bar tabs, what the x does, names, buttons, cycling -- is
+;; Emacs's own option, left at its default and reachable from the
+;; settings (group "Tab Line" inside "Window tabs").  The defaults are
+;; described in function_helper.org.
 ;;
 ;; KEYS
 ;;   C-x <left> / C-x <right>   previous / next tab of this window (Emacs
@@ -108,11 +127,75 @@ windows this function changed."
         (set-window-parameter window 'my/window-tabs-hidden nil)))))
 
 ;; ============================================================
+;; PER TAB-BAR TAB: WHICH BUFFERS ARE TABS
+;; ============================================================
+
+(declare-function my/journal-file-p "205-notes" (file))
+
+(defun my/window-tabs-journal-buffer-p (buffer)
+  "Non-nil when BUFFER visits a journal note.
+The `journal' keyword in the file name, `my/journal-file-p' of
+205-notes.el.  Without 205-notes.el every buffer passes, so the Journal
+tab falls back to the unfiltered line instead of an empty one."
+  (if (fboundp 'my/journal-file-p)
+      (let ((file (buffer-file-name (or (buffer-base-buffer buffer) buffer))))
+        (and file (my/journal-file-p file)))
+    t))
+
+(defcustom my/window-tabs-tab-filters
+  '(("Journal" . my/window-tabs-journal-buffer-p))
+  "Tab-bar tabs whose tab line admits only some buffers.
+Each element is (TAB-NAME . PREDICATE).  In the tab-bar tab called
+TAB-NAME, the tab line of every window lists only the buffers for which
+PREDICATE, called with the buffer, returns non-nil -- and the buffer the
+window shows now, always.  Tab-bar tabs not named here list every
+buffer the window has shown.
+
+Buffers left out are not closed: they stay in the window's history and
+in \\[switch-to-buffer].  Needs Emacs 31
+\(`tab-line-tabs-window-buffers-filter-function'); on Emacs 30 this
+option has no effect."
+  :type '(alist :key-type (string :tag "Tab-bar tab name")
+                :value-type (function :tag "Buffer test"))
+  :set (lambda (symbol value)
+         (set-default symbol value)
+         (when (fboundp 'tab-line-force-update)
+           (tab-line-force-update t)))
+  :group 'my-window-tabs)
+
+(defun my/window-tabs--filter (orig buffers)
+  "Keep the BUFFERS the current tab-bar tab admits, then call ORIG.
+Around `tab-line-tabs-window-buffers-filter-function'.  Evaluated while
+the tab line of the selected window is being drawn, so the window's
+frame and buffer are those of that tab line.  A test that is not a
+function admits everything rather than breaking redisplay."
+  (let* ((name (alist-get 'name (tab-bar--current-tab nil (window-frame))))
+         (test (cdr (assoc name my/window-tabs-tab-filters)))
+         (shown (window-buffer)))
+    (funcall orig
+             (if (functionp test)
+                 (seq-filter (lambda (b) (or (eq b shown) (funcall test b)))
+                             buffers)
+               buffers))))
+
+(defun my/window-tabs--filter-apply (on)
+  "Install the per-tab filter when ON, remove it otherwise.
+Nothing on Emacs 30, which has no filter option."
+  (when (boundp 'tab-line-tabs-window-buffers-filter-function)
+    (if on
+        (add-function :around tab-line-tabs-window-buffers-filter-function
+                      #'my/window-tabs--filter)
+      (remove-function tab-line-tabs-window-buffers-filter-function
+                       #'my/window-tabs--filter))
+    (when (fboundp 'tab-line-force-update)
+      (tab-line-force-update t))))
+
+;; ============================================================
 ;; ON AND OFF
 ;; ============================================================
 ;; `my/window-tabs-mode' is this module's switch (module contract, rule
-;; 12).  On: the tab line in every window but side windows, C-c u l and
-;; l in the View menu.  Off: no tab line, no key, no entry.
+;; 12).  On: the tab line in every window but side windows, the
+;; per-tab filter, C-c u l and l in the View menu.  Off: no tab line, no key, no entry.
 ;; `global-tab-line-mode' itself, bound to C-c u l, switches the tab line
 ;; for this session only; the switch is what is saved (Customize, or
 ;; C-c n , m for the whole module).
@@ -140,10 +223,12 @@ saves the position in this machine's settings."
                   #'my/window-tabs--hide-in-side-windows)
         (dolist (frame (frame-list))
           (my/window-tabs--hide-in-side-windows frame))
+        (my/window-tabs--filter-apply t)
         (global-tab-line-mode 1))
     (remove-hook 'window-buffer-change-functions
                  #'my/window-tabs--hide-in-side-windows)
     (my/window-tabs--show-in-side-windows)
+    (my/window-tabs--filter-apply nil)
     (global-tab-line-mode -1))
   (my/module-keys my/window-tabs-mode my/window-tabs--keys)
   (with-eval-after-load '212-transient
