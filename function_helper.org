@@ -2393,15 +2393,21 @@ as =denote-link= writes it) gets Denote's description again
 =denote-link-description-format=); a text that was the title alone (as
 hub lists and the inbox write it) gets the title alone.
 
+*Only the silos.*  The notes read and changed are the .org notes of the
+enabled silos, asked of 000-core at every run (=my/silo-dirs=, from
+=my/silos=: a silo added or switched off there counts at once).  The
+staging inbox is no silo and is left out -- its migrated notes hold many
+links that open nothing.  =t= and =p= refuse in a note outside the silos
+("Not a note in a silo").
+
 *Never touched*: links to a heading (=denote:ID::#custom-id=, their text
 names the heading), links without a text (=[[denote:ID]]=), links inside
-source, example and export blocks, Markdown notes (another link syntax;
-the run reads .org notes, as every collection-wide check does).
+source, example and export blocks, Markdown notes (another link syntax).
 
 *Reported, not changed* (=T=; =t= shows the first two when there are
 any):
-- broken links: no file under the notes folder has the identifier
-  (also =C-c n ! b=);
+- broken links: Denote can open no file with the identifier (also
+  =C-c n ! b=, which counts the inbox as a target too);
 - links whose identifier several notes carry: which note they open is
   not decided yet (=C-c n ! i=);
 - notes open with unsaved changes of their own: saving them would save
@@ -2412,10 +2418,13 @@ when it is open (undo and the auto-commit see the change), written in
 one step on disk otherwise (=my/write-region-atomically=).  =t= and =p=
 save the current note with whatever it held: they were called on it.
 
-A link resolves among all files with an identifier under the notes
-folder, attachments and Markdown notes included: a link to a PDF is not
-broken.  When a note and its export (the PDF of the note) share the
-identifier, the note is the one; two notes make it ambiguous.
+A link resolves among the files Denote itself can open
+(=denote-directory-files=): attachments and Markdown notes included, so
+a link to a PDF is not broken; the folders Denote skips
+(=denote-excluded-directories-regexp=: the inbox, a disabled silo)
+excluded, so a link into them is broken, as Denote cannot follow it.
+When a note and its export (the PDF of the note) share the identifier,
+the note is the one; two notes make it ambiguous.
 
 In the report (=*Link titles*=, =grep-mode=), =RET= or a click opens the
 note at the link; =n= and =p= move between the lines.

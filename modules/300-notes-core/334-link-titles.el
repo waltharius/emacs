@@ -61,8 +61,9 @@
 ;;   - links inside source, example and export blocks: examples of link
 ;;     syntax, not links;
 ;;   - Markdown notes: their links have another syntax, and the scan
-;;     covers .org files, as every collection-wide check here does
-;;     (`my/denote-all-files', 227-denote-identifiers.el).
+;;     covers .org files;
+;;   - notes outside the silos: the staging inbox, a folder no silo
+;;     names (see SCOPE below).
 ;;
 ;; WHAT IS REPORTED, NOT CHANGED:
 ;;   - broken links: no file has the identifier (the same finding as
@@ -80,15 +81,29 @@
 ;; 000-core.el).  `C-c n d t' and `C-c n d p' save the current note
 ;; whatever it held: they were called on it.
 ;;
-;; A link to a note is resolved among all files under `my-notes-dir'
-;; with an identifier, attachments and Markdown notes included, not only
-;; .org files: a link to a PDF is not broken.  When several files carry
-;; the identifier and exactly one of them is a note (.org, .md, .txt,
-;; the others being exports such as the PDF of the note), that note is
-;; the one; two notes make it ambiguous.
+;; SCOPE: THE SILOS ONLY (since 2026-12-17b).  The notes read and
+;; changed are the .org notes of the silos, the list asked of 000-core.el
+;; at each run (`my/silo-dirs': the enabled silos of `my/silos', a silo
+;; added or switched off there counts at once).  The staging inbox is
+;; not a silo and is left out: its migrated notes hold many links that
+;; open nothing, which would bury the report.  `C-c n d t' and `p' refuse
+;; in a note outside the silos for the same reason.  (The first version
+;; read every note under `my-notes-dir', inbox included, as the
+;; maintenance checks of 826 do.)
 ;;
-;; DEPENDENCIES.  227-denote-identifiers.el (core): the identifier
-;; regexp, the file walk and the identifier table.  Denote itself for
+;; A link is resolved among the files Denote itself can open, its own
+;; list (`denote-directory-files' with identifiers), so the run calls
+;; broken exactly the links Denote cannot follow: folders Denote is told
+;; to skip (`denote-excluded-directories-regexp': the inbox, a disabled
+;; silo) hold no targets.  Attachments and Markdown notes are in the
+;; list: a link to a PDF is not broken.  When several files carry the
+;; identifier and exactly one of them is a note (.org, .md, .txt, the
+;; others being exports such as the PDF of the note), that note is the
+;; one; two notes make it ambiguous.
+;;
+;; DEPENDENCIES.  000-core.el: the silos (`my/silo-dirs') and the file
+;; walk.  227-denote-identifiers.el (core): the identifier regexp and the
+;; identifier table.  Denote itself for
 ;; titles, slugs and the description format.  212-transient.el is
 ;; optional: the menu entries skip themselves without it, and the
 ;; commands stay for M-x.
@@ -166,9 +181,24 @@ text ending in a bracket.  Two texts equal after this read the same."
 ;; ============================================================
 
 (defun my/link-titles--identified-files ()
-  "Every file under `my-notes-dir' whose name starts with an identifier.
-Notes of any type and attachments: everything a link can open."
-  (my/notes-files my-notes-dir (concat "\\`" my/denote-identifier-regexp) t))
+  "Every file with an identifier that Denote can open from a link.
+Denote's own list: notes of any type and attachments, without the
+folders `denote-excluded-directories-regexp' hides (the inbox, a
+disabled silo)."
+  (denote-directory-files nil nil nil nil :has-identifier))
+
+(defun my/link-titles--silo-notes ()
+  "The .org notes of the enabled silos, in `my/silos' order.
+The silos are asked of 000-core.el at each call, never listed here."
+  (delete-dups
+   (seq-mapcat (lambda (dir) (my/notes-files dir "\\.org\\'" t))
+               (delq nil (my/silo-dirs)))))
+
+(defun my/link-titles--in-silo-p (file)
+  "Non-nil when FILE is inside one of the enabled silos."
+  (and file
+       (seq-some (lambda (dir) (and dir (file-in-directory-p file dir)))
+                 (my/silo-dirs))))
 
 (defun my/link-titles--git-names (&optional ids)
   "Return a hash: identifier -> file names it has had, from git.
@@ -520,9 +550,13 @@ left out because of unsaved changes; READ how many notes were read."
 ;; ============================================================
 
 (defun my/link-titles--check-buffer ()
-  "Signal unless the current buffer is an Org buffer."
+  "Signal unless the current buffer is an Org note in a silo.
+A capture buffer counts as the file it captures into."
   (unless (derived-mode-p 'org-mode)
-    (user-error "Not an Org note: link titles are updated in Org notes only")))
+    (user-error "Not an Org note: link titles are updated in Org notes only"))
+  (unless (my/link-titles--in-silo-p
+           (buffer-file-name (or (buffer-base-buffer) (current-buffer))))
+    (user-error "Not a note in a silo: link titles are updated in the silos only")))
 
 ;;;###autoload
 (defun my/link-titles-refresh-note ()
@@ -590,14 +624,14 @@ alone.  The note is saved straight away."
 ;;;###autoload
 (defun my/link-titles-refresh-all ()
   "Bring link texts up to date in every note, after a preview.
-Reads every .org note under `my-notes-dir', the staging inbox included,
-and lists in the `*Link titles*' buffer the links to update, the broken
-ones, the ones whose identifier several notes share, and how many were
-left as written.  One question then updates them all; each changed note
-is saved at once.  A note open with unsaved changes of its own is left
-out and listed: save it, then run again."
+Reads every .org note of the silos (`my/silo-dirs'; the staging inbox
+is not one), and lists in the `*Link titles*' buffer the links to
+update, the broken ones, the ones whose identifier several notes share,
+and how many were left as written.  One question then updates them
+all; each changed note is saved at once.  A note open with unsaved
+changes of its own is left out and listed: save it, then run again."
   (interactive)
-  (let* ((files (my/denote-all-files))
+  (let* ((files (my/link-titles--silo-notes))
          (context (my/link-titles--context))
          findings unsaved)
     (dolist (file files)
@@ -610,11 +644,11 @@ out and listed: save it, then run again."
     (let* ((updates (my/link-titles--of 'update findings))
            (writable (seq-remove (lambda (f) (member (plist-get f :file) unsaved)) updates)))
       (if (not (or updates (my/link-titles--problems-p findings)))
-          (message "Link titles: every link up to date in %d note(s)%s"
+          (message "Link titles: every link up to date in %d note(s) of the silos%s"
                    (length files)
                    (let ((tail (my/link-titles--summary findings)))
                      (if (string-empty-p tail) "" (concat "; " tail))))
-        (my/link-titles--report "all notes" findings unsaved (length files))
+        (my/link-titles--report "all notes of the silos" findings unsaved (length files))
         (if (and writable
                  (y-or-n-p (format "Update %d link(s) in %d note(s) and save them? "
                                    (length writable)

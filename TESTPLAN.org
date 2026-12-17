@@ -645,7 +645,7 @@ first: on exit it still writes to the old places.
 - [ ] =M-x my/repo-docs-mode= off: the preview server stops and Export
       has no =r=; on again: =r= back.
 
-** R98. Link titles after a rename [0/6]
+** R98. Link titles after a rename [0/7]
 On =~/notes2=, committed by the auto-commit (the old titles come from
 git).
 - [ ] =C-c n d=: a column Link titles with =t= This note, =p= Link at
@@ -667,6 +667,10 @@ git).
       =T= lists it under "unsaved changes" and does not touch it; the
       edit is still unsaved.  =M-x my/link-titles-mode= off: no column;
       on: back.
+- [ ] (2026-12-17b) =T= reads only the silos: no note of =inbox/= in
+      =*Link titles*=, the count of notes read about the silos' count.
+      In an inbox note =C-c n d t=: "Not a note in a silo", nothing
+      changed.
 
 ** R97. Glossary in the Create menu [0/3]
 - [ ] =C-c n c=: =g= Glossary (add / look up) in the Create column,

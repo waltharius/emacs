@@ -40,15 +40,21 @@
 ;; ============================================================
 
 (defmacro my/lt-test--with-notes (&rest body)
-  "Run BODY in a fresh notes folder with the silo pks; bind `root', `pks'."
+  "Run BODY in a fresh notes folder: the silo pks and a staging inbox.
+Binds `root', `pks', `inbox'.  The silos are `my/silos' (pks alone),
+as 000-core.el gives them; the inbox is no silo."
   (declare (indent 0))
   `(let* ((root (file-name-as-directory (make-temp-file "mypks-lt-" t)))
           (pks (file-name-as-directory (expand-file-name "pks" root)))
+          (inbox (file-name-as-directory (expand-file-name "inbox" root)))
           (my-notes-dir root)
+          (my/silos '((pks :directory "pks/" :role notes)))
           (denote-directory root)
+          (denote-excluded-directories-regexp nil)
           (my/link-titles-git-history t)
           (inhibit-message t))
      (make-directory pks t)
+     (make-directory inbox t)
      (unwind-protect
          (save-window-excursion (progn ,@body))
        (dolist (b (buffer-list))
@@ -234,6 +240,56 @@ never findings, even with an old title."
 ;; ============================================================
 ;; REPORTED, NOT CHANGED
 ;; ============================================================
+
+(ert-deftest my/lt-test-inbox-not-read ()
+  "The staging inbox is no silo: its notes are neither read nor
+changed, and appear nowhere in the report; with Denote told to skip
+it, a link from a silo to an inbox note is broken, as Denote cannot
+open it."
+  (my/lt-test--with-renamed
+    (let* ((body "[[denote:20261010T101500][Stary tytuł]]\n[[denote:20251231T235959][Gone]]\n")
+           (staged (my/lt-test--note inbox "20261011T080000--staged.org" "Staged" body))
+           (_ (my/lt-test--note inbox "20261011T070000--inbox-target.org" "Inbox target"))
+           (a (my/lt-test--note pks "20261011T090000--a__pks.org" "A"
+                                "[[denote:20261011T070000][Inbox target]]\n"))
+           (denote-excluded-directories-regexp "inbox"))
+      (my/lt-test--run-all t)
+      (should (equal (my/lt-test--read staged) (concat "#+title:      Staged\n\n" body)))
+      (let ((report (my/lt-test--report)))
+        (should-not (string-match-p "staged" report))
+        (should (string-match-p "Broken: 1 link" report))
+        (should (string-match-p (regexp-quote "pks/20261011T090000--a__pks.org:3:") report)))
+      (should (string-match-p "Inbox target" (my/lt-test--read a))))))
+
+(ert-deftest my/lt-test-silos-from-registry ()
+  "The silos read are those of `my/silos' at the time of the run: a
+silo added there is read, a disabled one is not."
+  (my/lt-test--with-renamed
+    (let* ((extra (file-name-as-directory (expand-file-name "extra" root)))
+           (link "[[denote:20261010T101500][Stary tytuł]]\n")
+           (in-extra (progn (make-directory extra t)
+                            (my/lt-test--note extra "20261011T090000--e.org" "E" link)))
+           (in-pks (my/lt-test--note pks "20261011T090100--p__pks.org" "P" link)))
+      (let ((my/silos (append my/silos '((extra :directory "extra/" :role notes)))))
+        (my/lt-test--run-all t))
+      (should (string-match-p "Nowy tytuł" (my/lt-test--read in-extra)))
+      (should (string-match-p "Nowy tytuł" (my/lt-test--read in-pks)))
+      (let ((in-off (my/lt-test--note extra "20261011T090200--o.org" "O" link))
+            (my/silos (append my/silos '((extra :directory "extra/" :role notes :disabled t)))))
+        (my/lt-test--run-all t)
+        (should (string-match-p "Stary tytuł" (my/lt-test--read in-off)))))))
+
+(ert-deftest my/lt-test-this-note-outside-silos-refused ()
+  "C-c n d t and p in a note of the inbox: refused, nothing changed."
+  (my/lt-test--with-renamed
+    (let ((staged (my/lt-test--note inbox "20261011T080000--staged.org" "Staged"
+                                    "[[denote:20261010T101500][Stary tytuł]]\n")))
+      (with-current-buffer (find-file-noselect staged)
+        (should-error (my/link-titles-refresh-note) :type 'user-error)
+        (goto-char (point-min))
+        (search-forward "Stary")
+        (should-error (my/link-titles-refresh-at-point) :type 'user-error)
+        (should-not (buffer-modified-p))))))
 
 (ert-deftest my/lt-test-broken-and-shared-reported ()
   "A link to an identifier no file has is broken; one two notes carry
