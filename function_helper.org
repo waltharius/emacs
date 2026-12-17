@@ -2172,8 +2172,11 @@ modules end up redefining each other's helpers (see the
 :CUSTOM_ID: menu-notes-doc
 :END:
 
-Rename, retag, move between silos, and delete notes.
-Module: =modules/200-foundation/212-transient.el=
+Rename, retag, move between silos, and delete notes; bring the texts of
+links up to date with the titles of the notes they open.
+Module: =modules/200-foundation/212-transient.el=; the column /Link
+titles/ (=t=, =p=, =T=) comes from =334-link-titles.el= and is gone when
+that module is turned off ([[#link-titles][Link titles]]).
 
 *** r — Rename file
 :PROPERTIES:
@@ -2351,6 +2354,81 @@ deleted on its own, as before.
 
 Function: =my/denote-delete-note= | Module: =modules/200-foundation/205-notes.el=
 Function: =my/org-image-note-attachments= | Module: =modules/300-notes-core/331-org-images.el=
+
+*** t, p, T — Link titles
+:PROPERTIES:
+:CUSTOM_ID: link-titles
+:END:
+
+A =denote:= link finds its note by the identifier, so renaming the note
+never breaks the link; its text, written when the link was made, keeps
+the old title.  The column /Link titles/ brings such texts up to date:
+
+| Key | What                                                                                                   |
+|-----+--------------------------------------------------------------------------------------------------------|
+| =t= | this note: every link text that is an old title of its note, at once; the note is saved                |
+| =p= | the link at point: its text becomes the note's title, whatever it was; the note is saved               |
+| =T= | all notes: a preview in =*Link titles*=, one question (=y=/=n=), every changed note saved at once      |
+
+*Which texts change.*  Only a text that is a title the linked note has
+had: the text turned into a file-name slug the way Denote names files
+(=denote-sluggify=, "Stary tytuł" → =stary-tytuł=) equals the title
+part of one of the note's file names, past or present.  Texts written
+on purpose -- the days of a week list (=C-c n i w=), "this argument", a
+shortened title -- match no file name and are left, counted as /left as
+written/.  =p= on one of them sets the title anyway, as does Org's own
+=C-c C-l= (edit the link at point).
+
+*Past file names come from git.*  Denote renames the file when the
+title changes, and the notes folder is committed automatically
+([[#auto-commit][Auto-commit]]), so =git log --diff-filter=A= lists every
+name every note has had, in one call; no index is kept.  Without git,
+or with =my/link-titles-git-history= off, only the present file name and
+the front-matter title are known: a title changed in the front matter
+while the file kept its name still counts, an older one does not.
+
+*The shape is kept.*  A text that was signature and title ("11a  Kant",
+as =denote-link= writes it) gets Denote's description again
+(=denote-get-link-description=, following
+=denote-link-description-format=); a text that was the title alone (as
+hub lists and the inbox write it) gets the title alone.
+
+*Never touched*: links to a heading (=denote:ID::#custom-id=, their text
+names the heading), links without a text (=[[denote:ID]]=), links inside
+source, example and export blocks, Markdown notes (another link syntax;
+the run reads .org notes, as every collection-wide check does).
+
+*Reported, not changed* (=T=; =t= shows the first two when there are
+any):
+- broken links: no file under the notes folder has the identifier
+  (also =C-c n ! b=);
+- links whose identifier several notes carry: which note they open is
+  not decided yet (=C-c n ! i=);
+- notes open with unsaved changes of their own: saving them would save
+  a half-written edit with the new links.  Save, run again.
+
+*Saving.*  Every changed note is saved straight away: through its buffer
+when it is open (undo and the auto-commit see the change), written in
+one step on disk otherwise (=my/write-region-atomically=).  =t= and =p=
+save the current note with whatever it held: they were called on it.
+
+A link resolves among all files with an identifier under the notes
+folder, attachments and Markdown notes included: a link to a PDF is not
+broken.  When a note and its export (the PDF of the note) share the
+identifier, the note is the one; two notes make it ambiguous.
+
+In the report (=*Link titles*=, =grep-mode=), =RET= or a click opens the
+note at the link; =n= and =p= move between the lines.
+
+Not automatic on renaming, as Obsidian is: Obsidian keeps an index of
+every link, Denote keeps none, and reading every note after each rename
+would slow renaming down and still miss renames made outside Emacs.
+
+Settings (=C-c n ,=, group /Link titles/): =my/link-titles-git-history=
+(=t=).  Switch: =my/link-titles-mode=.
+
+Functions: =my/link-titles-refresh-note=, =my/link-titles-refresh-at-point=,
+=my/link-titles-refresh-all= | Module: =modules/300-notes-core/334-link-titles.el= | Tests: =tests/test-link-titles.el=
 
 ** C-c n x — Export
 :PROPERTIES:
@@ -8206,6 +8284,7 @@ module's loading together.
 | =my/packages-mode=        | =149-packages.el=        | Maintenance → the Emacs packages column (=U=, =B=, =L=) |
 | =my/cite-preview-mode=    | =450-cite-preview.el=    | the citation under point in the echo area, in every Org buffer (ElDoc) |
 | =my/glossary-mode=        | =451-glossary.el=        | =C-c i=, Find → =p=; off also closes a shown entry |
+| =my/link-titles-mode=     | =334-link-titles.el=     | Document → the column Link titles (=t=, =p=, =T=) |
 | =my/zotero-annotations-mode= | =417d-zotero-annotations.el= | =C-c x a=, the zotero: link type |
 | =my/window-tabs-mode=     | =103-window-tabs.el=     | the tab line in every window but side windows, =C-c u l=, View → =l= |
 
@@ -8346,7 +8425,7 @@ first (2026-10-16d), then spelling, centred text, Org appearance and
 the writing mode (2026-10-16e), then capture, PDF export, the
 dashboard and fixed tabs (2026-10-19e).
 
-Optional (54):
+Optional (55):
 
 | Module | What | Requires |
 |---+---+---|
@@ -8404,6 +8483,7 @@ Optional (54):
 | =451-glossary= | Glossary of terms, looked up without leaving the text | -- |
 | =206-similar-names= | Warning before a name close to an existing one | -- |
 | =103-window-tabs= | Tabs of the buffers shown in a window (tab line) | -- |
+| =334-link-titles= | Link texts follow the titles of the notes they open | =227-denote-identifiers= |
 
 * One symbol, one owner
 :PROPERTIES:

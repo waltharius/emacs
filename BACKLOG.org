@@ -144,6 +144,10 @@ settles; a line is a reminder, not the text to paste.
 - /Optional modules/: 103-window-tabs, the built-in tab line (tabs of the
   buffers a window has shown) on at start, hidden in side windows,
   =C-c u l= and =C-c n v l= (2026-12-14a); also for the Polish guide.
+- /Optional modules/: 334-link-titles, link texts brought up to the
+  titles of the notes they open, =C-c n d t= (this note), =p= (link at
+  point), =T= (all notes, with broken links) (2026-12-17a); also for the
+  Polish guide.
 
 ** Help text of C-c h k (208-keybindings.el)
 - Brought up to date for Find, Insert and Export on 2026-10-19e; still

@@ -248,6 +248,7 @@ library is checked against something it did not compute.  See Session
 | Fixed tabs (routing buffers to named tabs)          | `323-fixed-tabs.el`       |
 | Tab line (tabs of the buffers shown in a window)    | `103-window-tabs.el`      |
 | Readwise import and review                          | `424-readwise.el`         |
+| Link texts following the titles of their notes      | `334-link-titles.el`      |
 | **Migrated-notes inbox review, extraction**         | **`425-inbox-review.el`** |
 | **Custom file load order, startup perf**            | **`init.el`**            |
 

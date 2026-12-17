@@ -645,6 +645,29 @@ first: on exit it still writes to the old places.
 - [ ] =M-x my/repo-docs-mode= off: the preview server stops and Export
       has no =r=; on again: =r= back.
 
+** R98. Link titles after a rename [0/6]
+On =~/notes2=, committed by the auto-commit (the old titles come from
+git).
+- [ ] =C-c n d=: a column Link titles with =t= This note, =p= Link at
+      point, =T= All notes (preview).
+- [ ] Note B linked from note A by =C-c n i ll= (text: B's title).
+      Rename B (=C-c n d r=, new title), wait for the auto-commit (or
+      =C-c v a=).  In A, =C-c n d t=: the link reads the new title, A is
+      saved (no =**= in the mode line); the message counts it.
+- [ ] In A, a second link to B with words of its own
+      (=[[denote:...][ten argument]]=): =C-c n d t= leaves it ("left as
+      written").  Point on it, =C-c n d p=: it reads B's title, saved.
+- [ ] A Zettelkasten note with a signature linked with =C-c n i ll=
+      ("11a  Title"), renamed: =t= keeps the signature in front.
+- [ ] =C-c n d T=: =*Link titles*= lists the links to update, broken
+      ones and how many were left as written; =RET= on a line opens the
+      note at the link.  =n=: nothing changes.  =T= again, =y=: "Done:
+      ... saved"; a third =T=: nothing to update.
+- [ ] A note open with an unsaved edit and an old title in a link:
+      =T= lists it under "unsaved changes" and does not touch it; the
+      edit is still unsaved.  =M-x my/link-titles-mode= off: no column;
+      on: back.
+
 ** R97. Glossary in the Create menu [0/3]
 - [ ] =C-c n c=: =g= Glossary (add / look up) in the Create column,
       after =L=.  =C-c n f=: no =p= any more.

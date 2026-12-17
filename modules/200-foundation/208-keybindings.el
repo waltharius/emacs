@@ -338,6 +338,8 @@ C-c n -- NOTES TRANSIENT MENU TREE
   d  Document ->
        r  Rename file       k  Add keywords      d  Delete note
        c  Change silo (move note between journal/pks/docu)
+       t  Link titles: this note    p  link at point
+       T  Link titles: all notes (preview, then one question)
   x  Export ->
        p  Export to PDF
        P  Batch PDF - ANY keyword

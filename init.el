@@ -116,6 +116,11 @@
    "331-org-images"           ; Image attachments (C-c n i i)
    "332-web-links"            ; insert web link (C-c n i l u)
    "333-denote-hubs"          ; Hub notes (C-c n i H)
+   ;; Optional: link texts brought up to the titles of the notes they
+   ;; open.  Loaded after 227-denote-identifiers.el, whose identifier
+   ;; table it reads, and after 212-transient.el, whose Document menu it
+   ;; inserts into (it waits for it otherwise).
+   "334-link-titles"          ; Link titles (C-c n d t / p / T)
    ;; Loaded last, and optional.  It appends to the View menu
    ;; from 212-transient.el and defines the faces that 815-workspace.el
    ;; references, both of which degrade rather than fail when absent:
