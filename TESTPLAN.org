@@ -645,6 +645,15 @@ first: on exit it still writes to the old places.
 - [ ] =M-x my/repo-docs-mode= off: the preview server stops and Export
       has no =r=; on again: =r= back.
 
+** R99. File types in the note prompts [0/3]
+- [ ] =C-c n f f=, type =pqc=: in docu the note shows =ORG=, its PDF
+      =PDF= in the warning colour, both after the date; the titles in
+      one column.
+- [ ] =C-c n i ll=, and =C-c n z C= (Child of chosen, a prompt of
+      sequence notes): the same labels.
+- [ ] =C-c n , m=, the module off: Denote's own lines (no labels), the
+      order still newest first; on again: the labels back.
+
 ** R98. Link titles after a rename [0/7]
 On =~/notes2=, committed by the auto-commit (the old titles come from
 git).

@@ -131,6 +131,7 @@ decided by 2026-10-25 ("the rest OK", with the changes noted).  /Plan/:
 | 443-drill              |   400 | keep                    | decided  |                                                                      |
 | 644-image-display      |   600 | keep                    | decided  |                                                                      |
 | 645-standard-pages     |   600 | keep                    | decided  |                                                                      |
+| 646-file-type-labels   |   600 | keep                    | proposed | 2026-12-17c: new; the file type (ORG, MD, PDF ...) after the date in Denote's note prompts, other than note types in the warning colour |
 | 746-blog               |   700 | keep                    | decided  |                                                                      |
 | 747-repo-docs          |   700 | keep                    | decided  |                                                                      |
 | 148-settings-tools     |   100 | keep                    | decided  |                                                                      |

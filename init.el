@@ -189,6 +189,10 @@
    ;; mode line shows the word count alone, which is what it showed
    ;; before the module existed.
    "645-standard-pages"       ; Standard pages (M-x report)
+   ;; Optional: the type of each file (ORG, MD, PDF ...) after the date
+   ;; in Denote's prompts for a note.  Without it the prompts show
+   ;; Denote's own lines; nothing else refers to it.
+   "646-file-type-labels"     ; File types in note prompts
    ;; Optional: selected notes published as a Hugo blog.
    ;; Loaded after 212-transient.el, whose Export menu it appends to, and
    ;; after 716-org-export.el, whose denote-link filter it switches off

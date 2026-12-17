@@ -148,6 +148,8 @@ settles; a line is a reminder, not the text to paste.
   titles of the notes they open, =C-c n d t= (this note), =p= (link at
   point), =T= (all notes, with broken links) (2026-12-17a); also for the
   Polish guide.
+- /Optional modules/: 646-file-type-labels, the file type after the date
+  in Denote's note prompts (2026-12-17c).
 
 ** Help text of C-c h k (208-keybindings.el)
 - Brought up to date for Find, Insert and Export on 2026-10-19e; still

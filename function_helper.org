@@ -1446,6 +1446,38 @@ To find the note by words inside it rather than by its name, =ls=
 
 Function: =denote-link= (Denote package), =my/denote-sort-newest-first=
 
+**** The type of each file in the prompt
+:PROPERTIES:
+:CUSTOM_ID: file-type-labels
+:END:
+
+Every note prompt of Denote (=ll=, =lh=, =C-c n f f=, consult-denote's
+prompt, the sequence prompts of =C-c n z=) shows the file's type after
+its date, in capitals, padded to four characters:
+
+#+begin_example
+2026-05-27 ORG  pqc-presentation-main-points   en_it_pqc_work
+2026-05-27 PDF  pqc-presentation-main-points   en_it_pqc_work
+#+end_example
+
+A note and the PDF exported from it beside it share identifier, title
+and keywords, and looked the same before (2026-12-17).  The types of
+notes (=ORG=, =MD=, =TXT=: the ones =denote-file-type= knows) are in the
+quiet colour of the date (face =my/file-type-labels-note=); anything
+else in the colour of a warning (=my/file-type-labels-other=), so a
+PDF or an image in a silo stands out in a column of =ORG=.  An
+encrypted note shows =ORG=, without =.gpg=.
+
+Set where Denote expects the prompt's style to be changed, the
+=affixation-function= of =denote-file-prompt-extra-metadata= (and of
+=denote-sequence-file-prompt-extra-metadata= once denote-sequence
+loads), as the order above is: the function put there calls Denote's
+own and adds the label after the date, so the date and the keywords
+stay Denote's.  Switch: =my/file-type-labels-mode= (=C-c n , m=); off,
+Denote's functions are put back.
+
+Function: =my/file-type-labels-label=, =my/file-type-labels-affixate= | Module: =modules/600-look-modifications/646-file-type-labels.el= | Tests: =tests/test-file-type-labels.el=
+
 *** lh — Link to a heading
 :PROPERTIES:
 :CUSTOM_ID: fn-my-denote-link-to-heading
@@ -8294,6 +8326,7 @@ module's loading together.
 | =my/cite-preview-mode=    | =450-cite-preview.el=    | the citation under point in the echo area, in every Org buffer (ElDoc) |
 | =my/glossary-mode=        | =451-glossary.el=        | =C-c i=, Find → =p=; off also closes a shown entry |
 | =my/link-titles-mode=     | =334-link-titles.el=     | Document → the column Link titles (=t=, =p=, =T=) |
+| =my/file-type-labels-mode= | =646-file-type-labels.el= | the file type (ORG, PDF ...) after the date in Denote's note prompts |
 | =my/zotero-annotations-mode= | =417d-zotero-annotations.el= | =C-c x a=, the zotero: link type |
 | =my/window-tabs-mode=     | =103-window-tabs.el=     | the tab line in every window but side windows, =C-c u l=, View → =l= |
 
@@ -8434,7 +8467,7 @@ first (2026-10-16d), then spelling, centred text, Org appearance and
 the writing mode (2026-10-16e), then capture, PDF export, the
 dashboard and fixed tabs (2026-10-19e).
 
-Optional (55):
+Optional (56):
 
 | Module | What | Requires |
 |---+---+---|
@@ -8493,6 +8526,7 @@ Optional (55):
 | =206-similar-names= | Warning before a name close to an existing one | -- |
 | =103-window-tabs= | Tabs of the buffers shown in a window (tab line) | -- |
 | =334-link-titles= | Link texts follow the titles of the notes they open | =227-denote-identifiers= |
+| =646-file-type-labels= | The type of each file in Denote's note prompts | -- |
 
 * One symbol, one owner
 :PROPERTIES:
