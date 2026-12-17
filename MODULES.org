@@ -118,7 +118,7 @@ decided by 2026-10-25 ("the rest OK", with the changes noted).  /Plan/:
 | 331-org-images         |   300 | keep                    | decided  |                                                                      |
 | 332-web-links          |   300 | keep                    | decided  |                                                                      |
 | 333-denote-hubs        |   300 | keep                    | decided  |                                                                      |
-| 334-link-titles        |   300 | keep                    | proposed | 2026-12-17a: new; link texts brought up to the titles of the notes they open (C-c n d t / p / T), broken links reported.  300 and not 800: the note's own command is part of writing (after a rename); the all-notes run is its wider scope, not a report of its own |
+| 334-link-titles        |   300 | keep                    | decided  | 2026-12-17a: new; link texts brought up to the titles of the notes they open (C-c n d t / p / T), broken links reported.  300 and not 800: the note's own command is part of writing (after a rename); the all-notes run is its wider scope, not a report of its own; group confirmed by the owner 2026-12-17 |
 | 534-appearance         |   500 | keep                    | decided  |                                                                      |
 | 835-journal-gaps       |   800 | keep                    | decided  |                                                                      |
 | 836-notes-stats        |   800 | keep                    | decided  |                                                                      |
@@ -131,7 +131,7 @@ decided by 2026-10-25 ("the rest OK", with the changes noted).  /Plan/:
 | 443-drill              |   400 | keep                    | decided  |                                                                      |
 | 644-image-display      |   600 | keep                    | decided  |                                                                      |
 | 645-standard-pages     |   600 | keep                    | decided  |                                                                      |
-| 646-file-type-labels   |   600 | keep                    | proposed | 2026-12-17c: new; the file type (ORG, MD, PDF ...) after the date in Denote's note prompts, other than note types in the warning colour |
+| 646-file-type-labels   |   600 | keep                    | decided  | 2026-12-17c: new; the file type (ORG, MD, PDF ...) after the date in Denote's note prompts, other than note types in the warning colour; group confirmed by the owner 2026-12-17 |
 | 746-blog               |   700 | keep                    | decided  |                                                                      |
 | 747-repo-docs          |   700 | keep                    | decided  |                                                                      |
 | 148-settings-tools     |   100 | keep                    | decided  |                                                                      |
