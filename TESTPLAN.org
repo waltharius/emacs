@@ -645,6 +645,14 @@ first: on exit it still writes to the old places.
 - [ ] =M-x my/repo-docs-mode= off: the preview server stops and Export
       has no =r=; on again: =r= back.
 
+** R107. The planner kept in git [0/2]
+- [ ] Restart Emacs: a DONE /Local history started/ naming
+      =~/projects/planner/=.
+- [ ] =C-c n , g=: the planner /git/ repository, /server/ "none: kept on
+      this machine", /by itself/ "committed".  A server for it, if
+      wanted: create the repository on Forgejo, then in Magit =M a=
+      (remote add) and =P u= (push with upstream).
+
 ** R106. Menu commands that say what they did [0/3]
 - [ ] =C-c n , g=: the repositories view opens (it stayed hidden before).
 - [ ] =C-c n , o= with no folder outside the silos: "every folder with

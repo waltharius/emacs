@@ -1221,13 +1221,16 @@ Kept on this machine by a module, or with the switch off, it says that."
                                 (plist-get (my/auto-commit-describe here) :sync)))))))
 
 (ert-deftest my/ac-test-describe-folders-without-repository ()
-  "A folder still to be made a repository, one inside a repository, and
-a repository without a server are each said as such."
+  "A folder no module asks to keep in git, one still to be made a
+repository, one inside a repository, and a repository without a server
+are each said as such."
   (my/ac-test--local
     (let* ((plain (my/ac-test--folder base "plain"))
            (outer (my/ac-test--folder base "outer"))
            (inner (my/ac-test--folder outer "inner")))
       (my/ac-test--git outer "init" "-q")
+      (should (string-prefix-p "NO repository: not kept" (plist-get (my/auto-commit-describe plain) :git)))
+      (setq folders (list plain))
       (should (string-prefix-p "NO repository yet" (plist-get (my/auto-commit-describe plain) :git)))
       (should (string-prefix-p "inside the repository" (plist-get (my/auto-commit-describe inner) :git)))
       (should (equal (plist-get (my/auto-commit-describe outer) :remote) "none: kept on this machine")))))

@@ -4637,6 +4637,7 @@ a first commit of what it holds (=my/auto-commit-ensure-repositories=):
 | the notes (=my-notes-dir=)                 | 207-git.el              | every idle period, on exit  |
 | the settings folder                      | 000-core.el             | every idle period, on exit  |
 | every writing project                    | 439-project-git.el      | every idle period, on exit  |
+| the planner (=my/tasks-directory=)         | 437-tasks.el            | every idle period, on exit  |
 | this configuration (=~/.emacs.d=)          | 207-git.el              | only by hand (=C-c v C=): a change there has a reason worth writing down |
 
 What was made is one DONE report.  Left alone:
@@ -4670,7 +4671,7 @@ configuration -- in =*MyPKS repositories*=:
 | Line        | Says                                                                 |
 |-------------+----------------------------------------------------------------------|
 | (heading)   | the folder and what it is for, as the module that added it says       |
-| git         | a repository; inside another one; none yet (made at the next start); none, because of Syncthing |
+| git         | a repository; inside another one; none yet (made at the next start); none, because of Syncthing; none, no module asks for one |
 | server      | the upstream's URL and remote; other remotes without an upstream; none: kept on this machine |
 | by itself   | committed, pulled, pushed; committed only (server part off, or kept on this machine by its module); pushing or pulling off; committed by hand only |
 | state       | why its work is not on the server (as =C-c v ?=), or "on the server" |

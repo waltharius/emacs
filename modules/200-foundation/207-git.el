@@ -1808,7 +1808,11 @@ Keys: :folder :role :git :remote :sync :state, each a string."
            ((not (file-directory-p dir)) "folder does not exist")
            ((my/auto-commit-syncthing-unsafe dir)
             "NO repository: a Syncthing folder whose .stignore lets .git through")
-           (t "NO repository yet: made at the next start"))
+           ((member dir (mapcar (lambda (d) (file-name-as-directory (expand-file-name d)))
+                                (seq-mapcat (lambda (fn) (ignore-errors (funcall fn)))
+                                            my/auto-commit-local-sources)))
+            "NO repository yet: made at the next start")
+           (t "NO repository: not kept in git (no module asks for one)"))
      :remote (cond
               ((not repo) "-")
               (upstream (format "%s  (%s)" (cadr upstream) (car upstream)))

@@ -679,6 +679,10 @@ state that gets diagnosed as \"the agenda is broken\".  The cost is one
   ;; what the module does, not the backup of the planner.
   (add-hook 'my/auto-commit-repository-sources
             #'my/tasks--repository-directories t)
+  ;; And made one at start-up when it is not (207-git.el, A LOCAL
+  ;; REPOSITORY, ALWAYS); inside the notes folder it is in theirs.
+  (add-hook 'my/auto-commit-local-sources
+            #'my/tasks--repository-directories t)
   (add-hook 'my/auto-commit-role-functions #'my/tasks--repository-role t))
 
 (defun my/tasks--repository-role (dir)

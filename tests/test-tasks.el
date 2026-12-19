@@ -322,6 +322,20 @@ and the planner is the new folder."
     (should-not (file-exists-p (expand-file-name ".git" planner)))
     (should (eq (caar reports) 'done))))
 
+(defvar my/auto-commit-local-sources)
+(defvar my/auto-commit-repository-sources)
+(defvar my/auto-commit--idle-timer)
+
+(ert-deftest my/tasks-test-planner-kept-in-git ()
+  "With 207-git.el the planner folder is committed and, when it is no
+repository, made one at start-up -- as every folder the notes system
+writes into."
+  (my/test-load-modules "207-git")
+  (when (timerp my/auto-commit--idle-timer)
+    (cancel-timer my/auto-commit--idle-timer))
+  (should (memq #'my/tasks--repository-directories my/auto-commit-repository-sources))
+  (should (memq #'my/tasks--repository-directories my/auto-commit-local-sources)))
+
 (ert-deftest my/tasks-test-planner-copy-and-git ()
   "`c': copied, and the new folder is a git repository with one commit."
   (my/tasks-test--with-legacy ?c
