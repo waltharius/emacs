@@ -5435,6 +5435,12 @@ same servers; it is installed at the first start with this module.
    new projects go to the organisation.  A DONE report says what was
    found and made.
 
+*On the next machine*, steps 1 to 4 are shorter: =C-c n , i=, the
+machine set up first, the groups /Project repositories/ and /Project
+server (API)/ ([[#settings-host][Taking settings from another machine]]).  The server is
+tested right after; the report says whether this machine still needs
+its token (step 3, a token of its own).  Then =m= clones the projects.
+
 5. Projects already on the server, in the user's own account: =M=
    (=my/project-server-move-projects=) lists them and asks, then the
    server moves each into the organisation -- history kept, and the
@@ -11971,6 +11977,9 @@ on a button acts, /State/ → /Save for future sessions/ (or the
 |-------------+---------------------------------------------------|
 | =C-c n , ,= | open the settings (Customize)                     |
 | =C-c n , f= | open this machine's settings file                 |
+| =C-c n , i= | take settings of another machine, only the groups chosen ([[#settings-host][The settings folder]]) |
+| =C-c n , I= | take settings from a file exported on another machine |
+| =C-c n , e= | export settings of chosen groups to a file          |
 | =C-c n , c= | copy the settings of another machine over this one's |
 | =C-c n , u= | use another machine's settings here, from the next start |
 | =C-c n , n= | settings of the notes folder and the silos        |
@@ -12093,6 +12102,32 @@ that machine's choice (=my/host--new-machine-modules-off=,
 machine's file after a question and applies it at once; values the
 other file does not set return to their defaults at the next start.
 
+*Taking settings from another machine, by group* (=C-c n , i=,
+=my/host-settings-import=).  Most of a settings file belongs to its
+machine -- fonts, folders, modules -- but some groups are wanted on
+every machine: the project server, the remote format.  Step by step:
+
+1. =C-c n , i=, then choose the machine (its name as in =hosts/=).
+2. A window lists every setting there that differs here, by group, with
+   the value here and there.  Below it: settings not taken whatever is
+   chosen -- those of a module that is off on this machine, and those
+   each machine keeps for itself (marked =mypks-per-machine=, such as
+   the projects forgotten here).
+3. Type the groups to take, as Customize names them, a comma between
+   two (=TAB= completes); empty takes nothing.  A last question names
+   how many settings change.
+4. The settings are set and saved in this machine's file; a report
+   lists them.  The other groups stay as they were.  A module that
+   needs more than settings says so next: the project server is tested
+   at once, and without a token here the report says how to add one --
+   a settings file never holds a token.
+
+*Without the shared settings folder*: =C-c n , e=
+(=my/host-settings-export=) writes the saved settings of the groups
+chosen to a file (=mypks-settings-<host>.el=); carry it over, then
+=C-c n , I= (=my/host-settings-import-file=) on the other machine, from
+step 2 above.
+
 A settings file that cannot be read (an unbalanced parenthesis after a
 hand edit) is reported as FAILED, and Emacs starts with the defaults
 instead of stopping in the debugger.  =M-x check-parens= in the file
@@ -12122,7 +12157,10 @@ file), each case in a fresh =emacs -Q --batch=:
 Loaded at the top of =000-core.el=, before any option is defined;
 =init.el= no longer loads a custom file itself.
 
-Function: =my/settings-folder=, =my/host-settings-open=, =my/host-settings-copy-from=, =my/host-settings-use= | Module: =modules/000-loader/000-core.el=
+Function: =my/settings-folder=, =my/host-settings-open=, =my/host-settings-copy-from=, =my/host-settings-import=, =my/host-settings-import-file=, =my/host-settings-export=, =my/host-settings-use= | Module: =modules/000-loader/000-core.el=
+
+Tests: =tests/test-host-import.el= (taking by group, nothing without a
+yes, kept per machine, export and import of a file).
 
 ** Files Emacs writes while it works
 :PROPERTIES:

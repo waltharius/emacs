@@ -540,7 +540,10 @@ menu is a module turned off, and only listed by the report."
     ("o" "Folders with notes not in a silo"     my/silo-report-orphans)]
    ["Machines"
     ("m" "Modules on this machine"              my/modules-toggle)
-    ("c" "Copy settings from another machine"   my/host-settings-copy-from)
+    ("i" "Take settings from a machine, by group" my/host-settings-import)
+    ("I" "Take settings from a file"            my/host-settings-import-file)
+    ("e" "Export settings to a file"            my/host-settings-export)
+    ("c" "Copy all settings from a machine"     my/host-settings-copy-from)
     ("u" "Use another machine's settings here"  my/host-settings-use)]
    [("q" "Quit" transient-quit-one)]])
 

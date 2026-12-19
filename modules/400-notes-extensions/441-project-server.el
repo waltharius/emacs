@@ -152,6 +152,10 @@ Their names on the server.  Added by `my/project-server-forget-project'
   :type '(repeat (string :tag "Name on the server"))
   :group 'my/project-server)
 
+;; Forgotten on this machine, not on the others: never taken from
+;; another machine's settings (`my/host-settings-import', 000-core.el).
+(put 'my/project-server-ignored-repositories 'mypks-per-machine t)
+
 (defcustom my/project-server-use-token t
   "Non-nil: requests carry the account's token, from auth-source.
 Needed to make repositories and organisations, and to see private
@@ -517,7 +521,9 @@ for a command run from a transient menu."
                               (list ""
                                     (format "New projects go to %s." owner)
                                     "Projects whose repositories are elsewhere on this server:"
-                                    "C-c n p G M moves them here, history and all."))))
+                                    "C-c n p G M moves them here, history and all."
+                                    "Projects of it not on this machine: C-c n p G m clones them"
+                                    "(also by itself at the next start)."))))
         (my/project-server--report 'done "Project server: ready" lines)
         t))))
 
@@ -885,6 +891,27 @@ how to delete it, a decision this command does not take."
     name))
 
 ;; ============================================================
+;; AFTER SETTINGS CAME FROM ANOTHER MACHINE
+;; ============================================================
+
+(defconst my/project-server--settings
+  '(my/project-server-url my/project-server-user my/project-server-namespace
+    my/project-server-use-token my/project-git-remote-format
+    my/project-git-server-type my/project-git-sync)
+  "Options whose import is followed by a test of the server.")
+
+(defun my/project-server--after-import (options _source)
+  "Test the server when OPTIONS taken from another machine concern it.
+For `my/host-settings-imported-functions': the token is not in any
+settings file, so its absence is said here, with how to add it; with
+it, the connection and the organisation are checked -- nothing is made
+on the server, nothing asked."
+  (when (and (bound-and-true-p my/project-server-mode)
+             (my/project-server--forge)
+             (seq-intersection options my/project-server--settings))
+    (my/project-server-setup)))
+
+;; ============================================================
 ;; WHAT THE NEXT STEPS SAY
 ;; ============================================================
 
@@ -930,10 +957,12 @@ machine's settings."
       (progn
         (add-hook 'my/project-git-before-push-functions #'my/project-server-ensure-repository)
         (add-hook 'my/project-git-next-steps-functions #'my/project-server--next-steps t)
-        (add-hook 'emacs-startup-hook #'my/project-server--clone-at-start))
+        (add-hook 'emacs-startup-hook #'my/project-server--clone-at-start)
+        (add-hook 'my/host-settings-imported-functions #'my/project-server--after-import))
     (remove-hook 'my/project-git-before-push-functions #'my/project-server-ensure-repository)
     (remove-hook 'my/project-git-next-steps-functions #'my/project-server--next-steps)
-    (remove-hook 'emacs-startup-hook #'my/project-server--clone-at-start))
+    (remove-hook 'emacs-startup-hook #'my/project-server--clone-at-start)
+    (remove-hook 'my/host-settings-imported-functions #'my/project-server--after-import))
   (with-eval-after-load '212-transient
     (when (fboundp 'my/transient-entries)
       (my/transient-entries my/project-server-mode my/project-server--menu-entries))))

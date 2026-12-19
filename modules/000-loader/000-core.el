@@ -924,6 +924,249 @@ not set keep their current value until Emacs restarts."
                              "Values set before but not in that file are back to their"
                              "defaults after a restart.")))))
 
+;; ------------------------------------------------------------
+;; Settings from another machine, by group
+;; ------------------------------------------------------------
+;; `my/host-settings-copy-from' takes a whole file.  Most of a file is
+;; this machine's own business, though -- its fonts, its folders, its
+;; modules -- and what is worth taking from another machine is a
+;; group: the project server, the remote format.  These commands show
+;; what differs, group by group, and take only the groups chosen.
+;;
+;; Read from the other machine's custom.el (or a file exported here),
+;; never evaluated as a whole: only the `custom-set-variables' entries
+;; of options this Emacs knows are taken, each value evaluated as
+;; Customize would.  An option marked `mypks-per-machine' (a list of
+;; what this machine leaves out, say) is never taken.  Secrets are not
+;; in a settings file -- tokens come from auth-source -- so nothing
+;; secret travels; what a module needs besides is said by its function
+;; on `my/host-settings-imported-functions'.
+
+(defvar my/host-settings-imported-functions nil
+  "Functions run after settings were taken from another machine or a file.
+Each gets the list of options taken and where from (a host name or a
+file name).  441-project-server.el tests the connection to the server
+when its settings came.")
+
+(defun my/host--settings-entries (file)
+  "Return ((OPTION . VALUE-FORM) ...) of the `custom-set-variables' in FILE.
+Read, not evaluated; nil when FILE is missing.  An unreadable rest of
+the file ends the reading where it starts."
+  (when (file-readable-p file)
+    (with-temp-buffer
+      (insert-file-contents file)
+      (goto-char (point-min))
+      (let (entries)
+        (condition-case nil
+            (while t
+              (let ((form (read (current-buffer))))
+                (when (eq (car-safe form) 'custom-set-variables)
+                  (dolist (arg (cdr form))
+                    (let ((spec (and (eq (car-safe arg) 'quote) (cadr arg))))
+                      (when (and (consp spec) (symbolp (car spec)))
+                        (push (cons (car spec) (cadr spec)) entries)))))))
+          ((end-of-file invalid-read-syntax) nil))
+        (nreverse entries)))))
+
+(defun my/settings--group-of (option)
+  "Return the customization group OPTION belongs to, or nil."
+  (let (found)
+    (mapatoms (lambda (group)
+                (when (and (not found) (assq option (get group 'custom-group)))
+                  (setq found group))))
+    found))
+
+(defun my/settings--group-label (group)
+  "Return the name GROUP is shown with in Customize."
+  (if group
+      (or (get group 'custom-tag) (custom-unlispify-tag-name group))
+    "No group"))
+
+(defun my/host--value-text (value)
+  "Return VALUE printed, cut to one short line."
+  (truncate-string-to-width
+   (replace-regexp-in-string "\n" " " (prin1-to-string value)) 70 nil nil "..."))
+
+(defun my/host--import-plan (entries)
+  "Sort ENTRIES, ((OPTION . VALUE-FORM) ...), by what taking them would do.
+Return a plist: :changes, ((LABEL OPTION VALUE) ...) for the options
+that differ here, LABEL being the group's name; :same, how many are
+equal already; :absent, options this Emacs does not know (their module
+is off here); :kept, options kept per machine; :broken, options whose
+value could not be evaluated."
+  (let (changes absent kept broken (same 0))
+    (dolist (entry entries)
+      (let ((option (car entry)))
+        (cond
+         ((not (custom-variable-p option)) (push option absent))
+         ((get option 'mypks-per-machine) (push option kept))
+         (t
+          (condition-case nil
+              (let ((value (eval (cdr entry) t)))
+                (if (equal value (default-value option))
+                    (setq same (1+ same))
+                  (push (list (my/settings--group-label (my/settings--group-of option))
+                              option value)
+                        changes)))
+            (error (push option broken)))))))
+    (list :changes (nreverse changes) :same same :absent (nreverse absent)
+          :kept (nreverse kept) :broken (nreverse broken))))
+
+(defun my/host--import-lines (changes)
+  "Lines showing CHANGES group by group: option, here, there."
+  (let (lines last)
+    (dolist (change (sort (copy-sequence changes)
+                          (lambda (a b) (string< (car a) (car b)))))
+      (pcase-let ((`(,label ,option ,value) change))
+        (unless (equal label last)
+          (setq lines (append lines (list "" label)) last label))
+        (setq lines (append lines
+                            (list (format "  %s" option)
+                                  (format "      here   %s" (my/host--value-text
+                                                              (default-value option)))
+                                  (format "      there  %s" (my/host--value-text value)))))))
+    lines))
+
+(defun my/host--import (entries source &optional interactive groups)
+  "Take settings from ENTRIES, read from SOURCE, group by group.
+INTERACTIVE: show what differs, ask which groups (all offered, none
+chosen in advance) and ask again before taking them.  From Lisp, GROUPS
+names the groups to take, by the names Customize shows.  Each option
+taken is set and saved in this machine's settings file, then
+`my/host-settings-imported-functions' run.  One report.  Returns the
+options taken."
+  (let* ((plan (my/host--import-plan entries))
+         (changes (plist-get plan :changes))
+         (labels (delete-dups (mapcar #'car changes)))
+         (notes (append
+                 (when (plist-get plan :absent)
+                   (list "" "Not taken: their module is off on this machine:"
+                         (concat "  " (mapconcat #'symbol-name (plist-get plan :absent) ", "))))
+                 (when (plist-get plan :kept)
+                   (list "" "Not taken: each machine keeps its own:"
+                         (concat "  " (mapconcat #'symbol-name (plist-get plan :kept) ", "))))
+                 (when (plist-get plan :broken)
+                   (list "" "Not taken: the value there could not be read:"
+                         (concat "  " (mapconcat #'symbol-name (plist-get plan :broken) ", "))))))
+         chosen taken)
+    (if (null changes)
+        (progn
+          (my/notes-report 'done (format "Settings of %s: nothing differs" source)
+                           (cons (format "%d setting(s) of %s are the same here."
+                                         (plist-get plan :same) source)
+                                 notes))
+          nil)
+      (setq chosen
+            (if interactive
+                (let ((buffer (get-buffer-create "*MyPKS settings to take*"))
+                      (window nil))
+                  (with-current-buffer buffer
+                    (let ((inhibit-read-only t))
+                      (erase-buffer)
+                      (insert (format "Settings of %s that differ here, by group:\n" source)
+                              (string-join (my/host--import-lines changes) "\n")
+                              "\n" (string-join notes "\n") "\n"))
+                    (special-mode))
+                  (unless noninteractive
+                    (setq window (display-buffer buffer '((display-buffer-pop-up-window
+                                                           display-buffer-use-some-window)))))
+                  (unwind-protect
+                      (let ((picked (completing-read-multiple
+                                     "Groups to take (comma between them; empty: none): "
+                                     labels nil t)))
+                        (and picked
+                             (y-or-n-p (format "Take %d setting(s) of %s from %s? "
+                                               (seq-count (lambda (c) (member (car c) picked))
+                                                          changes)
+                                               (string-join picked ", ") source))
+                             picked))
+                    (when (window-live-p window)
+                      (quit-restore-window window 'bury))))
+              groups))
+      (if (null chosen)
+          (progn (message "No settings taken") nil)
+        (dolist (change changes)
+          (pcase-let ((`(,label ,option ,value) change))
+            (when (member label chosen)
+              (customize-save-variable option value)
+              (push change taken))))
+        (setq taken (nreverse taken))
+        (my/notes-report
+         'done (format "Settings taken from %s" source)
+         (append (list (format "Saved in %s:" (abbreviate-file-name custom-file)))
+                 (my/host--import-lines taken)
+                 (let ((left (seq-remove (lambda (c) (member (car c) chosen)) changes)))
+                   (when left
+                     (list "" (format "Left as they are here: %d setting(s) of %s."
+                                      (length left)
+                                      (string-join (delete-dups (mapcar #'car left)) ", ")))))
+                 notes))
+        (run-hook-with-args 'my/host-settings-imported-functions
+                            (mapcar #'cadr taken) source)
+        (mapcar #'cadr taken)))))
+
+(defun my/host-settings-import (host &optional interactive)
+  "Take settings of HOST, group by group, after showing what differs.
+Read from HOST's custom.el in the settings folder.  Only the groups
+chosen are taken; everything else here stays as it is.  A module that
+needs more than settings (a token) says so afterwards.
+
+INTERACTIVE is non-nil when called as a command (M-x, a key, a menu):
+an argument rather than `called-interactively-p', which answers nil for
+a command run from a transient menu."
+  (interactive (list (my/host--read-other "Take settings from: ") t))
+  (my/host--import (my/host--settings-entries
+                    (expand-file-name "custom.el" (expand-file-name host my/hosts-directory)))
+                   host interactive))
+
+(defun my/host-settings-import-file (file &optional interactive)
+  "Take settings from FILE, made by `my/host-settings-export', group by group.
+For a machine that does not share the settings folder.  INTERACTIVE as
+in `my/host-settings-import'."
+  (interactive (list (read-file-name "Take settings from file: " nil nil t) t))
+  (my/host--import (my/host--settings-entries file)
+                   (abbreviate-file-name file) interactive))
+
+(defun my/host-settings-export (file &optional groups interactive)
+  "Write the saved settings of GROUPS on this machine to FILE.
+GROUPS are names as Customize shows them; asked for when INTERACTIVE.
+What this machine keeps for itself (`mypks-per-machine') is left out.
+FILE is read by `my/host-settings-import-file' on another machine.
+Settings files hold no secrets -- tokens are read through auth-source --
+so neither does FILE."
+  (interactive (list nil nil t))
+  (let* ((entries (seq-remove (lambda (e) (get (car e) 'mypks-per-machine))
+                              (my/host--settings-entries custom-file)))
+         (labels (delete-dups
+                  (mapcar (lambda (e) (my/settings--group-label (my/settings--group-of (car e))))
+                          entries)))
+         (groups (or groups
+                     (and interactive
+                          (completing-read-multiple "Groups to export (comma between them): "
+                                                    labels nil t))))
+         (chosen (seq-filter (lambda (e)
+                               (member (my/settings--group-label (my/settings--group-of (car e)))
+                                       groups))
+                             entries))
+         (file (or file
+                   (and interactive
+                        (read-file-name "Export to: " nil nil nil
+                                        (format "mypks-settings-%s.el" my/host-name))))))
+    (unless chosen
+      (user-error "No saved setting in %s" (if groups (string-join groups ", ") "no group")))
+    (with-temp-file file
+      (insert (format ";; MyPKS settings of %s, groups: %s.\n"
+                      my/host-name (string-join groups ", "))
+              ";; Read with C-c n , I (my/host-settings-import-file) on another machine.\n"
+              "(custom-set-variables\n")
+      (dolist (entry chosen)
+        (insert (format " '(%s %s)\n" (car entry) (prin1-to-string (cdr entry)))))
+      (insert ")\n"))
+    (my/notes-report 'done (format "Settings exported to %s" (abbreviate-file-name file))
+                     (list (format "%d setting(s) of %s." (length chosen) (string-join groups ", "))
+                           "On the other machine: C-c n , I, then this file."))
+    file))
+
 (defun my/host-settings-use (host)
   "Make this Emacs read and save HOST's settings, from the next start.
 Kept in `my/local-file', not in git: the choice belongs to this

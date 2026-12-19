@@ -467,6 +467,31 @@ folder and the server's repository stay, and the report says where."
       (should (member "  on the server:  https://git.example.lan/team/essay" lines)))))
 
 ;; ============================================================
+;; AFTER SETTINGS CAME FROM ANOTHER MACHINE
+;; ============================================================
+
+(ert-deftest my/ps-test-after-import-tests-the-server ()
+  "Settings of the server taken from another machine: the server is
+tested at once -- without the token, the report says how to add it; with
+it, ready -- nothing made on the server.  Other settings: no test.  The
+list of projects forgotten here never travels."
+  (my/ps-test--with-server '((("GET" . "/user") 200 ((login . "anna"))))
+    (should (memq #'my/project-server--after-import my/host-settings-imported-functions))
+    (my/project-server--after-import '(my/some-font) "laptop")
+    (should (null reports))
+    (with-temp-file (car auth-sources) (insert ""))
+    (my/project-server--after-import '(my/project-server-url my/project-server-user) "laptop")
+    (should (eq (car (car reports)) 'refused))
+    (should (member "    machine git.example.lan login anna password TOKEN" (nth 2 (car reports))))
+    (with-temp-file (car auth-sources)
+      (insert "machine git.example.lan login anna password secret-token\n"))
+    (setq reports nil)
+    (my/project-server--after-import '(my/project-git-remote-format) "laptop")
+    (should (equal (nth 1 (car reports)) "Project server: ready"))
+    (should-not (seq-some (lambda (r) (not (equal (car r) "GET"))) my/ps-test--requests)))
+  (should (get 'my/project-server-ignored-repositories 'mypks-per-machine)))
+
+;; ============================================================
 ;; WITH 439-project-git
 ;; ============================================================
 

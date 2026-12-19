@@ -645,6 +645,23 @@ first: on exit it still writes to the old places.
 - [ ] =M-x my/repo-docs-mode= off: the preview server stops and Export
       has no =r=; on again: =r= back.
 
+** R111. Settings taken from another machine, by group [0/5]
+- [ ] On a second machine: =C-c n , i=, the first machine.  A window
+      lists the differing settings by group, here and there; below,
+      what is not taken (modules off here, kept per machine).
+- [ ] Type =Project repositories,Project server (API)= (=TAB=
+      completes), yes: a DONE report listing them; =C-c n , ,= shows
+      them saved; the other groups unchanged (fonts, folders).
+- [ ] Right after: the project server's report -- without this
+      machine's token REFUSED with the line for =~/.authinfo=; with it
+      "Project server: ready".  =C-c n p G m= then clones what is
+      missing.
+- [ ] =C-c n , i= again: "nothing differs" for those groups (only the
+      others listed).  Empty answer: "No settings taken".
+- [ ] =C-c n , e=, group Project server (API): a file
+      =mypks-settings-<host>.el=; open it: the settings, no token.
+      =C-c n , I= with it on another machine: the same window.
+
 ** R110. Projects: cloned where missing, forgotten here [0/5]
 - [ ] On a machine without the projects (=C-c n p G R= says /No writing
       projects in ~/projects/ on this machine/), with the project server

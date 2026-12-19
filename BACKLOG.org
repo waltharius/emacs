@@ -1170,10 +1170,9 @@ Agreed with the owner; delivered in steps, each with tests:
    =my/project-git-next-steps=, /Removing a remote by hand/.
 4. The server's API: done in 2026-12-19l (=441-project-server.el=:
    repositories made before the first push, the organisation checked
-   or made, projects moved into it).  Left: settings imported from
-   another machine of the settings folder (=hosts/<host>/=) or from a
-   file, the token never exported (its absence named, with how to add
-   it), a test after import.
+   or made, projects moved into it); settings taken from another
+   machine by group, or from an exported file, the server tested
+   after: 2026-12-19o.
 5. Done in 2026-12-19n: missing projects cloned at start-up and with
    =C-c n p G m=, never from the user's account or the notes' owner,
    only repositories with a hub, a taken folder left alone; =C-c n p G
