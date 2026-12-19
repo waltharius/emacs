@@ -177,30 +177,38 @@ elsewhere.  Not in the minibuffer, and not in a private silo."
     (setq my/keylog--timer
           (run-with-idle-timer my/keylog-idle-save-seconds t #'my/keylog-autosave))))
 
-(defun my/keylog-enable ()
+(defun my/keylog-enable (&optional interactive)
   "Start keystroke logging for this session.
 Idempotent: the idle timer is started once, not once per call.  To log
-in every session, turn on `my/keylog-enabled' in C-c n ,."
-  (interactive)
+in every session, turn on `my/keylog-enabled' in C-c n ,.
+
+INTERACTIVE is non-nil when called as a command (M-x, a key, a menu):
+an argument rather than `called-interactively-p', which answers nil for
+a command run from a transient menu."
+  (interactive (list t))
   (add-hook 'post-self-insert-hook #'my/keylog-record-keystroke)
   (unless (timerp my/keylog--timer)
     (setq my/keylog--timer
           (run-with-idle-timer my/keylog-idle-save-seconds t #'my/keylog-autosave)))
   (add-hook 'kill-emacs-hook #'my/keylog-save-buffer)
-  (when (called-interactively-p 'interactive)
+  (when interactive
     (message "Keystroke logging ON for this session (%s); private silos are skipped"
              (abbreviate-file-name my/keylog-file))))
 
-(defun my/keylog-disable ()
-  "Stop keystroke logging, save what is buffered, stop the timer."
-  (interactive)
+(defun my/keylog-disable (&optional interactive)
+  "Stop keystroke logging, save what is buffered, stop the timer.
+
+INTERACTIVE is non-nil when called as a command (M-x, a key, a menu):
+an argument rather than `called-interactively-p', which answers nil for
+a command run from a transient menu."
+  (interactive (list t))
   (remove-hook 'post-self-insert-hook #'my/keylog-record-keystroke)
   (when (timerp my/keylog--timer)
     (cancel-timer my/keylog--timer))
   (setq my/keylog--timer nil)
   (my/keylog-save-buffer)
   (remove-hook 'kill-emacs-hook #'my/keylog-save-buffer)
-  (when (called-interactively-p 'interactive)
+  (when interactive
     (message "Keystroke logging OFF")))
 
 (defun my/keylog-status ()

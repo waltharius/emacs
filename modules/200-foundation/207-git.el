@@ -1856,12 +1856,16 @@ Keys: :folder :role :git :remote :sync :state, each a string."
     (magit-status-setup-buffer dir)))
 
 ;;;###autoload
-(defun my/repositories-show ()
+(defun my/repositories-show (&optional interactive)
   "Show every folder this configuration keeps in git, and how.
 For each: what it is for, whether it is a repository, its server, what
 happens to it by itself, whether its work is on the server.  RET opens
-Magit on a folder, g reads them again."
-  (interactive)
+Magit on a folder, g reads them again.  Returns the descriptions.
+INTERACTIVE, non-nil when called as a command (M-x, a key, a menu),
+shows the buffer.  An argument, not `called-interactively-p': run from
+the transient menu C-c n , g, that answered nil, and the buffer was
+filled but never shown."
+  (interactive (list t))
   (let ((entries (mapcar #'my/auto-commit-describe (my/auto-commit--all-folders))))
     (with-current-buffer (get-buffer-create my/repositories-buffer)
       (let ((inhibit-read-only t))
@@ -1881,7 +1885,7 @@ Magit on a folder, g reads them again."
             (put-text-property start (point) 'my/repository
                                (expand-file-name (plist-get entry :folder)))))
         (goto-char (point-min)))
-      (when (called-interactively-p 'interactive)
+      (when interactive
         (pop-to-buffer (current-buffer)))
       entries)))
 

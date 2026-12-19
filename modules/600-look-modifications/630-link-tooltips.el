@@ -124,16 +124,20 @@ including its cost."
 (defvar my/link-tooltip--cache-filled 0
   "`float-time' at which `my/link-tooltip--cache' was last emptied.")
 
-(defun my/link-tooltip-clear-cache ()
+(defun my/link-tooltip-clear-cache (&optional interactive)
   "Empty the tooltip path cache.
 
 Needed only after moving or deleting notes while a tooltip is
 still expected to show the old location; the cache expires on its
-own after `my/link-tooltip-cache-seconds'."
-  (interactive)
+own after `my/link-tooltip-cache-seconds'.
+
+INTERACTIVE is non-nil when called as a command (M-x, a key, a menu):
+an argument rather than `called-interactively-p', which answers nil for
+a command run from a transient menu."
+  (interactive (list t))
   (clrhash my/link-tooltip--cache)
   (setq my/link-tooltip--cache-filled (float-time))
-  (when (called-interactively-p 'interactive)
+  (when interactive
     (message "Link tooltip cache cleared")))
 
 (defun my/link-tooltip--resolve (id)

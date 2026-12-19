@@ -645,6 +645,12 @@ first: on exit it still writes to the old places.
 - [ ] =M-x my/repo-docs-mode= off: the preview server stops and Export
       has no =r=; on again: =r= back.
 
+** R106. Menu commands that say what they did [0/3]
+- [ ] =C-c n , g=: the repositories view opens (it stayed hidden before).
+- [ ] =C-c n , o= with no folder outside the silos: "every folder with
+      notes is a silo" in the echo area.
+- [ ] Planner menu (=C-c n x A=), =U=: "org-agenda-files: N file(s)".
+
 ** R105. The repositories at a glance [0/3]
 - [ ] =C-c n , g=: the notes, the settings folder, the planner, every
       writing project and =~/.emacs.d=, each with what it is for, /git/

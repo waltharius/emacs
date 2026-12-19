@@ -1188,6 +1188,11 @@ Agreed with the owner; delivered in steps, each with tests:
   keeps only what was committed, and a note made and deleted between
   two automatic commits is otherwise gone.
 - A better name for the settings folder and the prefix than =mypks=.
+- 303-spelling.el: =my/flyspell-prevent-overlay-deletion=, an :around
+  advice on =flyspell-delete-all-overlays=, asks =called-interactively-p=
+  inside the advice, which concerns the advice itself and is never true
+  there; so the overlays may never be deleted.  Check what it was meant
+  to do (found 2026-12-19i).
 - The first sentence of a project's description as the annotation in
   the project prompt (=my/writing--read-project=), useful once several
   projects have similar names.  The description itself: 2026-12-19b.

@@ -632,15 +632,19 @@ Works in an Org buffer and in the agenda."
               (mapcar #'my/writing-hub-file (my/tasks--project-slugs)))))))
 
 ;;;###autoload
-(defun my/tasks-update-agenda-files ()
+(defun my/tasks-update-agenda-files (&optional interactive)
   "Set `org-agenda-files' from the task files and the project hubs.
 Called by other code (a changed option, 438-habits.el) only while
-`my/tasks-mode' is on; from M-x always."
-  (interactive)
-  (when (or (bound-and-true-p my/tasks-mode)
-            (called-interactively-p 'interactive))
+`my/tasks-mode' is on; as a command always.
+
+INTERACTIVE is non-nil when called as a command (M-x, a key, a menu):
+an argument rather than `called-interactively-p', which answers nil for
+a command run from a transient menu.  From the menu with the module
+off, that left the agenda files unchanged."
+  (interactive (list t))
+  (when (or (bound-and-true-p my/tasks-mode) interactive)
     (setq org-agenda-files (my/tasks-agenda-files)))
-  (when (called-interactively-p 'interactive)
+  (when interactive
     (message "org-agenda-files: %d file(s)" (length org-agenda-files))))
 
 (defun my/tasks--refresh-agenda-files (&rest _)

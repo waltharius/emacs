@@ -592,7 +592,7 @@ Afterwards `language:' is added to the front matter, mirroring what
   "Return the major mode `auto-mode-alist' would give FILE today."
   (assoc-default (file-name-nondirectory file) auto-mode-alist #'string-match))
 
-(defun my/markdown-restore-modes ()
+(defun my/markdown-restore-modes (&optional interactive)
   "Re-mode buffers that a restored session left out of `markdown-mode'.
 
 Acts on a buffer only when all three hold: it visits a file,
@@ -607,8 +607,12 @@ layout applied through it.
 
 Run it once after installing the module; the desktop file keeps the
 correct mode from the next save onwards.  Returns the number of
-buffers changed."
-  (interactive)
+buffers changed.
+
+INTERACTIVE is non-nil when called as a command (M-x, a key, a menu):
+an argument rather than `called-interactively-p', which answers nil for
+a command run from a transient menu."
+  (interactive (list t))
   (let ((count 0))
     (dolist (buffer (buffer-list))
       (with-current-buffer buffer
@@ -618,7 +622,7 @@ buffers changed."
                        'markdown-mode))
           (normal-mode)
           (setq count (1+ count)))))
-    (when (called-interactively-p 'interactive)
+    (when interactive
       (message (if (zerop count)
                    "Markdown: nothing to re-mode"
                  (format "Markdown: %d buffer(s) re-moded" count))))

@@ -1060,17 +1060,21 @@ a flag would spend most of its life set wrongly."
   (seq-filter #'file-exists-p
               (mapcar #'my/writing-hub-file (my/writing-project-slugs))))
 
-(defun my/writing-projects-update-agenda-files ()
+(defun my/writing-projects-update-agenda-files (&optional interactive)
   "Set `org-agenda-files' to the hub file of every writing project.
 
 Delegates to `my/tasks-update-agenda-files' when 437-tasks.el is
 loaded, because that module contributes files of its own and only one
-of the two can have the last word."
-  (interactive)
+of the two can have the last word.
+
+INTERACTIVE is non-nil when called as a command (M-x, a key, a menu):
+an argument rather than `called-interactively-p', which answers nil for
+a command run from a transient menu."
+  (interactive (list t))
   (if (fboundp 'my/tasks-update-agenda-files)
-      (my/tasks-update-agenda-files)
+      (my/tasks-update-agenda-files interactive)
     (setq org-agenda-files (my/writing-projects-agenda-files))
-    (when (called-interactively-p 'interactive)
+    (when interactive
       (message "org-agenda-files: %d project(s)" (length org-agenda-files)))))
 
 (with-eval-after-load 'org

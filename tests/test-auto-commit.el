@@ -1249,5 +1249,24 @@ Magit on the folder at point."
           (my/repositories-magit))
         (should (equal opened (file-name-as-directory (expand-file-name here))))))))
 
+(ert-deftest my/ac-test-repositories-show-as-a-command-shows ()
+  "Called as a command -- M-x, a key, the menu -- the view is shown;
+called from Lisp it is only filled.  An argument from the interactive
+spec, so that a transient menu, where `called-interactively-p' says nil,
+shows it too."
+  (my/ac-test--with-repos
+    (let ((my/auto-commit-local-sources nil)
+          (shown nil))
+      (cl-letf (((symbol-function 'pop-to-buffer)
+                 (lambda (buffer &rest _) (setq shown (buffer-name (get-buffer buffer))))))
+        (my/repositories-show)
+        (should-not shown)
+        (call-interactively #'my/repositories-show)
+        (should (equal shown my/repositories-buffer))
+        (setq shown nil)
+        (funcall (lambda () (apply #'my/repositories-show (advice-eval-interactive-spec
+                                                            (cadr (interactive-form 'my/repositories-show))))))
+        (should (equal shown my/repositories-buffer))))))
+
 (provide 'test-auto-commit)
 ;;; test-auto-commit.el ends here

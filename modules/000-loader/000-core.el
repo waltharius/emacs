@@ -1937,12 +1937,16 @@ Denote, `my/silo-orphans-ignored' and dot folders are not reported."
                        :private nil :disabled disabled
                        :description "Added from a folder with notes that was not a silo.")))))
 
-(defun my/silo-report-orphans ()
-  "Ask about each folder under the root that holds notes but is not a silo."
-  (interactive)
+(defun my/silo-report-orphans (&optional interactive)
+  "Ask about each folder under the root that holds notes but is not a silo.
+With none, say so when INTERACTIVE.
+INTERACTIVE is non-nil when called as a command (M-x, a key, a menu):
+an argument rather than `called-interactively-p', which answers nil for
+a command run from a transient menu."
+  (interactive (list t))
   (let ((orphans (my/silo-orphans)))
     (if (null orphans)
-        (when (called-interactively-p 'interactive)
+        (when interactive
           (message "MyPKS: every folder with notes is a silo"))
       (dolist (name orphans)
         (pcase (my/notes-report

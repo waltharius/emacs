@@ -135,5 +135,27 @@ whichever module loads first."
       (ignore-errors (transient-remove-suffix 'my/notes-insert-menu "Y"))
       (ignore-errors (transient-remove-suffix 'my/notes-insert-menu "lZ")))))
 
+;; ============================================================
+;; COMMANDS RUN FROM A MENU
+;; ============================================================
+
+(ert-deftest my/transient-test-no-called-interactively-p ()
+  "No command of the modules asks `called-interactively-p' whether it
+was called as a command: run from a transient menu it answers nil, and
+C-c n , g filled its buffer without showing it (2026-12-19).  An
+argument set by the interactive spec says it reliably.  Only the
+literal call is found; one inside an advice of another package's
+function is listed here as known."
+  (let ((known '("303-spelling.el"))
+        (found nil))
+    (dolist (file (directory-files-recursively (expand-file-name "modules" my/test-repo) "\\.el\\'"))
+      (unless (member (file-name-nondirectory file) known)
+        (with-temp-buffer
+          (insert-file-contents file)
+          (goto-char (point-min))
+          (while (re-search-forward "^[^;\n]*(called-interactively-p " nil t)
+            (push (format "%s:%d" (file-name-nondirectory file) (line-number-at-pos)) found)))))
+    (should (null found))))
+
 (provide 'test-transient)
 ;;; test-transient.el ends here
