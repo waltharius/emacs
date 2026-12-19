@@ -5402,9 +5402,18 @@ same servers; it is installed at the first start with this module.
 
    | Server  | Page                                                   | Permissions                                   |
    |---------+--------------------------------------------------------+-----------------------------------------------|
-   | Forgejo | /Settings -> Applications -> Generate new token/         | repository and organization: Read and write; user: Read |
+   | Forgejo | /Settings -> Applications -> Generate new token/         | access /All/; organization, repository, user: Read and write; the rest No access |
    | GitLab  | /Preferences -> Access tokens/                           | scope =api=                                     |
    | GitHub  | /Settings -> Developer settings -> Tokens (classic)/     | scope =repo=                                    |
+
+   On Forgejo: /Repository and organization access/ stays /All (public,
+   private, and limited)/ -- /Public only/ hides the private
+   repositories, /Specific repositories/ turns off the permissions
+   needed to make an organisation or a repository.  /user/ must be
+   /Read and write/: with /Read/ only, the server refused setting up
+   the organisation and moving the projects (Forgejo, 2026-12-19).
+   One token per machine: a lost laptop's token is revoked alone.
+   Forgejo shows the token once, right after /Generate token/.
 
    Then add one line to =~/.authinfo=, with the server's host (no
    =https://=, no port), the user name and the token:

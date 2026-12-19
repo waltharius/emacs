@@ -653,8 +653,8 @@ first: on exit it still writes to the old places.
       server's web address), User; Apply and Save.  =C-c n p G o= with
       no line in =~/.authinfo=: a REFUSED report with the page to make a
       token and the line to add.
-- [ ] Make the token (repository and organization Read and write, user
-      Read), add the line to =~/.authinfo=, =C-c n p G o=: "Connected
+- [ ] Make the token (access All; organization, repository and user
+      Read and write), add the line to =~/.authinfo=, =C-c n p G o=: "Connected
       to ... as ..."; asked for the organisation, a new name: asked
       whether to make it, yes: DONE "made, private"; the remote format
       offered with it, yes.  The organisation is on the server's web

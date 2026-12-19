@@ -168,8 +168,8 @@ Looked up by the server's host and `my/project-server-user'."
        ('forgejo
         (list (format "Make one at %s/user/settings/applications (Generate new token),"
                       (or my/project-server-url "the server"))
-              "with these permissions: repository Read and write, organization"
-              "Read and write (to make the organisation here), user Read."))
+              "with access All (public, private, and limited) and these permissions:"
+              "organization, repository and user: Read and write; the rest No access."))
        ('gitlab
         (list (format "Make one at %s/-/user_settings/personal_access_tokens,"
                       (or my/project-server-url "https://gitlab.com"))
