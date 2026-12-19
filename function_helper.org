@@ -5064,6 +5064,8 @@ none of that.  The projects stay in the automatic commits of
 | =i= | =my/project-git-init=      | Publish to the server           |
 | =r= | =my/project-git-set-remote= | Attach or change the remote    |
 | =R= | =my/project-git-set-remote-all= | Point all at the server, push |
+| =o= | =my/project-server-setup=  | Check the server, set up the organisation (441-project-server) |
+| =M= | =my/project-server-move-projects= | Move the projects into it (441-project-server) |
 | =g= | =magit-status=             | Everything else                 |
 | =l= | =my/project-git-show-log=  | The git output log              |
 
@@ -5104,9 +5106,12 @@ documentation says, check it in a terminal (=ssh -T ...=), then point
 the projects at the server with =R=.  The report of =n= lists the steps
 for the chosen type and the name each project has on the server.
 
-The server's API (repositories and an organisation made from here,
-settings copied between machines, projects cloned on a new machine)
-comes in later steps (BACKLOG.org, /Writing projects/).
+With =441-project-server.el= on, the server's API makes each
+repository before its first push and sets up the organisation the
+projects live in ([[#project-server][The projects' server through its API]]); push-to-create
+is then not needed.  Settings copied between machines and projects
+cloned on a new machine come in later steps (BACKLOG.org, /Writing
+projects/).
 
 ** Removing a remote by hand
 :PROPERTIES:
@@ -5214,6 +5219,13 @@ https://forgejo.org/docs/latest/user/push-to-create/
 =my/writing-project-new= runs it automatically through
 =my/writing-project-created-hook=. Projects that already exist get a
 remote with =i= in the menu.
+
+*Before that push*, =i= and =R= run =my/project-git-before-push-functions=
+with the project's slug.  A function there returns nil to let the push
+go, or lines saying why not: the push is then not made, and the report
+shows those lines under /the repository could not be made on the
+server/.  =441-project-server.el= puts its API call there; with it
+off, or without it, the list is empty and the push goes as before.
 
 *A push that fails is shown, not only logged.* A report opens and
 stays until answered: the project, the server address, the first lines
@@ -5340,6 +5352,117 @@ which turns any failure into a return code with no explanation — the
 same lesson as the image converter in [[#fn-my-org-image-insert][Image Attachments]].
 
 Module: =modules/400-notes-extensions/439-project-git.el=
+
+* The projects' server through its API (C-c n p G o, M)
+:PROPERTIES:
+:CUSTOM_ID: project-server
+:END:
+
+Git can push to a server, but it cannot make a repository there, nor
+an organisation, nor move a repository from one owner to another.  The
+server's API can.  =441-project-server.el= uses it for three things,
+on Forgejo (and Gitea, Codeberg), GitLab and GitHub -- the kind chosen
+in /Server type/ ([[#project-git-sync][Synchronisation]]).  A plain git server has no API: the
+module then does nothing.
+
+| Key in =C-c n p G= | Command                           | What it does                                      |
+|--------------------+-----------------------------------+---------------------------------------------------|
+| (by itself)        | =my/project-server-ensure-repository= | before a project's first push, makes its repository, private, when it is not there |
+| =o=                | =my/project-server-setup=           | checks the connection and the token, sets up the organisation |
+| =M=                | =my/project-server-move-projects=   | moves the projects' repositories into the organisation |
+
+*The module's switch*, =my/project-server-mode= (on by default; /C-c n
+, ,/ -> /Modules/).  Off: pushes go as before, the repository made by
+push-to-create or the push failing with git's own words; =o= and =M=
+leave the menu.
+
+The requests go through ghub, the library Magit's Forge uses for the
+same servers; it is installed at the first start with this module.
+
+** Setting it up, step by step
+
+1. Choose /Sync/ = /server/ and the /Server type/ first (=C-c n p G s=).
+
+2. Fill in the three settings, in /C-c n , , -> Tools -> Git ->
+   Project server (API)/:
+
+   | Setting      | What                                            | Example                       |
+   |--------------+-------------------------------------------------+-------------------------------|
+   | /Url/        | the server's address, as it opens in a browser  | =https://git.example.lan=       |
+   | /User/       | the account's user name on that server          | =anna=                          |
+   | /Namespace/  | the organisation for the projects, or empty     | =notes-on-plato-group=          |
+
+   GitHub needs no /Url/.  The organisation's name is free to choose;
+   on a server shared with others each person can have their own.
+
+3. Make a token and put it where Emacs finds it.  The token is like a
+   password for the API, so this configuration never stores it:
+   Emacs reads it from =~/.authinfo= (or =~/.authinfo.gpg=, encrypted),
+   which is the system's business.  Where to make one:
+
+   | Server  | Page                                                   | Permissions                                   |
+   |---------+--------------------------------------------------------+-----------------------------------------------|
+   | Forgejo | /Settings -> Applications -> Generate new token/         | repository and organization: Read and write; user: Read |
+   | GitLab  | /Preferences -> Access tokens/                           | scope =api=                                     |
+   | GitHub  | /Settings -> Developer settings -> Tokens (classic)/     | scope =repo=                                    |
+
+   Then add one line to =~/.authinfo=, with the server's host (no
+   =https://=, no port), the user name and the token:
+
+   : machine git.example.lan login anna password TOKEN
+
+   =o= without a token says this too, with the server's own page.
+
+4. Press =o= (=my/project-server-setup=).  It asks the server whose the
+   token is, then asks for the organisation's name (empty: the
+   account itself).  An organisation that exists is used; one that
+   does not is made, private, after a yes -- on GitHub only its web
+   page can make one (the report gives the address).  When the remote
+   format names another owner, the new one is offered; saving it makes
+   new projects go to the organisation.  A DONE report says what was
+   found and made.
+
+5. Projects already on the server, in the user's own account: =M=
+   (=my/project-server-move-projects=) lists them and asks, then the
+   server moves each into the organisation -- history kept, and the
+   old address redirects to the new one.  Then =R= points the projects'
+   remotes at the new addresses (it lists them and asks again).  On
+   every other machine: =R= there too, after copying the settings.
+
+What goes wrong is reported with the server's answer in words: the
+server could not be reached, the token was refused (401: wrong,
+expired, or another user's), not allowed (403: a permission missing
+from the token).
+
+** Where a repository is made
+
+Where the push will go: in the owner the remote format names, the
+part of the address before the repository's name.  The remote format
+is the one place the projects' address is set; /Namespace/ is for
+setting up and moving.  An owner equal to /User/ is the account itself;
+any other is an organisation (GitLab: a group) that has to exist.
+
+| Server  | Repository exists?                   | Made with                                 |
+|---------+--------------------------------------+-------------------------------------------|
+| Forgejo | =GET /repos/OWNER/NAME=                | =POST /orgs/OWNER/repos=, =POST /user/repos= |
+| GitLab  | =GET /projects/OWNER%2FNAME=           | =POST /projects= with the group's id      |
+| GitHub  | =GET /repos/OWNER/NAME=                | =POST /orgs/OWNER/repos=, =POST /user/repos= |
+
+Sources: https://codeberg.org/api/swagger (Forgejo's API, the same on
+every instance at =/api/swagger=), https://docs.gitlab.com/api/projects/,
+https://docs.github.com/en/rest/repos/repos
+
+** Configuration
+
+| Variable                       | Meaning                                         |
+|--------------------------------+-------------------------------------------------|
+| =my/project-server-mode=         | the module's switch                             |
+| =my/project-server-url=          | the server's web address (not for GitHub)       |
+| =my/project-server-user=         | the account's user name; the token's /login/      |
+| =my/project-server-namespace=    | the organisation for the projects, or nil       |
+| =my/project-server-use-token=    | send the token (off: public data only)          |
+
+Module: =modules/400-notes-extensions/441-project-server.el=
 
 * Office Export — ODT and DOCX (C-c n x)
 :PROPERTIES:

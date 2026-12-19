@@ -125,6 +125,7 @@ decided by 2026-10-25 ("the rest OK", with the changes noted).  /Plan/:
 | 437-tasks              |   400 | keep                    | decided  | 2026-10-25: an extension of the system, like habits |
 | 438-habits             |   400 | keep                    | decided  | 2026-10-25                                                           |
 | 439-project-git        |   400 | keep                    | decided  |                                                                      |
+| 441-project-server     |   400 | keep                    | proposed | 2026-12-19l: new; the projects' git server through its API (repositories before the first push, the organisation, moving projects into it).  400 beside 439, which it extends; group to be confirmed by the owner |
 | 440-markdown           |   400 | keep                    | decided  |                                                                      |
 | 341-notes-search       |   300 | keep                    | decided  |                                                                      |
 | 442-obsidian-import    |   400 | keep                    | decided  |                                                                      |

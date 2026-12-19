@@ -645,6 +645,30 @@ first: on exit it still writes to the old places.
 - [ ] =M-x my/repo-docs-mode= off: the preview server stops and Export
       has no =r=; on again: =r= back.
 
+** R109. Projects: the server through its API [0/6]
+- [ ] Restart: ghub installed (=M-x list-packages=, ghub "installed").
+      =C-c n p G n=: a part /Through the server's API/, naming what is
+      still to set (Url, User, the token).
+- [ ] /C-c n , , -> Tools -> Git -> Project server (API)/: Url (the
+      server's web address), User; Apply and Save.  =C-c n p G o= with
+      no line in =~/.authinfo=: a REFUSED report with the page to make a
+      token and the line to add.
+- [ ] Make the token (repository and organization Read and write, user
+      Read), add the line to =~/.authinfo=, =C-c n p G o=: "Connected
+      to ... as ..."; asked for the organisation, a new name: asked
+      whether to make it, yes: DONE "made, private"; the remote format
+      offered with it, yes.  The organisation is on the server's web
+      page, private.
+- [ ] A new writing project (=C-c n p n=): its repository appears in
+      the organisation, with the first commit, without push-to-create.
+- [ ] =C-c n p G M=: the projects still in the user's account listed,
+      yes: DONE "Projects moved"; then =R= lists the new addresses,
+      yes: pushed.  On the web the old address redirects.  On another
+      machine (settings copied by hand for now): =R= there.
+- [ ] =M-x my/project-server-mode= off: =o= and =M= leave =C-c n p G=;
+      a new project's push fails again where push-to-create is off,
+      reported.  On again.
+
 ** R108. Projects: not chosen, local only, server [0/5]
 - [ ] Restart: once, a DONE /Writing projects: choose whether they go to
       a server/.  The next restart: nothing.

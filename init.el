@@ -152,6 +152,11 @@
    ;; hook it uses; without that module every command reports that there
    ;; are no projects and does nothing.
    "439-project-git"          ; Project git (C-c n p G)
+   ;; Optional: the projects' git server through its API --
+   ;; repositories made before the first push, the organisation set up
+   ;; or made, projects moved into it.  After 439-project-git.el, whose
+   ;; settings, hooks and menu it extends.
+   "441-project-server"       ; Project server API (C-c n p G o, M)
    ;; Optional: markdown-mode set up to match the Org notes,
    ;; and a Markdown note-creation command.  Loaded last because it only
    ;; borrows -- the per-silo typeface from 503b-fonts.el, the docu column

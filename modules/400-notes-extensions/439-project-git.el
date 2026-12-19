@@ -336,6 +336,51 @@ visible, and it names the thing that needs configuring."
        (mapcar #'my/project-git--directory (my/project-git--slugs))))))
 
 ;; ============================================================
+;; FOR A MODULE THAT TALKS TO THE SERVER
+;; ============================================================
+;; 441-project-server.el makes a project's repository through the
+;; server's API before the first push, where push-to-create is off or
+;; does not exist (GitHub), and adds what it knows to the next steps.
+;; Through these two hooks, so that this module does not depend on it.
+
+(defvar my/project-git-before-push-functions nil
+  "Functions of a project slug run before pushing it with upstream.
+Each returns nil when the push may go ahead, or a list of lines saying
+why not (the repository could not be made on the server): the push is
+then not tried, and the lines are reported.")
+
+(defvar my/project-git-next-steps-functions nil
+  "Functions returning lines added to `my/project-git-next-steps'.
+Each returns a list of lines, or nil to add nothing.")
+
+(defun my/project-git-projects ()
+  "Return the slugs of the writing projects, for other modules."
+  (my/project-git--slugs))
+
+(defun my/project-git-project-remote (slug)
+  "Return the URL of project SLUG's remote (`my/project-git-remote-name'), or nil."
+  (let ((dir (my/project-git--directory slug)))
+    (and dir (my/project-git--repo-p dir)
+         (my/project-git--ok
+          (my/project-git--run dir "remote" "get-url" my/project-git-remote-name)))))
+
+(defun my/project-git-remote-url (slug)
+  "Return the URL project SLUG gets from `my/project-git-remote-format'."
+  (my/project-git--remote-url slug))
+
+(defun my/project-git-report (kind title lines)
+  "Report of KIND with TITLE and LINES, as this module reports; for other modules."
+  (my/project-git--show-report kind title lines))
+
+(defun my/project-git-local-p ()
+  "Non-nil when the projects are kept on this machine (`my/project-git-sync')."
+  (my/project-git--local-p))
+
+(defun my/project-git--before-push (slug)
+  "Run `my/project-git-before-push-functions' for SLUG; return the first failure."
+  (run-hook-with-args-until-success 'my/project-git-before-push-functions slug))
+
+;; ============================================================
 ;; SYNCHRONISATION: NOT CHOSEN, LOCAL ONLY, SERVER
 ;; ============================================================
 
@@ -453,6 +498,10 @@ for a command run from a transient menu."
         (append (list "Still to set (C-c n , , -> Tools -> Git -> Project repositories):")
                 missing (list "")))
       (my/project-git--server-steps my/project-git-server-type)
+      (when my/project-git-remote-format
+        (list "" (format "Remote format set now: %s" my/project-git-remote-format)))
+      (seq-mapcat (lambda (fn) (ignore-errors (funcall fn)))
+                  my/project-git-next-steps-functions)
       (list "" "The projects and their names on the server:")
       (my/project-git--names-on-server)))))
 
@@ -706,14 +755,17 @@ Returns a plist: :done and :failed (lists of project slugs), or
     (if (not (my/project-git--confirm-plan steps))
         (progn (message "Nothing changed") (list :cancelled t))
       (dolist (step steps)
-        (pcase-let* ((`(,_slug ,dir ,old ,url) step)
+        (pcase-let* ((`(,slug ,dir ,old ,url) step)
                      (changed (not (equal old url))))
           (when changed
             (my/project-git--run dir "remote" (if old "set-url" "add")
                                  my/project-git-remote-name url))
-          (let ((result (my/project-git--run dir "push" "--set-upstream"
-                                             my/project-git-remote-name
-                                             my/project-git-branch)))
+          (let* ((refusal (my/project-git--before-push slug))
+                 (result (if refusal
+                             (cons 'refused (string-join refusal "\n"))
+                           (my/project-git--run dir "push" "--set-upstream"
+                                                my/project-git-remote-name
+                                                my/project-git-branch))))
             (if (eq (car result) 0)
                 (push step done)
               ;; The old address back: a remote that does not take a push
@@ -788,9 +840,12 @@ project then exists only on this computer."
                      "%s: local repository only; no server configured (my/project-git-remote-format)")
                    slug))
       (my/project-git-set-remote slug)
-      (let ((result (my/project-git--run
-                     dir "push" "--set-upstream"
-                     my/project-git-remote-name my/project-git-branch)))
+      (let* ((refusal (my/project-git--before-push slug))
+             (result (if refusal
+                         (cons 'refused (string-join refusal "\n"))
+                       (my/project-git--run
+                        dir "push" "--set-upstream"
+                        my/project-git-remote-name my/project-git-branch))))
         (cond
          ((eq (car result) 0)
           (unless quiet (message "%s pushed to %s" slug
@@ -800,7 +855,9 @@ project then exists only on this computer."
            'failed (format "Project %s not pushed to the server" slug)
            (append
             (list (format "Server: %s" (my/project-git--remote-url slug))
-                  "Git said:")
+                  (if (eq (car result) 'refused)
+                      "Not pushed: the repository could not be made on the server:"
+                    "Git said:"))
             (my/project-git--output-head (cdr result))
             (list ""
                   "The project and its commits are on this computer; nothing is lost."

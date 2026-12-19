@@ -238,6 +238,63 @@ about success."
                         lines))
         (should (seq-some (lambda (l) (string-prefix-p "    " l)) lines))))))
 
+;; ------------------------------------------------------------
+;; Before the push: a module that talks to the server
+;; ------------------------------------------------------------
+
+(ert-deftest my/pg-test-before-push-makes-the-repository ()
+  "A function of `my/project-git-before-push-functions' runs with the
+slug before the push; returning nil lets it go -- here it makes the
+bare repository first, as 441-project-server does through the API."
+  (my/pg-test--with-projects
+    (my/pg-test--project projects "essay")
+    (setq my/project-git-remote-format
+          (concat "file://" (directory-file-name server) "/%s.git"))
+    (let* ((seen nil)
+           (my/project-git-before-push-functions
+            (list (lambda (slug)
+                    (push slug seen)
+                    (my/pg-test--bare server slug)
+                    nil))))
+      (let ((reports (my/pg-test--reports (my/project-git-init "essay" t))))
+        (should (equal seen '("essay")))
+        (should-not (seq-some (lambda (r) (eq (car r) 'failed)) reports))
+        (should (equal (my/pg-test--git (expand-file-name "essay.git" server)
+                                        "log" "--format=%s" "main")
+                       "Start project 'essay'"))))))
+
+(ert-deftest my/pg-test-before-push-refusal-stops-and-is-reported ()
+  "Lines from a before-push function stop the push, and the failure
+report shows them; the project keeps its commit here.  In R the old
+remote comes back."
+  (my/pg-test--with-projects
+    (let ((dir (my/pg-test--project projects "essay")))
+      (my/pg-test--bare server "essay")
+      (setq my/project-git-remote-format
+            (concat "file://" (directory-file-name server) "/%s.git"))
+      (let* ((my/project-git-before-push-functions
+              (list (lambda (_slug) (list "Making anna/essay: Not allowed (403)."))))
+             (reports (my/pg-test--reports (my/project-git-init "essay" t))))
+        (should (= (length reports) 1))
+        (pcase-let ((`(,kind ,_ ,lines) (car reports)))
+          (should (eq kind 'failed))
+          (should (member "    Making anna/essay: Not allowed (403)." lines))
+          (should (seq-some (lambda (l) (string-search "could not be made on the server" l))
+                            lines)))
+        ;; Nothing reached the server, the commit is here.
+        (should (string-empty-p (or (ignore-errors
+                                      (my/pg-test--git (expand-file-name "essay.git" server)
+                                                       "rev-list" "--all"))
+                                    "")))
+        (should (equal (my/pg-test--git dir "log" "--format=%s") "Start project 'essay'"))
+        ;; R: refused, its old remote (the same address here, so take
+        ;; another) back.
+        (my/pg-test--git dir "remote" "set-url" "origin" "file:///old/essay.git")
+        (my/pg-test--answer t
+          (my/pg-test--reports (my/project-git-set-remote-all)))
+        (should (equal (my/pg-test--git dir "remote" "get-url" "origin")
+                       "file:///old/essay.git"))))))
+
 (ert-deftest my/pg-test-set-remote-all ()
   "Every project repository gets the configured server and is pushed;
 one report.  A project that is no repository, and two projects whose

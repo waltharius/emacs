@@ -382,6 +382,7 @@ startup. Optional ones can be removed.
 | `437-tasks.el` | optional | Task capture without leaving the buffer, routed by `#+project:`; owns `org-agenda-files`. |
 | `438-habits.el` | optional | org-habit setup, fast logging, history derived from journal file names. |
 | `439-project-git.el` | optional | Remotes and staleness checks for project repositories. |
+| `441-project-server.el` | optional | The projects' git server through its API (ghub): repositories made before the first push, the organisation, projects moved into it. |
 
 ### Learning
 

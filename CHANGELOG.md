@@ -251,6 +251,7 @@ library is checked against something it did not compute.  See Session
 | Link texts following the titles of their notes      | `334-link-titles.el`      |
 | Prose count: words, growth in the session, pages   | `645-standard-pages.el`   |
 | File types in Denote's note prompts                 | `646-file-type-labels.el` |
+| Projects' git server through its API (repositories, organisation) | `441-project-server.el` |
 | **Migrated-notes inbox review, extraction**         | **`425-inbox-review.el`** |
 | **Custom file load order, startup perf**            | **`init.el`**            |
 
