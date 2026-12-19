@@ -336,9 +336,11 @@ in a script that has no ASCII form."
   (format my/project-git-remote-format (my/project-git-repository-name slug)))
 
 (defun my/project-git--output-head (output &optional lines)
-  "Return the first LINES (default 4) non-empty lines of OUTPUT, indented."
+  "Return the first LINES (default 4) non-empty lines of OUTPUT, indented.
+Carriage returns, which ssh ends its own messages with, are line ends
+here: kept, they showed as ^M in the report."
   (mapcar (lambda (line) (concat "    " line))
-          (seq-take (split-string (or output "") "\n" t "[ \t]+")
+          (seq-take (split-string (or output "") "[\r\n]+" t "[ \t]+")
                     (or lines 4))))
 
 (defun my/project-git--show-report (kind title lines)
@@ -356,7 +358,7 @@ The URL is `my/project-git-remote-format' with the project's name on
 the server (`my/project-git-repository-name') in place of %s."
   (interactive (list (my/project-git--read-slug "Set remote of: ")))
   (unless my/project-git-remote-format
-    (user-error "No server configured: set `my/project-git-remote-format' (C-c n , ,)"))
+    (user-error "No server configured: set `my/project-git-remote-format' (C-c n , , -> Tools -> Git -> Project repositories)"))
   (let ((dir (my/project-git--directory slug))
         (url (my/project-git--remote-url slug)))
     (unless (and dir (my/project-git--repo-p dir))
@@ -366,81 +368,150 @@ the server (`my/project-git-repository-name') in place of %s."
      my/project-git-remote-name url)
     (message "%s: %s -> %s" slug my/project-git-remote-name url)))
 
-;;;###autoload
-(defun my/project-git-set-remote-all ()
-  "Point every project at the server in `my/project-git-remote-format', and push.
-
-For each project that is a git repository: its remote becomes the URL
-of `my/project-git-set-remote', and its branch is pushed with upstream
-tracking -- which also makes the repository on a server that allows
-push-to-create.  One report at the end, until answered: what was
-changed and pushed, and what failed with git's own words.
-
-Made for a server that moved, or a remote format corrected: before it,
-every project needed C-c n p G r and a push of its own.  Two projects
-whose names on the server would be the same are both left alone and
-named; so is a project that is not a git repository (C-c n p G i)."
-  (interactive)
-  (unless my/project-git-remote-format
-    (user-error "No server configured: set `my/project-git-remote-format' (C-c n , ,)"))
-  (let* ((slugs (my/project-git--slugs))
-         (names (mapcar (lambda (slug)
+(defun my/project-git--remote-plan ()
+  "Return what `my/project-git-set-remote-all' would do: (STEPS . SKIPPED).
+STEPS holds (SLUG DIR OLD URL) for each project to point at URL and
+push, OLD being its remote now (nil: none).  SKIPPED holds a line for
+each project left alone, saying why."
+  (let* ((names (mapcar (lambda (slug)
                           (cons slug (ignore-errors
                                        (my/project-git-repository-name slug))))
-                        slugs))
-         done failed)
+                        (my/project-git--slugs)))
+         steps skipped)
     (dolist (pair names)
       (let* ((slug (car pair))
              (name (cdr pair))
              (dir (my/project-git--directory slug)))
         (cond
          ((not (and dir (my/project-git--repo-p dir)))
-          (push (format "%s: not a git repository yet (C-c n p G i)" slug) failed))
+          (push (format "%s: not a git repository yet (C-c n p G i)" slug) skipped))
          ((null name)
-          (push (format "%s: no ASCII name possible; set its remote by hand" slug) failed))
+          (push (format "%s: no ASCII name possible; set its remote by hand" slug) skipped))
          ((cdr (seq-filter (lambda (p) (equal (cdr p) name)) names))
           (push (format "%s: its server name `%s' is another project's too; rename one"
                         slug name)
-                failed))
+                skipped))
          (t
-          (let* ((url (my/project-git--remote-url slug))
-                 (old (my/project-git--ok
+          (push (list slug dir
+                      (my/project-git--ok
                        (my/project-git--run dir "remote" "get-url"
-                                            my/project-git-remote-name)))
-                 (changed (not (equal old url))))
-            (when changed
-              (my/project-git--run dir "remote" (if old "set-url" "add")
-                                   my/project-git-remote-name url))
-            (let ((result (my/project-git--run dir "push" "--set-upstream"
-                                               my/project-git-remote-name
-                                               my/project-git-branch)))
-              (if (eq (car result) 0)
-                  (push (if changed
-                            (format "%s: %s -> %s, pushed" slug (or old "no remote") url)
-                          (format "%s: %s, pushed" slug url))
-                        done)
-                (push (string-join
-                       (cons (format "%s: %s%s, push failed:" slug
-                                     (if changed (format "%s -> " (or old "no remote")) "")
-                                     url)
-                             (my/project-git--output-head (cdr result) 3))
-                       "\n")
-                      failed))))))))
-    (setq done (nreverse done)
-          failed (nreverse failed))
-    (my/project-git--show-report
-     (if failed 'failed 'done)
-     (format "Projects pointed at %s" my/project-git-remote-format)
-     (append
-      (when done (cons "Pushed:" (mapcar (lambda (l) (concat "  " l)) done)))
-      (when (and done failed) (list ""))
-      (when failed
-        (append (list "Not done:")
-                (mapcar (lambda (l) (concat "  " l)) failed)
-                (list "" (format "All git printed: C-c n p G l (%s)."
-                                 my/project-git-log-buffer))))
-      (unless (or done failed) (list "No projects."))))
-    (list :done done :failed failed)))
+                                            my/project-git-remote-name))
+                      (my/project-git--remote-url slug))
+                steps)))))
+    (cons (nreverse steps) (nreverse skipped))))
+
+(defun my/project-git--step-lines (step &optional status)
+  "Lines describing STEP of a plan, (SLUG DIR OLD URL), and its STATUS.
+One address per line: two in one line wrapped in the middle of a URL."
+  (pcase-let ((`(,slug ,_dir ,old ,url) step))
+    (if (equal old url)
+        (list (format "  %s%s" slug (if status (concat ", " status) ""))
+              (format "      at    %s" url))
+      (list (format "  %s%s" slug (if status (concat ", " status) ""))
+            (format "      from  %s" (or old "no remote"))
+            (format "      to    %s" url)))))
+
+(defvar my/project-git--plan-buffer "*project-git plan*"
+  "Buffer listing the remotes `my/project-git-set-remote-all' would change.")
+
+(defun my/project-git--confirm-plan (steps)
+  "Show the remotes STEPS would change and ask; return non-nil to go on.
+Without a change of any remote there is nothing to decide: t at once,
+and the projects are only pushed."
+  (let ((changes (seq-remove (lambda (step) (equal (nth 2 step) (nth 3 step))) steps)))
+    (or (null changes)
+        (let ((buffer (get-buffer-create my/project-git--plan-buffer))
+              (window nil))
+          (with-current-buffer buffer
+            (let ((inhibit-read-only t))
+              (erase-buffer)
+              (insert (format "The remote of %d project(s) changes, then each is pushed:\n\n"
+                              (length changes))
+                      (string-join (mapcan #'my/project-git--step-lines changes) "\n")
+                      "\n\nA project whose push fails gets its old address back.\n"))
+            (special-mode))
+          (unless noninteractive
+            (setq window (display-buffer buffer '((display-buffer-pop-up-window
+                                                   display-buffer-use-some-window)))))
+          (unwind-protect
+              (y-or-n-p (format "Point %d project(s) at %s? "
+                                (length changes) my/project-git-remote-format))
+            (when (window-live-p window)
+              (quit-restore-window window 'bury)))))))
+
+;;;###autoload
+(defun my/project-git-set-remote-all ()
+  "Point every project at the server in `my/project-git-remote-format', and push.
+
+First the remotes that would change are listed -- from, to -- and
+nothing happens without a yes: the format is a setting, and a stale one
+(a server no longer in use) would otherwise re-point every working
+project at it.  Then, for each project that is a git repository, its
+remote becomes the URL of `my/project-git-set-remote' and its branch is
+pushed with upstream tracking, which also makes the repository on a
+server that allows push-to-create.  A push that fails gives the project
+its old remote back.  One report at the end, until answered.
+
+Left alone and named: a project that is not a git repository
+(C-c n p G i), one without an ASCII name, and two whose names on the
+server would be the same.
+
+Returns a plist: :done and :failed (lists of project slugs), or
+:cancelled t when the answer was no."
+  (interactive)
+  (unless my/project-git-remote-format
+    (user-error "No server configured: set `my/project-git-remote-format' (C-c n , , -> Tools -> Git -> Project repositories)"))
+  (let* ((plan (my/project-git--remote-plan))
+         (steps (car plan))
+         (skipped (cdr plan))
+         done failed)
+    (if (not (my/project-git--confirm-plan steps))
+        (progn (message "Nothing changed") (list :cancelled t))
+      (dolist (step steps)
+        (pcase-let* ((`(,_slug ,dir ,old ,url) step)
+                     (changed (not (equal old url))))
+          (when changed
+            (my/project-git--run dir "remote" (if old "set-url" "add")
+                                 my/project-git-remote-name url))
+          (let ((result (my/project-git--run dir "push" "--set-upstream"
+                                             my/project-git-remote-name
+                                             my/project-git-branch)))
+            (if (eq (car result) 0)
+                (push step done)
+              ;; The old address back: a remote that does not take a push
+              ;; is worse than the one the project had.
+              (when changed
+                (if old
+                    (my/project-git--run dir "remote" "set-url"
+                                         my/project-git-remote-name old)
+                  (my/project-git--run dir "remote" "remove"
+                                       my/project-git-remote-name)))
+              (push (cons step (cdr result)) failed)))))
+      (setq done (nreverse done)
+            failed (nreverse failed))
+      (my/project-git--show-report
+       (if (or failed skipped) 'failed 'done)
+       (format "Projects pointed at %s" my/project-git-remote-format)
+       (append
+        (when done
+          (cons "Pushed:" (mapcan (lambda (step) (my/project-git--step-lines step "pushed"))
+                                  done)))
+        (when failed
+          (append
+           (list "" "Push failed, old address kept:")
+           (mapcan (lambda (entry)
+                     (append (my/project-git--step-lines (car entry))
+                             (mapcar (lambda (l) (concat "      " l))
+                                     (my/project-git--output-head (cdr entry) 3))))
+                   failed)))
+        (when skipped
+          (append (list "" "Left alone:")
+                  (mapcar (lambda (l) (concat "  " l)) skipped)))
+        (when (or failed skipped)
+          (list "" (format "All git printed: C-c n p G l (%s)." my/project-git-log-buffer)))
+        (unless (or done failed skipped) (list "No projects."))))
+      (list :done (mapcar #'car done)
+            :failed (append (mapcar #'caar failed) skipped)))))
 
 ;;;###autoload
 (defun my/project-git-init (slug &optional quiet)
@@ -494,8 +565,8 @@ project then exists only on this computer."
             (list ""
                   "The project and its commits are on this computer; nothing is lost."
                   "When the address is wrong, correct it in the settings"
-                  "(C-c n , , then Project repositories, Remote format) and point"
-                  "every project at it: C-c n p G R."
+                  "(C-c n , , -> Tools -> Git -> Project repositories -> Remote format)"
+                  "and point every project at it: C-c n p G R."
                   (format "All git printed: C-c n p G l (%s)." my/project-git-log-buffer))))))))))
 
 ;; The creation hook, so that nothing has to be remembered after

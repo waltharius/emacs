@@ -181,6 +181,12 @@ of the project stays as it was."
        ,@body)
      (nreverse shown)))
 
+(defmacro my/pg-test--answer (answer &rest body)
+  "Run BODY with every yes-or-no question answered ANSWER."
+  (declare (indent 1))
+  `(cl-letf (((symbol-function 'y-or-n-p) (lambda (&rest _) ,answer)))
+     ,@body))
+
 (ert-deftest my/pg-test-repository-name ()
   "A valid name is kept as it is; letters lose their marks, other runs
 become one dash, and `-', `_', `.' are trimmed from the ends; a name with
@@ -249,10 +255,11 @@ server names collide, are named and left alone."
       (my/pg-test--bare server "ksiazka")
       (let* ((result nil)
              (reports (my/pg-test--reports
-                        (setq result (my/project-git-set-remote-all)))))
+                        (my/pg-test--answer t
+                          (setq result (my/project-git-set-remote-all))))))
         (should (= (length reports) 1))
         (should (eq (car (car reports)) 'failed))
-        (should (= (length (plist-get result :done)) 2))
+        (should (equal (sort (copy-sequence (plist-get result :done)) #'string<) '("essay" "książka")))
         (should (= (length (plist-get result :failed)) 3))
         (should (seq-some (lambda (l) (string-match-p "\\`plain: not a git repository" l))
                           (plist-get result :failed))))
@@ -268,22 +275,63 @@ server names collide, are named and left alone."
       (should (equal (my/pg-test--git twin-a "remote" "get-url" "origin") (format old "zazolc")))
       (should (equal (my/pg-test--git twin-b "remote" "get-url" "origin") (format old "zażółć"))))))
 
-(ert-deftest my/pg-test-set-remote-all-push-failure-keeps-remote ()
-  "A push that fails is reported with git's words; the new remote stays,
-so the next push of the automatic commits goes to the right server."
+(ert-deftest my/pg-test-set-remote-all-push-failure-restores-remote ()
+  "A push that fails is reported with git's words, and the project gets
+its old remote back -- or none, when it had none.  A stale format must
+not leave working projects pointed at a dead server."
   (my/pg-test--with-projects
-    (let ((dir (my/pg-test--project projects "essay")))
+    (let ((essay (my/pg-test--project projects "essay"))
+          (book (my/pg-test--project projects "book"))
+          (good (concat "file://" (directory-file-name server) "/good/%s.git")))
       (my/project-git-init "essay" t)
+      (my/project-git-init "book" t)
+      (my/pg-test--git book "remote" "add" "origin" (format good "book"))
       (setq my/project-git-remote-format
             (concat "file://" (directory-file-name server) "/gone/%s.git"))
       (let* ((result nil)
-             (reports (my/pg-test--reports (setq result (my/project-git-set-remote-all)))))
+             (reports (my/pg-test--reports
+                        (my/pg-test--answer t
+                          (setq result (my/project-git-set-remote-all))))))
         (should (eq (car (car reports)) 'failed))
         (should (null (plist-get result :done)))
-        (should (string-match-p "no remote -> .*, push failed:"
-                                (car (plist-get result :failed)))))
-      (should (equal (my/pg-test--git dir "remote" "get-url" "origin")
-                     (format my/project-git-remote-format "essay"))))))
+        (should (equal (sort (copy-sequence (plist-get result :failed)) #'string<) '("book" "essay")))
+        (should (member "Push failed, old address kept:" (nth 2 (car reports))))
+        ;; No carriage return reaches the report.
+        (should-not (seq-some (lambda (l) (string-match-p "\r" l)) (nth 2 (car reports)))))
+      (should (equal (my/pg-test--git book "remote" "get-url" "origin") (format good "book")))
+      (should (equal (my/pg-test--git essay "remote") "")))))
+
+(ert-deftest my/pg-test-set-remote-all-asks-first ()
+  "The remotes that would change are listed and nothing happens without
+a yes; with no remote to change there is no question."
+  (my/pg-test--with-projects
+    (let ((dir (my/pg-test--project projects "essay"))
+          (asked 0))
+      (my/project-git-init "essay" t)
+      (my/pg-test--git dir "remote" "add" "origin" "file:///old/essay.git")
+      (setq my/project-git-remote-format (my/pg-test--bare server "essay"))
+      (cl-letf (((symbol-function 'y-or-n-p) (lambda (&rest _) (cl-incf asked) nil)))
+        (should (equal (my/project-git-set-remote-all) '(:cancelled t))))
+      (should (= asked 1))
+      (should (equal (my/pg-test--git dir "remote" "get-url" "origin") "file:///old/essay.git"))
+      (with-current-buffer my/project-git--plan-buffer
+        (should (string-match-p "from  file:///old/essay.git" (buffer-string)))
+        (should (string-match-p (regexp-quote (format "to    %s" (format my/project-git-remote-format "essay")))
+                                (buffer-string))))
+      ;; Yes: changed and pushed.  Run again: nothing to change, no question.
+      (my/pg-test--reports (my/pg-test--answer t (my/project-git-set-remote-all)))
+      (setq asked 0)
+      (cl-letf (((symbol-function 'y-or-n-p) (lambda (&rest _) (cl-incf asked) nil)))
+        (my/pg-test--reports
+          (should (equal (plist-get (my/project-git-set-remote-all) :done) '("essay")))))
+      (should (= asked 0)))))
+
+(ert-deftest my/pg-test-output-head-drops-carriage-returns ()
+  "ssh ends its messages with a carriage return; none reaches a report."
+  (should (equal (my/project-git--output-head
+                  "ssh: Could not resolve hostname x: Name or service not known\r\nfatal: no\n")
+                 '("    ssh: Could not resolve hostname x: Name or service not known"
+                   "    fatal: no"))))
 
 (ert-deftest my/pg-test-ssh-cannot-hang ()
   "SSH gives up on an unreachable server after a few seconds and never

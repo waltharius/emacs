@@ -5113,14 +5113,22 @@ Cyrillic) is refused: set that project's remote by hand, in Magit
 git repository: its remote becomes =my/project-git-remote-format= with
 the project's name on the server, and its branch is pushed with
 upstream tracking -- which also creates the repository where the server
-allows push-to-create.  One report at the end: what was changed and
-pushed, and what failed, with git's own words.
+allows push-to-create.
+
+*Nothing changes without a yes.*  First a window lists every remote
+that would change, one address per line (=from=, =to=), and asks.  The
+format is a setting, and a stale one -- a server no longer in use --
+would otherwise re-point every working project at it.  When no remote
+would change there is no question: the projects are only pushed.
+
+*A failed push gives the old remote back* (none, when there was none),
+so a wrong address never stays.  One report at the end: what was
+pushed, what failed with git's own words, what was left alone.
 
 For a server that moved, or a remote format corrected.  Left alone and
 named in the report: a project that is not a git repository yet (=i=),
-and two projects whose names on the server would be the same (rename
-one).  A failed push keeps the new remote, so the next automatic push
-goes to the right server.
+one without an ASCII name, and two projects whose names on the server
+would be the same (rename one).
 
 Run it on every machine: the remote is part of each copy of the
 repository, and the remote format is a setting of each machine.
