@@ -645,21 +645,22 @@ first: on exit it still writes to the old places.
 - [ ] =M-x my/repo-docs-mode= off: the preview server stops and Export
       has no =r=; on again: =r= back.
 
-** R102. Projects pointed at the server [0/4]
-- [ ] =C-c n , ,= -> Tools -> Git -> Project repositories -> /Remote
-      format/: the address of the server in use (Forgejo:
-      =ssh://git@git-ssh.home.lan:2022/heniekk/%s.git=); Apply and Save.
-- [ ] =C-c n p G R=: first a window with every remote that changes
+** R102. Projects pointed at the server [4/4]
+- [X] =C-c n , ,= -> Tools -> Git -> Project repositories -> /Remote
+      format/: the address of the server in use, in the form of the
+      server's own clone URLs (e.g. =ssh://git@git.example.lan:2222/<user>/%s.git=);
+      Apply and Save.
+- [X] =C-c n p G R=: first a window with every remote that changes
       (=from=, =to=, one per line) and a y/n question; =n=: "Nothing
       changed", the remotes as they were.  Again with =y=: one report;
-      every project under /Pushed:/; =zastanawiając-się-nad-człowiekiem=
-      as =zastanawiajac-sie-nad-czlowiekiem=.  On the server: the
+      every project under /Pushed:/; one with Polish letters in its
+      name under the ASCII form of it.  On the server: the
       repositories exist and hold the commits.  =R= once more: no
       question, every project /at/ its address, pushed.
-- [ ] A new project (=C-c n p n=) with Polish letters in the title: no
+- [X] A new project (=C-c n p n=) with Polish letters in the title: no
       report, and its repository appears on the server under the ASCII
       name.
-- [ ] Set /Remote format/ to a host that does not exist and create a
+- [X] Set /Remote format/ to a host that does not exist and create a
       project: within seconds a FAILED report naming the project, the
       address and what git said (no =^M=); the project is on disk.
       Then =C-c n p G R=, =y=: every project under /Push failed, old

@@ -121,7 +121,7 @@
 ;;
 ;; A server can build the site itself instead: tools/repo-docs-build.el
 ;; runs `my/repo-docs-generate' in batch on clones of the repositories,
-;; and the server runs Hugo on the result (docs.home.lan).
+;; and the server runs Hugo on the result.
 ;;
 ;; MENU (C-c n x r)
 ;; ----------------

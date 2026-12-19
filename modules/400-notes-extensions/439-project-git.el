@@ -53,8 +53,7 @@
 ;; Gitea, GitLab and GitHub may hold only ASCII letters, digits, `-', `_'
 ;; and `.'.  So the remote is named after the slug reduced to those
 ;; (`my/project-git-repository-name'): the folder on disk keeps its
-;; name, `zastanawiając-się-nad-człowiekiem' is
-;; `zastanawiajac-sie-nad-czlowiekiem' on the server.  A slug that is
+;; name, `zażółć-gęślą-jaźń' is `zazolc-gesla-jazn' on the server.  A slug that is
 ;; already a valid name keeps it unchanged, so remotes made before the
 ;; reduction stay what they were.
 ;;
@@ -98,7 +97,11 @@
   :group 'mypks-git)
 
 (defcustom my/project-git-remote-format nil
-  "Remote URL of a project, with %s replaced by the project slug, or nil.
+  "Remote URL of a project, with %s replaced by its name on the server, or nil.
+
+The name on the server is the project's slug in ASCII
+(`my/project-git-repository-name'): the folder `zażółć' is the
+repository `zazolc'.
 
 The form the server's existing repositories already use, for example
 ssh://git@git.example.lan:2222/<namespace>/%s.git -- any project's
@@ -116,7 +119,7 @@ credential.helper store' -- cannot be given, because
 managed by home-manager.  A key that exists is simpler than a secret
 that does not.  A port goes into the URL when the server does not
 listen on 22."
-  :type '(choice (string :tag "URL with %s for the slug")
+  :type '(choice (string :tag "URL with %s for the name on the server")
                  (const :tag "No server" nil))
   :group 'my/project-git)
 

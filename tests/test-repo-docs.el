@@ -737,7 +737,7 @@ refused."
 ;; ============================================================
 ;; BATCH: tools/repo-docs-build.el
 ;; ============================================================
-;; The generator run by a server (docs.home.lan), in a second Emacs as
+;; The generator run by a server, in a second Emacs as
 ;; the server starts it.  That Emacs gets a temporary HOME and current
 ;; folder (TESTING.org, rule 8), and a site whose theme is already in
 ;; place, so nothing is downloaded (rule 9).  Its exit status is read,

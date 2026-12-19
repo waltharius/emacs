@@ -4,7 +4,7 @@
 ;; The content of the repository docs site of 747-repo-docs.el, made in
 ;; batch: for a server that builds the site from clones of the
 ;; repositories (the docs-site service of the NixOS configuration, which
-;; serves it as docs.home.lan).  The same generator as the preview on a
+;; serves it on the home network).  The same generator as the preview on a
 ;; laptop (C-c n x r v), so the server shows the same pages; there is no
 ;; second implementation to keep in step.
 ;;
