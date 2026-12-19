@@ -3877,6 +3877,7 @@ the deadline.
 |-----+--------------------------------------+------------------------------|
 | =n= | =my/writing-project-new=             | Create directory, hub, git   |
 | =o= | =my/writing-project-open=            | Open a hub file              |
+| =d= | =my/writing-project-description=     | What the project is for      |
 | =D= | =my/writing-project-dired=           | Project directory in Dired   |
 | =f= | =my/writing-project-new-note=        | Create a note already joined |
 | =a= | =my/writing-project-add-note=        | Add current note to project  |
@@ -3886,6 +3887,40 @@ the deadline.
 | =p= | =my/writing-project-progress=        | Chars / target / days left   |
 | =i= =c= =z= =g= | =org-clock-*=            | In, out, cancel, goto        |
 | =A= =U= | =org-agenda=, update files       | Agenda over hub files        |
+
+** The description
+:PROPERTIES:
+:CUSTOM_ID: writing-project-description
+:END:
+
+What the project is for, in the owner's words: the first section of
+the hub, under the heading =Description=
+(=my/writing-heading-description=).  =n= asks for it right after the
+title; =RET= leaves the section empty for later.  =d= opens the hub
+with point at the end of the text, ready to change it as the aim
+shifts.  On a hub made before 2026-12-19 =d= first adds the section
+above the first heading and saves the hub; the echo area says so.
+
+The section stays open when the hub opens: its drawer holds
+=:VISIBILITY: all=, which Org applies after =#+startup: overview= has
+folded the rest of the hub.
+
+Why in the hub:
+
+- It is not derived from the notes.  Membership is (=R= rebuilds it
+  from =#+project:= lines); the description, like the deadline, the
+  character target, the tasks and the clock, exists only in the hub.
+  Storing it there duplicates nothing, and it goes with the project
+  when the project is deleted.
+- Not a separate note: that note would stay in a silo after the
+  project is gone, under a name chosen only so that it has one.
+- Not a =#+description:= line: in Org that is an export keyword (the
+  HTML and PDF metadata), and it holds one line.
+
+Earlier versions are not kept in the file.  With 439-project-git on,
+the project folder is committed automatically
+([[#project-git][Project Git]]), so the history of the description is
+the history of the hub: =magit-log-buffer-file= on it.
 
 ** Creating versus adding
 

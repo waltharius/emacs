@@ -33,6 +33,16 @@
 ;; exactly the set of candidates for promotion, which is the only reason
 ;; to look at that section at all.
 ;;
+;; THE DESCRIPTION -- what the project is for, in the owner's words --
+;; is the first section of the hub.  It is the one part of the hub that
+;; is neither derived from the notes nor a task: like the deadline and
+;; the character target it exists only here, and like them it goes with
+;; the project when the project is deleted.  A separate note would
+;; outlive the project in a silo, under a name nobody chose.  Old
+;; versions are in the project's git history, not kept in the file.
+;; The section carries `:VISIBILITY: all', so the hub's
+;; `#+startup: overview' folds everything except the description.
+;;
 ;; LINKS ARE BY IDENTIFIER.  Hub entries are `[[denote:IDENTIFIER][Title]]',
 ;; and a Denote identifier is fixed at creation and survives every rename.
 ;; Adding a keyword to a chapter changes its file name and breaks nothing.
@@ -213,6 +223,13 @@ effect at once."
 ;; commands would look for headings that are not there.  Set them once,
 ;; before creating the first project, or rename the headings in every
 ;; existing hub at the same time.
+
+(defcustom my/writing-heading-description "Description"
+  "Hub heading holding what the project is for.
+The first section of a hub, kept open when the hub is opened.  A hub
+without it gets it from `my/writing-project-description'."
+  :type 'string
+  :group 'my/writing-projects)
 
 (defcustom my/writing-heading-tasks "Tasks"
   "Hub heading holding the project's task list."
@@ -424,9 +441,27 @@ scaffolding -- none of that is what a writing-project module is about,
 and every one of them would otherwise have to be added here.  Nothing
 in this file needs to know which of them exist.")
 
-(defun my/writing--hub-template (title slug target-chars target-date)
+(defun my/writing--description-section (&optional description)
+  "Return a hub's description section, holding DESCRIPTION.
+DESCRIPTION nil or blank gives the heading and its drawer only.
+
+The drawer's `:VISIBILITY: all' keeps the section open when the hub
+opens folded (`#+startup: overview'): the description is what the
+hub is opened to be reminded of, so it should not take a key to see."
+  (concat "* " my/writing-heading-description "\n"
+          ":PROPERTIES:\n"
+          ":VISIBILITY: all\n"
+          ":END:\n"
+          (if (and description (not (string-blank-p description)))
+              (concat (string-trim description) "\n")
+            "")
+          "\n"))
+
+(defun my/writing--hub-template (title slug target-chars target-date
+                                       &optional description)
   "Return the initial contents of a hub file.
-TITLE, SLUG, TARGET-CHARS and TARGET-DATE describe the new project."
+TITLE, SLUG, TARGET-CHARS and TARGET-DATE describe the new project;
+DESCRIPTION, when given, is what it is for."
   (concat
    "#+title: " title "\n"
    "#+category: " slug "\n"
@@ -438,6 +473,7 @@ TITLE, SLUG, TARGET-CHARS and TARGET-DATE describe the new project."
    "#+property: Effort_ALL 0:15 0:30 1:00 2:00 4:00 8:00 16:00\n"
    "#+columns: %48ITEM(Task) %TODO %3PRIORITY %8Effort(Est){:} %8CLOCKSUM(Clocked)\n"
    "\n"
+   (my/writing--description-section description)
    "* " my/writing-heading-tasks "\n"
    "\n"
    "* " my/writing-heading-time "\n"
@@ -458,13 +494,20 @@ TITLE, SLUG, TARGET-CHARS and TARGET-DATE describe the new project."
    "* " my/writing-heading-mail "\n"))
 
 ;;;###autoload
-(defun my/writing-project-new (title target-chars target-date)
+(defun my/writing-project-new (title target-chars target-date
+                                     &optional description)
   "Create a new writing project.
 
 TITLE is the human-readable name, TARGET-CHARS the size of the finished
-text, TARGET-DATE the day it is due.  Creates the directory, the
+text, TARGET-DATE the day it is due, DESCRIPTION what the project is
+for (nil or blank: an empty section, filled in later with
+`my/writing-project-description').  Creates the directory, the
 subdirectories from `my/writing-project-subdirectories', the hub file,
 and initialises a git repository if git is available.
+
+The description is asked right after the title, while the idea is
+fresh; the title is checked first, so an unusable one is refused
+before anything else is typed.
 
 The repository is local: it exists so that a bulk operation gone wrong
 can be undone across the whole project at once, which per-file version
@@ -472,9 +515,14 @@ history cannot do.  Whether it also gets a remote is decided by
 `my/writing-project-created-hook' -- 439-project-git.el attaches one,
 and nothing here depends on that module being loaded."
   (interactive
-   (list (read-string "Project title: ")
-         (read-number "Target characters: " 20000)
-         (org-read-date nil nil nil "Deadline: ")))
+   (let ((title (read-string "Project title: ")))
+     ;; An unusable title is refused here, before the other questions.
+     (my/writing--slugify title)
+     (let ((description (read-string "What is the project for (RET: later): ")))
+       (list title
+             (read-number "Target characters: " 20000)
+             (org-read-date nil nil nil "Deadline: ")
+             description))))
   (let* ((slug (my/writing--slugify title))
          (dir (my/writing-project-directory slug))
          (hub (my/writing-hub-file slug)))
@@ -484,7 +532,8 @@ and nothing here depends on that module being loaded."
     (dolist (sub my/writing-project-subdirectories)
       (make-directory (expand-file-name sub dir) t))
     (with-temp-file hub
-      (insert (my/writing--hub-template title slug target-chars target-date)))
+      (insert (my/writing--hub-template title slug target-chars target-date
+                                        description)))
     (if (executable-find "git")
         (let ((default-directory dir))
           (unless (file-directory-p (expand-file-name ".git" dir))
@@ -508,6 +557,78 @@ and nothing here depends on that module being loaded."
   "Open the directory of project SLUG in Dired."
   (interactive (list (my/writing--read-project "Project directory: ")))
   (dired (my/writing-project-directory slug)))
+
+;; ============================================================
+;; DESCRIPTION
+;; ============================================================
+
+(declare-function org-fold-show-entry "org-fold" (&optional hide-drawers))
+
+(defun my/writing--ensure-description-section ()
+  "Add the description section to the hub in this buffer when missing.
+Inserted above the first heading, where a new hub has it.  Returns
+non-nil when it was added; a hub that has it is left untouched."
+  (unless (my/writing--section-bounds my/writing-heading-description)
+    (save-excursion
+      (goto-char (point-min))
+      (if (re-search-forward "^\\*+ " nil t)
+          (beginning-of-line)
+        (goto-char (point-max))
+        (unless (bolp) (insert "\n")))
+      ;; A blank line between the front matter and the section, as in
+      ;; the template.
+      (unless (or (bobp)
+                  (save-excursion (forward-line -1) (looking-at-p "[ \t]*$")))
+        (insert "\n"))
+      (insert (my/writing--description-section)))
+    t))
+
+(defun my/writing--goto-description-end ()
+  "Move point to the end of the description's text in this buffer.
+Past the property drawer.  When the section holds no text, to an empty
+line under the drawer with a second empty line below it, made when
+missing: typing never lands in a heading, and the text stays separated
+from the next heading by a blank line, as in a new hub."
+  (let* ((bounds (my/writing--section-bounds my/writing-heading-description))
+         (text-start (car bounds)))
+    (goto-char text-start)
+    (when (looking-at "[ \t]*:PROPERTIES:[ \t]*\n\\(?:.*\n\\)*?[ \t]*:END:[ \t]*\n?")
+      (setq text-start (match-end 0)))
+    (goto-char (cdr bounds))
+    (skip-chars-backward " \t\n" text-start)
+    (when (<= (point) text-start)
+      (goto-char text-start)
+      (let ((blank 0))
+        (save-excursion
+          (while (and (< blank 2) (looking-at "[ \t]*\n"))
+            (goto-char (match-end 0))
+            (setq blank (1+ blank))))
+        (when (< blank 2)
+          (save-excursion (insert (make-string (- 2 blank) ?\n))))))))
+
+;;;###autoload
+(defun my/writing-project-description (slug)
+  "Open the hub of project SLUG at its description, to read or change it.
+
+The description is what the project is for, written when the project
+is created (`my/writing-project-new') and rewritten as the aim shifts.
+Its earlier versions are in the project's git history (Magit:
+`magit-log-buffer-file' on the hub), so the section holds only the
+current one.
+
+A hub made before the section existed (2026-12-19) gets it above its
+first heading, and is saved; the echo area says so."
+  (interactive (list (my/writing--read-project "Description of project: ")))
+  (find-file (my/writing-hub-file slug))
+  (let ((added (my/writing--ensure-description-section)))
+    (when added (save-buffer))
+    (my/writing--goto-description-end)
+    (when (and (derived-mode-p 'org-mode) (fboundp 'org-fold-show-entry))
+      (org-fold-show-entry t))
+    (message (if added
+                 "Description of %s: section added to the hub"
+               "Description of %s")
+             slug)))
 
 ;; ============================================================
 ;; HUB SECTIONS
@@ -1039,6 +1160,7 @@ hook removed."
   [["Project"
     ("n" "New project"        my/writing-project-new)
     ("o" "Open hub"           my/writing-project-open)
+    ("d" "Description"        my/writing-project-description)
     ("D" "Directory (dired)"  my/writing-project-dired)]
    ["Materials"
     ("f" "New note in project" my/writing-project-new-note)

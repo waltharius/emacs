@@ -164,6 +164,109 @@ without one and a hidden folder are not projects."
     (should (equal (sort (my/writing-project-slugs) #'string<) '("book" "talk")))))
 
 ;; ============================================================
+;; DESCRIPTION
+;; ============================================================
+
+(defconst my/wp-test--old-hub
+  (concat "#+title: Book\n#+category: book\n#+project_slug: book\n"
+          "#+startup: overview\n\n"
+          "* Tasks\n** TODO Write chapter one\n\n"
+          "* Materials\n** Text\n** Sources\n")
+  "A hub as made before 2026-12-17: no description section.")
+
+(defun my/wp-test--headings (file)
+  "Return the top-level headings of FILE, in order."
+  (with-temp-buffer
+    (insert-file-contents file)
+    (let (found)
+      (while (re-search-forward "^\\* \\(.*\\)$" nil t)
+        (push (match-string-no-properties 1) found))
+      (nreverse found))))
+
+(ert-deftest my/wp-test-new-project-description ()
+  "The description given at creation is the first section of the hub,
+under a drawer that keeps it open; given none, the section is there,
+empty, for the command to fill."
+  (my/wp-test--with-folders
+    (my/writing-project-new "Book" 1000 "2027-01-01" "  A short book on wealth.  ")
+    (my/writing-project-new "Talk" 1000 "2027-01-01")
+    (let ((book (my/writing-hub-file "book"))
+          (talk (my/writing-hub-file "talk")))
+      (should (equal (car (my/wp-test--headings book)) "Description"))
+      (should (equal (my/wp-test--section book "Description")
+                     ":PROPERTIES:\n:VISIBILITY: all\n:END:\nA short book on wealth.\n\n"))
+      (should (equal (my/wp-test--section talk "Description")
+                     ":PROPERTIES:\n:VISIBILITY: all\n:END:\n\n"))
+      ;; Front matter untouched by the new section.
+      (with-temp-buffer
+        (insert-file-contents book)
+        (should (equal (my/writing--keyword-in-buffer "target_chars") "1000"))))))
+
+(ert-deftest my/wp-test-description-open-when-hub-opens ()
+  "Opened as Org, the folded hub shows the description and hides the
+other sections' bodies."
+  (my/wp-test--with-folders
+    (my/writing-project-new "Book" 1000 "2027-01-01" "A short book on wealth.")
+    (with-current-buffer (find-file-noselect (my/writing-hub-file "book"))
+      (goto-char (point-min))
+      (search-forward "A short book")
+      (should-not (invisible-p (point)))
+      (search-forward "Notes that make up")
+      (should (invisible-p (point))))))
+
+(ert-deftest my/wp-test-description-command-adds-section-once ()
+  "On a hub without the section the command adds it above the first
+heading, saves, and says so; run again it adds nothing.  Point ends
+on an empty line of the section, never in a heading."
+  (my/wp-test--with-folders
+    (let ((hub (my/wp-test--write (my/writing-hub-file "book") my/wp-test--old-hub)))
+      (let ((shown (my/wp-test--messages (my/writing-project-description "book"))))
+        (should (equal shown '("Description of book: section added to the hub"))))
+      (should (equal (my/wp-test--headings hub) '("Description" "Tasks" "Materials")))
+      ;; Saved, with the old content kept after it.
+      (should (string-suffix-p (substring my/wp-test--old-hub
+                                          (string-search "* Tasks" my/wp-test--old-hub))
+                               (my/wp-test--read hub)))
+      (should (string-match-p "#\\+startup: overview\n\n\\* Description\n"
+                              (my/wp-test--read hub)))
+      (with-current-buffer (get-file-buffer hub)
+        (should (looking-at-p "$"))
+        (should-not (save-excursion (beginning-of-line) (looking-at-p "\\*")))
+        (insert "Why this book.")
+        (save-buffer))
+      (let ((shown (my/wp-test--messages (my/writing-project-description "book"))))
+        (should (equal shown '("Description of book"))))
+      (should (equal (my/wp-test--headings hub) '("Description" "Tasks" "Materials")))
+      (should (equal (my/wp-test--section hub "Description")
+                     ":PROPERTIES:\n:VISIBILITY: all\n:END:\nWhy this book.\n\n")))))
+
+(ert-deftest my/wp-test-description-command-point-at-text-end ()
+  "With a description written, point lands at the end of its text; with
+the section's body empty and the next heading right under it, a line for
+the text and a blank line under it are made."
+  (my/wp-test--with-folders
+    (my/writing-project-new "Book" 1000 "2027-01-01" "First line.\nSecond line.")
+    (my/writing-project-description "book")
+    (should (looking-back "Second line\\." (line-beginning-position)))
+    (my/wp-test--write (my/writing-hub-file "talk")
+                       "#+title: Talk\n\n* Description\n* Tasks\n")
+    (with-current-buffer (find-file-noselect (my/writing-hub-file "talk"))
+      (revert-buffer t t))
+    (my/writing-project-description "talk")
+    (should (looking-at-p "\n\n\\* Tasks"))
+    (insert "Why.")
+    (should (equal (my/wp-test--headings-in-buffer) '("Description" "Tasks")))))
+
+(defun my/wp-test--headings-in-buffer ()
+  "Return the top-level headings of the current buffer, in order."
+  (save-excursion
+    (goto-char (point-min))
+    (let (found)
+      (while (re-search-forward "^\\* \\(.*\\)$" nil t)
+        (push (match-string-no-properties 1) found))
+      (nreverse found))))
+
+;; ============================================================
 ;; MEMBERSHIP
 ;; ============================================================
 

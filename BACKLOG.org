@@ -1157,6 +1157,12 @@ definition an option ("Moimi słowami").
   sentence in the annotation proves too little.
 - Search by meaning, with the local language model, when there is one.
 
+* Writing projects
+** Later
+- The first sentence of a project's description as the annotation in
+  the project prompt (=my/writing--read-project=), useful once several
+  projects have similar names.  The description itself: 2026-12-19b.
+
 * Small items
 - citeproc-el (2026-01) gives =and="text"= the first term named "and"
   whatever its form; with the en-US locale of 2026-01, which has a

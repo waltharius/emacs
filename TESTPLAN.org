@@ -645,6 +645,20 @@ first: on exit it still writes to the old places.
 - [ ] =M-x my/repo-docs-mode= off: the preview server stops and Export
       has no =r=; on again: =r= back.
 
+** R101. The description of a writing project [0/4]
+- [ ] =C-c n p n=, a new project: the second question is "What is the
+      project for"; type a sentence.  The hub opens with =Description=
+      first and the sentence visible; Tasks, Time, Materials folded.
+- [ ] A title starting with a dot: refused at once, before the
+      description is asked.
+- [ ] =C-c n p d= on a project made before today: "section added to the
+      hub"; =Description= is above Tasks, point on an empty line under
+      it, the hub saved (no =**=).  Type a sentence, save; =C-c n p d=
+      again: no second section, point at the end of the sentence.
+- [ ] Close and reopen the hub (=C-c n p o=): the description open, the
+      rest folded.  After the next auto-commit, =M-x
+      magit-log-buffer-file= on the hub shows the change.
+
 ** R100. Words and their growth in the mode line [0/6]
 - [ ] Open a note with front matter, a drawer and a few Denote links:
       the mode line shows one number, smaller than =M-x count-words=
