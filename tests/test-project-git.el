@@ -52,6 +52,8 @@ Binds `root', `projects', `server'.  Commits get a test identity."
           (my/project-git-remote-name "origin")
           (my/project-git-branch "main")
           (my/project-git-auto-pull nil)
+          (my/project-git-sync nil)
+          (my/project-git-server-type nil)
           (process-environment (append '("GIT_AUTHOR_NAME=Test" "GIT_COMMITTER_NAME=Test"
                                          "GIT_AUTHOR_EMAIL=test@example.invalid"
                                          "GIT_COMMITTER_EMAIL=test@example.invalid")
@@ -512,6 +514,100 @@ through a variable or by Magit on a key (TESTING.org, rule 7)."
       (should (re-search-forward
                "\"remote\"[ \t\n]+\\(?:(if[^\n]*\\)?\"\\(add\\|set-url\\|remove\\|rm\\|rename\\)\""
                nil t)))))
+
+;; ============================================================
+;; SYNCHRONISATION: NOT CHOSEN, LOCAL ONLY, SERVER
+;; ============================================================
+
+(ert-deftest my/pg-test-local-only-keeps-projects-here ()
+  "Local only: a new project gets its repository and no remote, even
+with a server configured; the projects are committed-only for
+207-git.el; the server commands refuse; opening a file fetches nothing.
+An existing remote stays."
+  (my/pg-test--with-projects
+    (let ((essay (my/pg-test--project projects "essay"))
+          (other (file-name-as-directory (expand-file-name "notes" root))))
+      (setq my/project-git-remote-format (my/pg-test--bare server "essay"))
+      (my/project-git-init "essay" t)
+      (should (equal (my/pg-test--git essay "remote" "get-url" "origin")
+                     (format my/project-git-remote-format "essay")))
+      (setq my/project-git-sync 'local)
+      (my/pg-test--project projects "book")
+      (my/project-git-init "book" t)
+      (should (my/project-git--repo-p (my/project-git--directory "book")))
+      (should (equal (my/pg-test--git (my/project-git--directory "book") "remote") ""))
+      (should (my/project-git--local-only-dir-p essay))
+      (should-not (my/project-git--local-only-dir-p other))
+      (dolist (command '(my/project-git-push my/project-git-pull my/project-git-check
+                         my/project-git-check-all my/project-git-set-remote-all))
+        (should-error (funcall command) :type 'user-error))
+      (should-error (my/project-git-set-remote "essay") :type 'user-error)
+      (let ((fetched nil))
+        (cl-letf (((symbol-function 'my/project-git--fetch-and-report)
+                   (lambda (&rest _) (setq fetched t))))
+          (with-current-buffer (find-file-noselect (expand-file-name "essay.org" essay))
+            (my/project-git--maybe-check)))
+        (should-not fetched))
+      (should (equal (my/pg-test--git essay "remote" "get-url" "origin")
+                     (format my/project-git-remote-format "essay"))))))
+
+(ert-deftest my/pg-test-not-chosen-is-as-before ()
+  "Not chosen, and server: no project is committed-only."
+  (my/pg-test--with-projects
+    (let ((essay (my/pg-test--project projects "essay")))
+      (my/project-git-init "essay" t)
+      (should-not (my/project-git--local-only-dir-p essay))
+      (setq my/project-git-sync 'server)
+      (should-not (my/project-git--local-only-dir-p essay)))))
+
+(ert-deftest my/pg-test-choosing-local-names-the-remotes ()
+  "Choosing local only says so, and names the projects whose server
+address stays."
+  (my/pg-test--with-projects
+    (my/pg-test--project projects "essay")
+    (my/pg-test--project projects "book")
+    (setq my/project-git-remote-format (my/pg-test--bare server "essay"))
+    (my/project-git-init "essay" t)
+    (setq my/project-git-remote-format nil)
+    (my/project-git-init "book" t)
+    (setq my/project-git-sync 'local)
+    (let ((reports (my/pg-test--reports (my/project-git--sync-changed))))
+      (should (= (length reports) 1))
+      (pcase-let ((`(,kind ,title ,lines) (car reports)))
+        (should (eq kind 'done))
+        (should (string-match-p "kept on this machine" title))
+        (should (member "  essay" lines))
+        (should-not (member "  book" lines))
+        (should (seq-some (lambda (l) (string-search "Removing a remote" l)) lines))))))
+
+(ert-deftest my/pg-test-choosing-server-says-what-is-missing ()
+  "Server without a type or an address: REFUSED, naming what is missing;
+complete: DONE with the steps of that kind of server and the names the
+projects have there."
+  (my/pg-test--with-projects
+    (my/pg-test--project projects "zażółć")
+    (my/project-git-init "zażółć" t)
+    (setq my/project-git-sync 'server)
+    (pcase-let ((`((,kind ,_ ,lines)) (my/pg-test--reports (my/project-git--sync-changed))))
+      (should (eq kind 'refused))
+      (should (member "- the kind of server: Server type" lines))
+      (should (member "- the address: Remote format" lines)))
+    (setq my/project-git-server-type 'github
+          my/project-git-remote-format "git@github.com:someone/%s.git")
+    (pcase-let ((`((,kind ,title ,lines)) (my/pg-test--reports (my/project-git--sync-changed))))
+      (should (eq kind 'done))
+      (should (string-match-p "github" title))
+      (should (seq-some (lambda (l) (string-search "gh repo create" l)) lines))
+      (should (member "  zażółć -> zazolc" lines)))))
+
+(ert-deftest my/pg-test-every-server-type-has-steps ()
+  "Each kind of server has its steps, each naming the key, the address
+and how a new repository is made."
+  (dolist (type '(forgejo gitlab github plain))
+    (let ((text (string-join (my/project-git--server-steps type) "\n")))
+      (should (string-match-p "SSH" text))
+      (should (string-match-p "%s" text))
+      (should (string-match-p "C-c n p G R" text)))))
 
 (provide 'test-project-git)
 ;;; test-project-git.el ends here

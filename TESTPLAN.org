@@ -645,6 +645,20 @@ first: on exit it still writes to the old places.
 - [ ] =M-x my/repo-docs-mode= off: the preview server stops and Export
       has no =r=; on again: =r= back.
 
+** R108. Projects: not chosen, local only, server [0/5]
+- [ ] Restart: once, a DONE /Writing projects: choose whether they go to
+      a server/.  The next restart: nothing.
+- [ ] =C-c n p G s= -> Sync -> Local only, Apply (not Save): a DONE
+      report naming the projects whose address stays.  =C-c n , g=:
+      every project "committed only: kept on this machine".  =C-c n p G
+      p=: refused.
+- [ ] Sync -> Server, Apply: with Server type not chosen, a REFUSED
+      report naming it.  Server type -> Forgejo, Apply: a DONE report
+      with the Forgejo steps and the projects' names on the server.
+- [ ] =C-c n p G n=: the same report at any time.
+- [ ] Sync -> Server, Apply and Save; =C-c n , g=: every project
+      "committed, pulled, pushed" as before.
+
 ** R107. The planner kept in git [0/2]
 - [ ] Restart Emacs: a DONE /Local history started/ naming
       =~/projects/planner/=.

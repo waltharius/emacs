@@ -57,6 +57,26 @@
 ;; already a valid name keeps it unchanged, so remotes made before the
 ;; reduction stay what they were.
 ;;
+;; SYNCHRONISATION, A DELIBERATE CHOICE (`my/project-git-sync').  The
+;; projects are git repositories on this machine whatever is chosen
+;; (207-git.el, A LOCAL REPOSITORY, ALWAYS); the choice is whether they
+;; go to a server:
+;;
+;;   not chosen   as before 2026-12-19: a project with a remote is
+;;                pulled and pushed, a new one is published when
+;;                `my/project-git-remote-format' names a server.  Said
+;;                once at start-up, so that the choice is made.
+;;   local only   committed only: no pull, no push, no fetch, also for a
+;;                project that has a remote.  The remotes are left as
+;;                they are; the documentation says how to remove one.
+;;   server       pulled and pushed; new projects published.  Needs the
+;;                server's kind (`my/project-git-server-type') and
+;;                address (`my/project-git-remote-format'); what is
+;;                missing, and what to do on that kind of server, is
+;;                said when the choice is made (C-c n p G n too).
+;;
+;; The repositories at a glance: C-c n , g (207-git.el).
+;;
 ;; FAILURES ARE SHOWN, NOT LOGGED.  A push that fails when a project is
 ;; created, or when \[my/project-git-set-remote-all] runs, opens a
 ;; report that stays until answered (`my/notes-report', 000-core.el),
@@ -121,6 +141,47 @@ that does not.  A port goes into the URL when the server does not
 listen on 22."
   :type '(choice (string :tag "URL with %s for the name on the server")
                  (const :tag "No server" nil))
+  :group 'my/project-git)
+
+(defcustom my/project-git-sync nil
+  "Whether the writing projects go to a server.
+
+nil      not chosen yet: as before 2026-12-19 -- a project with a
+         remote is pulled and pushed, a new one is published when
+         `my/project-git-remote-format' is set.
+`local'  kept on this machine: committed only, never pulled, pushed or
+         fetched, whatever remotes the projects have.  The remotes stay;
+         function_helper.org, /Removing a remote by hand/, says how to
+         take one off.
+`server' pulled and pushed, new projects published: needs
+         `my/project-git-server-type' and `my/project-git-remote-format'.
+
+The projects are git repositories on this machine in every case
+\(207-git.el).  A change is answered with a report of what follows
+from it."
+  :type '(choice (const :tag "Not chosen yet (as before)" nil)
+                 (const :tag "Local only: committed on this machine" local)
+                 (const :tag "Server: pulled and pushed" server))
+  :set (my/settings-apply-on-set #'my/project-git--sync-changed)
+  :group 'my/project-git)
+
+(defcustom my/project-git-server-type nil
+  "The kind of git server the projects go to, with `my/project-git-sync' `server'.
+
+`forgejo'  Forgejo, Gitea, Codeberg (one API)
+`gitlab'   GitLab, gitlab.com or a GitLab of one's own
+`github'   GitHub
+`plain'    any other server reached by git alone (SSH, a folder of bare
+           repositories): no API, the repositories are made by hand
+
+Chosen, it is answered with what to do on that kind of server
+\(`my/project-git-next-steps', C-c n p G n)."
+  :type '(choice (const :tag "Not chosen" nil)
+                 (const :tag "Forgejo / Gitea / Codeberg" forgejo)
+                 (const :tag "GitLab" gitlab)
+                 (const :tag "GitHub" github)
+                 (const :tag "Plain git (no API)" plain))
+  :set (my/settings-apply-on-set #'my/project-git--sync-changed)
   :group 'my/project-git)
 
 (defcustom my/project-git-remote-name "origin"
@@ -275,6 +336,177 @@ visible, and it names the thing that needs configuring."
        (mapcar #'my/project-git--directory (my/project-git--slugs))))))
 
 ;; ============================================================
+;; SYNCHRONISATION: NOT CHOSEN, LOCAL ONLY, SERVER
+;; ============================================================
+
+(defun my/project-git--local-p ()
+  "Non-nil when the projects are kept on this machine (`my/project-git-sync')."
+  (eq my/project-git-sync 'local))
+
+(defconst my/project-git--sync-setting
+  "C-c n , , -> Tools -> Git -> Project repositories -> Sync"
+  "Where `my/project-git-sync' is set, for messages.")
+
+(defun my/project-git--refuse-if-local ()
+  "Signal a `user-error' when the projects are kept on this machine."
+  (when (my/project-git--local-p)
+    (user-error "Projects are kept on this machine: nothing goes to a server (%s)"
+                my/project-git--sync-setting)))
+
+(defun my/project-git--local-only-dir-p (dir)
+  "Non-nil when DIR is a project kept on this machine.
+For 207-git.el (`my/auto-commit-local-only-functions'): such a project
+is committed, never pulled or pushed."
+  (and (my/project-git--local-p)
+       (member dir (mapcar #'file-name-as-directory
+                           (my/project-git--project-directories)))))
+
+(defun my/project-git--with-remote ()
+  "Return the slugs of the projects that have the configured remote."
+  (seq-filter (lambda (slug)
+                (let ((dir (my/project-git--directory slug)))
+                  (and dir (my/project-git--repo-p dir)
+                       (my/project-git--has-remote-p dir))))
+              (my/project-git--slugs)))
+
+(defun my/project-git--server-steps (type)
+  "Return the lines saying what to do on a server of TYPE."
+  (pcase type
+    ('forgejo
+     '("1. This machine's SSH key in your account: Settings -> SSH / GPG keys."
+       "   Check in a terminal: ssh -T -p PORT git@HOST"
+       "2. Remote format: the SSH address of any repository of yours (its"
+       "   Clone button), with the repository's name replaced by %s:"
+       "   ssh://git@git.example.lan:2222/<user>/%s.git"
+       "3. New repositories: Forgejo makes one on the first push only when its"
+       "   app.ini allows it -- [repository] ENABLE_PUSH_CREATE_USER for your"
+       "   own account, ENABLE_PUSH_CREATE_ORG for an organisation, both off"
+       "   by default.  Otherwise make each on the web first (New repository,"
+       "   empty, private, the name on the server listed below)."
+       "4. C-c n p G R: every project pointed at the server and pushed."))
+    ('gitlab
+     '("1. This machine's SSH key in your account: Preferences -> SSH Keys."
+       "   Check in a terminal: ssh -T git@HOST"
+       "2. Remote format, for example git@gitlab.com:<group>/%s.git or"
+       "   ssh://git@gitlab.example.lan/<group>/%s.git"
+       "3. New repositories: the first push makes the project in a namespace"
+       "   where you may create projects (your own, or a group where you are"
+       "   Developer or more).  A path used before and renamed must be made"
+       "   on the web."
+       "4. C-c n p G R: every project pointed at the server and pushed."))
+    ('github
+     '("1. This machine's SSH key in your account: Settings -> SSH and GPG keys."
+       "   Check in a terminal: ssh -T git@github.com"
+       "2. Remote format: git@github.com:<user or organisation>/%s.git"
+       "3. New repositories: GitHub makes none on a push.  Make each on the"
+       "   web first (New repository, private, empty, the name on the server"
+       "   listed below), or in a terminal: gh repo create <owner>/<name> --private"
+       "4. C-c n p G R: every project pointed at the server and pushed."))
+    ('plain
+     '("1. SSH access to the server with a key, without a password question."
+       "   Check in a terminal: ssh USER@HOST"
+       "2. Remote format: ssh://USER@HOST/path/to/repositories/%s.git"
+       "3. New repositories: on the server, for each project"
+       "   git init --bare /path/to/repositories/<name>.git"
+       "   or give a project its remote by hand in Magit (C-x g, M a)."
+       "4. C-c n p G R: every project pointed at the server and pushed."))
+    (_ '("Choose the kind of server first:"
+         "C-c n , , -> Tools -> Git -> Project repositories -> Server type."))))
+
+(defun my/project-git--names-on-server ()
+  "Return lines naming each project and its repository name on the server."
+  (let ((slugs (my/project-git--slugs)))
+    (if (null slugs)
+        (list "  (no projects yet)")
+      (mapcar (lambda (slug)
+                (let ((name (ignore-errors (my/project-git-repository-name slug))))
+                  (cond ((null name) (format "  %s -> no ASCII name: set its remote by hand" slug))
+                        ((equal name slug) (format "  %s" slug))
+                        (t (format "  %s -> %s" slug name)))))
+              slugs))))
+
+(defun my/project-git--missing ()
+  "Return lines naming what `server' still needs, or nil when nothing."
+  (delq nil
+        (list (unless my/project-git-server-type
+                "- the kind of server: Server type")
+              (unless my/project-git-remote-format
+                "- the address: Remote format"))))
+
+(defun my/project-git-next-steps (&optional interactive)
+  "Show what to do so that the projects go to the server, in a report.
+Kind of server, what is still missing in the settings, the steps on
+that kind of server, the names the projects have there.
+INTERACTIVE is non-nil when called as a command (M-x, a key, a menu):
+an argument rather than `called-interactively-p', which answers nil
+for a command run from a transient menu."
+  (interactive (list t))
+  (ignore interactive)
+  (let ((missing (my/project-git--missing)))
+    (my/project-git--show-report
+     (if missing 'refused 'done)
+     (format "Writing projects on a server%s"
+             (if my/project-git-server-type
+                 (format " (%s)" my/project-git-server-type) ""))
+     (append
+      (when missing
+        (append (list "Still to set (C-c n , , -> Tools -> Git -> Project repositories):")
+                missing (list "")))
+      (my/project-git--server-steps my/project-git-server-type)
+      (list "" "The projects and their names on the server:")
+      (my/project-git--names-on-server)))))
+
+(defun my/project-git--sync-changed ()
+  "Answer a change of `my/project-git-sync' or of the server type."
+  (pcase my/project-git-sync
+    ('local
+     (let ((remotes (my/project-git--with-remote)))
+       (my/project-git--show-report
+        'done "Writing projects kept on this machine"
+        (append
+         (list "Committed after every idle period and on exit; never pulled,"
+               "pushed or fetched.  Nothing in the projects was changed.")
+         (when remotes
+           (append
+            (list ""
+                  (format "%d project(s) still have a server address, which stays:"
+                          (length remotes)))
+            (mapcar (lambda (slug) (concat "  " slug)) remotes)
+            (list "Nothing goes there while this is chosen.  To take an address off,"
+                  "see /Removing a remote by hand/ in the help (C-c n h, search"
+                  "\"Removing a remote\").")))))))
+    ('server (my/project-git-next-steps))
+    (_ nil)))
+
+(defun my/project-git--announce-choice ()
+  "Say once, at start-up, that the projects' synchronisation is not chosen.
+Only with projects and `my/project-git-sync' nil; remembered in this
+machine's state (`my/var-file')."
+  (when (and (null my/project-git-sync)
+             (fboundp 'my/var-file)
+             (my/project-git--slugs))
+    (let ((file (my/var-file "project-git-sync-announced")))
+      (unless (file-exists-p file)
+        (my/project-git--show-report
+         'done "Writing projects: choose whether they go to a server"
+         (list "They work as before: a project with a server address is pulled"
+               "and pushed, and stays a git repository on this machine either way."
+               ""
+               "To decide: C-c n , , -> Tools -> Git -> Project repositories -> Sync,"
+               "  Local only -- kept on this machine, nothing sent anywhere;"
+               "  Server     -- pulled and pushed; the server type and address"
+               "               are asked next, with what to do on that server."))
+        (make-directory (file-name-directory file) t)
+        (with-temp-file file (insert (format-time-string "%Y-%m-%d\n")))))))
+
+(add-hook 'after-init-hook #'my/project-git--announce-choice 90)
+
+(defun my/project-git-settings ()
+  "Open the settings of the project repositories."
+  (interactive)
+  (customize-group 'my/project-git))
+
+;; ============================================================
 ;; GIVING A PROJECT A REMOTE
 ;; ============================================================
 
@@ -359,7 +591,9 @@ area, the only place left."
   "Give project SLUG its remote, replacing any existing one.
 The URL is `my/project-git-remote-format' with the project's name on
 the server (`my/project-git-repository-name') in place of %s."
-  (interactive (list (my/project-git--read-slug "Set remote of: ")))
+  (interactive (progn (my/project-git--refuse-if-local)
+                      (list (my/project-git--read-slug "Set remote of: "))))
+  (my/project-git--refuse-if-local)
   (unless my/project-git-remote-format
     (user-error "No server configured: set `my/project-git-remote-format' (C-c n , , -> Tools -> Git -> Project repositories)"))
   (let ((dir (my/project-git--directory slug))
@@ -462,6 +696,7 @@ server would be the same.
 Returns a plist: :done and :failed (lists of project slugs), or
 :cancelled t when the answer was no."
   (interactive)
+  (my/project-git--refuse-if-local)
   (unless my/project-git-remote-format
     (user-error "No server configured: set `my/project-git-remote-format' (C-c n , , -> Tools -> Git -> Project repositories)"))
   (let* ((plan (my/project-git--remote-plan))
@@ -546,9 +781,11 @@ project then exists only on this computer."
       (my/project-git--run dir "add" "-A")
       (my/project-git--run dir "commit" "-m"
                            (format "Start project '%s'" slug)))
-    (if (null my/project-git-remote-format)
+    (if (or (null my/project-git-remote-format) (my/project-git--local-p))
         (unless quiet
-          (message "%s: local repository only; no server configured (my/project-git-remote-format)"
+          (message (if (my/project-git--local-p)
+                       "%s: local repository; projects are kept on this machine"
+                     "%s: local repository only; no server configured (my/project-git-remote-format)")
                    slug))
       (my/project-git-set-remote slug)
       (let ((result (my/project-git--run
@@ -588,6 +825,7 @@ project then exists only on this computer."
 (defun my/project-git-push (&optional slug)
   "Push the current project, or SLUG."
   (interactive)
+  (my/project-git--refuse-if-local)
   (let* ((dir (or (and slug (my/project-git--directory slug))
                   (my/project-git--current-directory)
                   (my/project-git--directory
@@ -738,6 +976,7 @@ user ran it is the answer."
 (defun my/project-git-check (&optional slug)
   "Fetch the current project, or SLUG, and report where it stands."
   (interactive)
+  (my/project-git--refuse-if-local)
   (let ((dir (or (and slug (my/project-git--directory slug))
                  (my/project-git--current-directory)
                  (my/project-git--directory
@@ -752,6 +991,7 @@ user ran it is the answer."
 (defun my/project-git-check-all ()
   "Fetch every project and report the ones that are not up to date."
   (interactive)
+  (my/project-git--refuse-if-local)
   (let ((dirs (seq-filter #'my/project-git--repo-p
                           (delq nil (mapcar #'my/project-git--directory
                                             (my/project-git--slugs))))))
@@ -762,6 +1002,7 @@ user ran it is the answer."
 (defun my/project-git-pull (&optional slug)
   "Fast-forward the current project, or SLUG, when that is possible."
   (interactive)
+  (my/project-git--refuse-if-local)
   (let* ((dir (or (and slug (my/project-git--directory slug))
                   (my/project-git--current-directory)
                   (my/project-git--directory
@@ -780,7 +1021,7 @@ user ran it is the answer."
 (defun my/project-git--maybe-check ()
   "Check the project of the file just opened, at most occasionally.
 For `find-file-hook'."
-  (when my/project-git-check-on-visit
+  (when (and my/project-git-check-on-visit (not (my/project-git--local-p)))
     (let ((dir (my/project-git--current-directory)))
       (when (and dir
                  (my/project-git--repo-p dir)
@@ -810,7 +1051,10 @@ For `find-file-hook'."
   ;; git was missing, or before) is made one at start-up by 207-git.el
   ;; (A LOCAL REPOSITORY, ALWAYS).
   (add-hook 'my/auto-commit-local-sources #'my/project-git--project-directories t)
-  (add-hook 'my/auto-commit-role-functions #'my/project-git--role t))
+  (add-hook 'my/auto-commit-role-functions #'my/project-git--role t)
+  ;; With the projects kept on this machine (`my/project-git-sync'
+  ;; `local') they are committed, never pulled or pushed.
+  (add-hook 'my/auto-commit-local-only-functions #'my/project-git--local-only-dir-p t))
 
 (defun my/project-git--role (dir)
   "Say what DIR is for when it is a writing project."
@@ -841,6 +1085,8 @@ For `find-file-hook'."
     ("u" "Pull (fast-forward)" my/project-git-pull)
     ("p" "Push"                my/project-git-push)]
    ["Setup"
+    ("s" "Sync: local or server…" my/project-git-settings)
+    ("n" "Next steps for the server" my/project-git-next-steps)
     ("i" "Publish to server"   my/project-git-init)
     ("r" "Set remote"          my/project-git-set-remote)
     ("R" "Point all at server" my/project-git-set-remote-all)]

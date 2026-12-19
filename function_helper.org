@@ -5059,11 +5059,83 @@ none of that.  The projects stay in the automatic commits of
 | =C= | =my/project-git-check-all= | Fetch every project, report     |
 | =u= | =my/project-git-pull=      | Fast-forward, if possible       |
 | =p= | =my/project-git-push=      | Push                            |
+| =s= | =my/project-git-settings=  | Sync: local only or server (the settings) |
+| =n= | =my/project-git-next-steps= | What to do so projects reach the server |
 | =i= | =my/project-git-init=      | Publish to the server           |
 | =r= | =my/project-git-set-remote= | Attach or change the remote    |
 | =R= | =my/project-git-set-remote-all= | Point all at the server, push |
 | =g= | =magit-status=             | Everything else                 |
 | =l= | =my/project-git-show-log=  | The git output log              |
+
+** Synchronisation: not chosen, local only, server
+:PROPERTIES:
+:CUSTOM_ID: project-git-sync
+:END:
+
+Every project is a git repository on this machine, whatever is chosen
+here ([[#auto-commit-local][A local repository, always]]).  Whether the
+projects also go to a server is a decision of its own,
+=my/project-git-sync= (/C-c n , , -> Tools -> Git -> Project
+repositories -> Sync/, or =s= in the menu):
+
+| Sync          | What happens                                                                  |
+|---------------+-------------------------------------------------------------------------------|
+| not chosen    | as before 2026-12-19: a project with a remote is pulled and pushed; a new project is published when /Remote format/ is set.  Said once at start-up, so that the choice is made |
+| local only    | committed after every idle period and on exit; never pulled, pushed or fetched, also when a project has a remote.  The remotes stay ([[#project-git-remove-remote][Removing a remote by hand]]); =p=, =u=, =c=, =C=, =r=, =R= refuse |
+| server        | pulled and pushed; a new project is published.  Needs /Server type/ and /Remote format/ |
+
+A change is answered with a report: for /local only/ the projects that
+still have a server address; for /server/ what is still missing and
+what to do on that kind of server -- also at any time with =n=
+(=my/project-git-next-steps=).
+
+*Server type* (=my/project-git-server-type=):
+
+| Type             | New repositories                                         | Address (/Remote format/)                     |
+|------------------+----------------------------------------------------------+-----------------------------------------------|
+| Forgejo / Gitea / Codeberg | made by the first push only when =app.ini= allows it (=ENABLE_PUSH_CREATE_USER=, =_ORG=); else on the web first | =ssh://git@HOST:PORT/<user>/%s.git=             |
+| GitLab           | made by the first push in a namespace where projects may be made | =git@gitlab.com:<group>/%s.git=               |
+| GitHub           | never by a push: on the web first, or =gh repo create=  | =git@github.com:<owner>/%s.git=               |
+| Plain git        | by hand on the server: =git init --bare=                 | =ssh://USER@HOST/path/%s.git=                   |
+
+The connection itself -- the SSH key, the account -- is the system's
+business, not this configuration's: set it up as the server's own
+documentation says, check it in a terminal (=ssh -T ...=), then point
+the projects at the server with =R=.  The report of =n= lists the steps
+for the chosen type and the name each project has on the server.
+
+The server's API (repositories and an organisation made from here,
+settings copied between machines, projects cloned on a new machine)
+comes in later steps (BACKLOG.org, /Writing projects/).
+
+** Removing a remote by hand
+:PROPERTIES:
+:CUSTOM_ID: project-git-remove-remote
+:END:
+
+A project's /remote/ is only the address of its copy on a server.
+Removing it takes nothing away: the files, the history and the copy on
+the server all stay.  This copy just stops knowing where to send its
+commits.  Nothing here removes a remote by itself, not even /local
+only/; do it by hand when a project should never reach that server
+again:
+
+1. In Emacs, open any file of the project and press =C-x g= (Magit).
+2. Press =M= (remotes), then =k= (remove), choose =origin=, confirm.
+
+Or in a terminal, in the project's folder:
+
+: git remote -v
+: git remote remove origin
+
+The first command shows the address, so it can be written down first;
+the second removes it.  Afterwards =git remote -v= prints nothing, and
+=C-c n , g= says /server: none: kept on this machine/.
+
+To give it back later: =R= in the menu (with /Sync/ set to /server/),
+or in Magit =M a=.  The copy on the server is not deleted by any of
+this; delete it there, on the server's web page, if it is no longer
+wanted.
 
 ** Why this exists
 
@@ -5246,6 +5318,8 @@ process waiting on a prompt that has no terminal to appear on.
 
 | Variable                      | Meaning                            |
 |-------------------------------+------------------------------------|
+| =my/project-git-sync=           | not chosen / local only / server   |
+| =my/project-git-server-type=    | Forgejo, GitLab, GitHub, plain git |
 | =my/project-git-remote-format=  | Remote URL, =%s= is the name on the server |
 | =my/project-git-remote-name=    | Remote name (=origin=)               |
 | =my/project-git-branch=         | Branch pushed and tracked          |

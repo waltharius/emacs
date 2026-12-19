@@ -1166,10 +1166,8 @@ Agreed with the owner; delivered in steps, each with tests:
    menus, the UI, the blog and others -- are still warnings.
 2. Done in 2026-12-19h: roles, =C-c n , g= (=my/repositories-show=),
    committed only per repository (=my/auto-commit-local-only-functions=).
-3. 439-project-git: modes (not chosen: as before / local only / server),
-   the server type (Forgejo/Gitea, GitLab, GitHub, plain git), what to do
-   next after choosing one; documentation of each, including how to
-   remove a remote by hand without touching the repository.
+3. Done in 2026-12-19k: =my/project-git-sync=, =my/project-git-server-type=,
+   =my/project-git-next-steps=, /Removing a remote by hand/.
 4. The server's API through ghub: the projects' organisation (create
    here and check, or use an existing one), repositories made through
    the API; settings imported from another machine of the settings
