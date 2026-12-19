@@ -533,7 +533,8 @@ menu is a module turned off, and only listed by the report."
   "Settings of this configuration and of this machine."
   [["Settings"
     ("," "Open settings (Customize)"            my/settings)
-    ("f" "This machine's settings file"         my/host-settings-open)]
+    ("f" "This machine's settings file"         my/host-settings-open)
+    ("!" "Reports and problems"                 my/report-show)]
    ["Notes folder"
     ("n" "Notes folder and silos settings"      my/notes-open-silo-settings)
     ("o" "Folders with notes not in a silo"     my/silo-report-orphans)]

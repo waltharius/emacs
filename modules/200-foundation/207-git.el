@@ -211,6 +211,34 @@ this machine's history."
 (defvar my/auto-commit-log-buffer "*auto-commit*"
   "Buffer collecting git output from automatic commits and pushes.")
 
+(defun my/auto-commit--warn (text &optional key)
+  "Show TEXT, a problem of the automatic commits, until it is read.
+Its first line is the title.  As a FAILED report of 000-core.el
+\(`my/report-problem'): the mode line keeps \"MyPKS: N!\" until the
+report is marked read, or until KEY is cleared (`my/auto-commit--clear')
+because the problem is gone.  Without KEY, a report of its own.
+`display-warning' where 000-core.el's reports are absent.
+
+Until 2026-12-19 every one of these was a `display-warning': a window
+that, once closed, left nothing on screen to say that the notes were
+not on the server."
+  (let* ((lines (split-string text "\n"))
+         (title (car lines))
+         (rest (cdr lines)))
+    (when (and rest (string-empty-p (car rest)))
+      (setq rest (cdr rest)))
+    (cond
+     ((and key (fboundp 'my/report-problem))
+      (my/report-problem key 'failed title rest))
+     ((fboundp 'my/notes-report)
+      (my/notes-report 'failed title rest))
+     (t (display-warning 'auto-commit text :warning)))))
+
+(defun my/auto-commit--clear (key)
+  "The problem shown under KEY is gone (`my/report-problem-clear')."
+  (when (fboundp 'my/report-problem-clear)
+    (my/report-problem-clear key)))
+
 (defun my/auto-commit--env ()
   "Return a process environment in which git cannot hang.
 
@@ -292,12 +320,10 @@ rest of the chain never ran (2026-10-29).  The cycle's own time limit
                  (condition-case err
                      (funcall callback status)
                    (error
-                    (display-warning
-                     'auto-commit
+                    (my/auto-commit--warn
                      (format "After git %s in %s: %s (C-c v l shows the log)"
                              (car args) (abbreviate-file-name dir)
-                             (error-message-string err))
-                     :warning)))))))))
+                             (error-message-string err)))))))))))
     (push process my/auto-commit--processes)
     process))
 
@@ -446,12 +472,16 @@ git, whose own commit then fails (git: cannot lock ref HEAD); found
   "Return the commit DIR's HEAD points to, or nil before the first commit."
   (car (my/auto-commit--query dir "rev-parse" "HEAD")))
 
+(defun my/auto-commit--forget-conflict (dir)
+  "DIR pulled without a conflict, or is being resolved by hand."
+  (setq my/auto-commit--conflicts (delete dir my/auto-commit--conflicts))
+  (my/auto-commit--clear (list 'auto-commit-conflict dir)))
+
 (defun my/auto-commit--warn-conflict (dir)
   "Warn once that pulling DIR stopped on a conflict."
   (unless (member dir my/auto-commit--conflicts)
     (push dir my/auto-commit--conflicts)
-    (display-warning
-     'auto-commit
+    (my/auto-commit--warn
      (format "%s: the server has changes to the same lines as this machine.
 
 Nothing was overwritten and nothing was pushed; the pull was undone.
@@ -463,7 +493,7 @@ Your work keeps being committed locally.  To merge both versions:
 
 Details: M-x my/auto-commit-show-log"
              (abbreviate-file-name dir))
-     :warning)))
+     (list 'auto-commit-conflict dir))))
 
 (defun my/auto-commit--pull (dir)
   "Rebase DIR's local commits onto its upstream.
@@ -484,7 +514,7 @@ otherwise turn the stash back on (outside review 2026-10-27)."
    ((not (my/auto-commit--has-upstream-p dir)) 'no-upstream)
    ((my/auto-commit--dirty-p dir) 'dirty)
    ((eq 0 (my/auto-commit--git dir "pull" "--rebase" "--no-autostash"))
-    (setq my/auto-commit--conflicts (delete dir my/auto-commit--conflicts))
+    (my/auto-commit--forget-conflict dir)
     'ok)
    (t (my/auto-commit--pull-failed dir))))
 
@@ -508,7 +538,7 @@ between (see `my/auto-commit--pull-async').  Without an argument
 --rebase' does."
   (if (eq 0 (my/auto-commit--git dir "rebase" "--no-autostash"))
       (progn
-        (setq my/auto-commit--conflicts (delete dir my/auto-commit--conflicts))
+        (my/auto-commit--forget-conflict dir)
         'ok)
     (my/auto-commit--pull-failed dir)))
 
@@ -558,9 +588,9 @@ UPDATED is non-nil when HEAD moved."
     (pcase result
       ('ok (when updated (format "%s: updated from the server" name)))
       ('offline (format "%s: server unreachable, working offline" name))
-      ('conflict (format "%s: CONFLICT, see *Warnings*" name))
+      ('conflict (format "%s: CONFLICT, see *MyPKS report* (C-c n , !)" name))
       ('busy (if (my/auto-commit--unmerged-p dir)
-                 (format "%s: CONFLICT markers in files, see *Warnings*" name)
+                 (format "%s: CONFLICT markers in files, see *MyPKS report* (C-c n , !)" name)
                (format "%s: rebase or merge in progress" name)))
       ('dirty (format "%s: changes not committed yet, not pulled" name))
       (_ nil))))
@@ -699,36 +729,34 @@ turned off.  An error asking is the reason itself."
   (C-c v l) says which.  Pushed by the next cycle once it is back."))))
 
 (defun my/auto-commit--report (dirs)
-  "Warn about every repository in DIRS whose work is not on its server.
-Each (directory . reason) is shown once; it is forgotten when it clears,
-so that the next failure is shown again."
-  (let (new)
-    (dolist (dir dirs)
-      (let* ((dir (expand-file-name dir))
-             (reason (my/auto-commit--reported-reason dir))
-             (old (assoc dir my/auto-commit--reported)))
-        (cond
-         ((null reason)
-          (setq my/auto-commit--reported (delq old my/auto-commit--reported)))
-         ((equal reason (cdr old)) nil)
-         (t
-          (setq my/auto-commit--reported
-                (cons (cons dir reason) (delq old my/auto-commit--reported)))
-          (push (cons dir reason) new)))))
-    (when new
-      (display-warning
-       'auto-commit
-       (concat "Work that is NOT on the server:\n\n"
-               (mapconcat (lambda (entry)
-                            (format "%s: %s\n%s"
-                                    (abbreviate-file-name (car entry))
-                                    (cdr entry)
-                                    (my/auto-commit--advice (car entry) (cdr entry))))
-                          (nreverse new) "\n\n")
-               "\n\nCheck at any time: C-c v ?   Git output: C-c v l"
-               "\nNot using git on this machine: turn `my/auto-commit-mode' off"
-               "\n(C-c n , , -> Tools -> Git), Apply and Save.")
-       :warning))))
+  "Report every repository in DIRS whose work is not on its server.
+Each repository with a new reason is one FAILED report, kept marked in
+the mode line until read (`my/auto-commit--warn').  A reason that
+clears clears its mark, and is forgotten, so that the next failure is
+shown again."
+  (dolist (dir dirs)
+    (let* ((dir (expand-file-name dir))
+           (reason (my/auto-commit--reported-reason dir))
+           (old (assoc dir my/auto-commit--reported)))
+      (cond
+       ((null reason)
+        (when old
+          (my/auto-commit--clear (list 'auto-commit-pending dir (cdr old))))
+        (setq my/auto-commit--reported (delq old my/auto-commit--reported)))
+       ((equal reason (cdr old)) nil)
+       (t
+        (when old
+          (my/auto-commit--clear (list 'auto-commit-pending dir (cdr old))))
+        (setq my/auto-commit--reported
+              (cons (cons dir reason) (delq old my/auto-commit--reported)))
+        (my/auto-commit--warn
+         (concat (format "Work NOT on the server: %s: %s\n\n"
+                         (abbreviate-file-name dir) reason)
+                 (my/auto-commit--advice dir reason)
+                 "\n\nCheck at any time: C-c v ?   Git output: C-c v l"
+                 "\nNot using git on this machine: turn `my/auto-commit-mode' off"
+                 "\n(C-c n , , -> Tools -> Git), Apply and Save.")
+         (list 'auto-commit-pending dir reason)))))))
 
 ;;;###autoload
 (defun my/auto-commit-status ()
@@ -915,11 +943,9 @@ wants preserved."
               ;; Shown, not swallowed: an unsaved buffer means the
               ;; commit that follows does not hold that work.
               (error
-               (display-warning
-                'auto-commit
+               (my/auto-commit--warn
                 (format "%s could not be saved before the automatic commit: %s"
-                        (buffer-name buffer) (error-message-string err))
-                :warning)))))))))
+                        (buffer-name buffer) (error-message-string err)))))))))))
 
 ;; ============================================================
 ;; IN THE BACKGROUND
@@ -966,16 +992,14 @@ review 2026-10-27)."
       ;; Said first: ending a process runs its sentinel at once, and the
       ;; chain goes on to report what is still only here -- the cause
       ;; is read before its consequence.
-      (display-warning
-       'auto-commit
+      (my/auto-commit--warn
        (format "The automatic commit did not finish in %d s and was ended%s.  The next idle period tries again; C-c v l shows the log."
                my/auto-commit-cycle-limit
                (if running
                    (format " (still running: %s)"
                            (mapconcat (lambda (p) (string-join (process-command p) " "))
                                       running "; "))
-                 ""))
-       :warning)
+                 "")))
       (dolist (process running)
         (ignore-errors (delete-process process))))))
 
@@ -1037,21 +1061,17 @@ server is reported as a warning (`my/auto-commit--report')."
                      (let ((inhibit-message quiet))
                        (message "%s" (string-join results "; "))))
                    (my/auto-commit--report dirs))
-               (error (display-warning
-                       'auto-commit
+               (error (my/auto-commit--warn
                        (format "Reporting the automatic commit failed: %s"
-                               (error-message-string err))
-                       :warning)))
+                               (error-message-string err)))))
              (funcall callback results)))))
     (error
      (setq my/auto-commit--cycle-running nil)
      (when (timerp my/auto-commit--cycle-watchdog)
        (cancel-timer my/auto-commit--cycle-watchdog))
      (setq my/auto-commit--cycle-watchdog nil)
-     (display-warning 'auto-commit
-                      (format "The automatic commit failed: %s"
-                              (error-message-string err))
-                      :warning)
+     (my/auto-commit--warn
+      (format "The automatic commit failed: %s" (error-message-string err)))
      (funcall callback nil))))
 
 ;;;###autoload
@@ -1116,7 +1136,7 @@ rebase.  The next automatic cycle pushes the result."
       (my/auto-commit-repository dir))
     (unless (my/auto-commit--busy-p dir)
       (my/auto-commit--git dir "pull" "--rebase" "--no-autostash"))
-    (setq my/auto-commit--conflicts (delete dir my/auto-commit--conflicts))
+    (my/auto-commit--forget-conflict dir)
     (magit-status-setup-buffer dir)))
 
 ;; ============================================================

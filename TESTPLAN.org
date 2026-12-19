@@ -645,6 +645,23 @@ first: on exit it still writes to the old places.
 - [ ] =M-x my/repo-docs-mode= off: the preview server stops and Export
       has no =r=; on again: =r= back.
 
+** R103. Reports that do not wait, problems marked until read [0/5]
+- [ ] Type in a note while a report opens (a project created with
+      Remote format set to a host that does not exist, C-c n p n): the
+      report opens beside, the typing goes on in the note, nothing is
+      answered; no "Text is read-only" or "o is undefined".
+- [ ] The mode line starts with =MyPKS: 1!= in red; =q= in the report
+      closes the window and the mark stays; a click on the mark, or
+      =C-c n , !=, shows the report again.
+- [ ] Two reports in a row (create two such projects): both in
+      =*MyPKS report*=, newest first, each with its time.
+- [ ] =C-c C-c= in the report: the mark goes; the reports stay, "read"
+      beside the time.  Set Remote format back.
+- [ ] Automatic commits: with the notes server unreachable (or pushing
+      turned off) and a note changed, after the idle cycle a FAILED
+      /Work NOT on the server/ report and the mark; once the server is
+      back and the cycle pushes, the mark goes by itself.
+
 ** R102. Projects pointed at the server [4/4]
 - [X] =C-c n , ,= -> Tools -> Git -> Project repositories -> /Remote
       format/: the address of the server in use, in the form of the

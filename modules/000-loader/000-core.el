@@ -1618,25 +1618,49 @@ FUNCTION takes no arguments; see `my/denote-excluded-directory-functions'."
 ;; Disabled silos inside the root are hidden from Denote.
 (my/denote-exclude-directory-function #'my/silo--disabled-folders)
 
-;; REPORTS THAT WAIT FOR AN ANSWER
-;; ---------------------------------
+;; REPORTS, AND PROBLEMS THAT STAY UNTIL READ
+;; ---------------------------------------------
 ;; A change of the notes folder or of the silos is made expecting a
-;; result.  Whether it happened is said in a window that stays until it
-;; is answered -- not in *Messages*, where the line scrolls away among
-;; start-up messages and the user goes on working in the old folder
-;; believing it is the new one.  Three outcomes, told apart in words and
+;; result, and a failure in the background (a push the server refused,
+;; a pull stopped on a conflict) is easy to miss.  Both are said in one
+;; buffer, *MyPKS report*, not in *Messages* where a line scrolls away
+;; among start-up messages.  Three outcomes, told apart in words and
 ;; colour:
 ;;
 ;;   DONE     what was asked happened
 ;;   REFUSED  a safeguard stopped it on purpose; nothing changed
 ;;   FAILED   something unexpected went wrong; nothing was removed
 ;;
-;; Without a frame to ask in (batch, a daemon with no client frame) the
-;; report goes to *Messages* and stays in its buffer, and the answer is
-;; nil, which every caller treats as "change nothing".
+;; The buffer keeps every report, newest first, each with its time, so
+;; that a second report does not erase the first (`my/report-history').
+;;
+;; A report that only informs is shown without asking anything: the
+;; window opens beside the one being typed in, and the keys go on
+;; going there.  Until 2026-12-19 it waited for `o' in the minibuffer,
+;; and a word typed at that moment answered it -- the report closed
+;; unread, and the rest of the word went into the read-only buffer
+;; ("Text is read-only", "o is undefined").  A report that asks a real
+;; question (CHOICES) still waits for its answer.
+;;
+;; REFUSED and FAILED are problems: the mode line shows "MyPKS: N!"
+;; (`my/report-mode-line', at the front, where it is never cut off)
+;; until they are marked read with C-c C-c in the report buffer, or
+;; until the module that raised one says it is gone
+;; (`my/report-problem-clear').  Closing the window (q) hides the
+;; report, not the mark.  C-c n , !, or a click on the mark, shows the
+;; buffer again.
+;;
+;; Without a frame (batch, a daemon with no client frame) a report goes
+;; to *Messages* as well, and a question's answer is nil, which every
+;; caller treats as "change nothing".
 
 (defconst my/notes-report-buffer "*MyPKS report*"
-  "Buffer holding the last report about the notes folder or the silos.")
+  "Buffer holding the reports: of the notes folder, the silos, git...")
+
+(defcustom my/report-history 50
+  "How many reports *MyPKS report* keeps, newest first."
+  :type 'integer
+  :group 'mypks-silos)
 
 (defface my/notes-report-done '((t :inherit success :weight bold))
   "Heading of a report whose change was made."
@@ -1650,42 +1674,193 @@ FUNCTION takes no arguments; see `my/denote-excluded-directory-functions'."
   "Heading of a report whose change failed unexpectedly."
   :group 'mypks-silos)
 
+(defvar my/report--entries nil
+  "Reports shown, newest first: plists (:key :kind :title :lines :time).")
+
+(defvar my/report--problems nil
+  "Keys of the REFUSED and FAILED reports not yet marked read.")
+
+(defvar my/report--counter 0
+  "Makes the key of a report raised without one.")
+
+(defvar my/report-mode-map
+  (let ((map (make-sparse-keymap)))
+    (define-key map (kbd "C-c C-c") #'my/report-mark-read)
+    map)
+  "Keys of *MyPKS report*: C-c C-c marks the problems read.
+Two keys, so that no letter typed by accident can do it.")
+
+(define-derived-mode my/report-mode special-mode "MyPKS report"
+  "The reports of this configuration, newest first.
+\\<my/report-mode-map>\\[my/report-mark-read] marks the problems read (the mark in the mode
+line goes); \\<special-mode-map>\\[quit-window] closes the window, and the mark stays.")
+
+(defun my/report--label (kind)
+  "Return the word and the face of a report of KIND."
+  (pcase kind
+    ('done (cons "DONE" 'my/notes-report-done))
+    ('refused (cons "REFUSED" 'my/notes-report-refused))
+    (_ (cons "FAILED" 'my/notes-report-failed))))
+
+(defun my/report--render ()
+  "Write `my/report--entries' into the report buffer; return the buffer."
+  (with-current-buffer (get-buffer-create my/notes-report-buffer)
+    (let ((inhibit-read-only t))
+      (unless (derived-mode-p 'my/report-mode) (my/report-mode))
+      (erase-buffer)
+      (insert (if my/report--problems
+                  (propertize
+                   (format "%d problem(s) not read.  C-c C-c: mark them read.  q: close the window.\n"
+                           (length my/report--problems))
+                   'face 'error)
+                "No problem waiting.  q: close the window.\n")
+              "Newest first.\n")
+      (dolist (entry my/report--entries)
+        (pcase-let* ((`(,word . ,face) (my/report--label (plist-get entry :kind)))
+                     (open (member (plist-get entry :key) my/report--problems)))
+          (insert "\n" (make-string 60 ?-) "\n"
+                  (propertize (format "%s  %s" word (plist-get entry :title)) 'face face)
+                  (format "   %s%s\n\n"
+                          (format-time-string "%Y-%m-%d %H:%M" (plist-get entry :time))
+                          (if (and (memq (plist-get entry :kind) '(refused failed))
+                                   (not open))
+                              ", read"
+                            ""))
+                  (string-join (plist-get entry :lines) "\n") "\n")
+          (pcase (plist-get entry :kind)
+            ('refused (insert "\nA safeguard, not an error: nothing was changed.\n"))
+            ('failed (insert "\nNothing was removed.\n")))))
+      (goto-char (point-min)))
+    (current-buffer)))
+
+(defun my/report--add (kind title lines &optional key)
+  "Record a report of KIND with TITLE and LINES; return its key.
+KEY names a problem a module can clear later; by default a new one.
+REFUSED and FAILED become problems; a new report under the KEY of an
+open problem replaces it."
+  (let ((key (or key (list 'report (cl-incf my/report--counter)))))
+    (setq my/report--entries
+          (seq-take (cons (list :key key :kind kind :title title
+                                :lines lines :time (current-time))
+                          my/report--entries)
+                    (max 1 my/report-history)))
+    (when (memq kind '(refused failed))
+      (unless (member key my/report--problems)
+        (push key my/report--problems)))
+    (my/report--render)
+    (force-mode-line-update t)
+    key))
+
+(defun my/report--frame-p ()
+  "Non-nil when there is a frame to show a report in."
+  (not (or noninteractive
+           ;; A daemon whose only frame is the initial, invisible one.
+           (and (daemonp) (eq (selected-frame) terminal-frame)))))
+
+(defun my/report--display ()
+  "Show the report buffer beside the selected window, at its top.
+Not selected: the keys typed go on going where they went."
+  (let ((window (display-buffer (get-buffer my/notes-report-buffer)
+                                '((display-buffer-reuse-window
+                                   display-buffer-pop-up-window
+                                   display-buffer-use-some-window)
+                                  (inhibit-same-window . t)))))
+    (when (window-live-p window)
+      (set-window-point window 1)
+      (set-window-start window 1))
+    window))
+
 (defun my/notes-report (kind title lines &optional choices)
   "Show a report of KIND with TITLE and LINES; return the answer's key.
-KIND is `done', `refused' or `failed'.  CHOICES is a list for
-`read-multiple-choice'; by default one answer, ?o \"ok\".  The report
-stays in `my/notes-report-buffer' after the answer.  Returns nil when
-there is no frame to ask in."
-  (let* ((label (pcase kind ('done "DONE") ('refused "REFUSED") (_ "FAILED")))
-         (face (pcase kind
-                 ('done 'my/notes-report-done)
-                 ('refused 'my/notes-report-refused)
-                 (_ 'my/notes-report-failed)))
-         (choices (or choices '((?o "ok" "Close the report"))))
-         (buffer (get-buffer-create my/notes-report-buffer)))
-    (with-current-buffer buffer
-      (let ((inhibit-read-only t))
-        (erase-buffer)
-        (insert (propertize (format "%s  %s" label title) 'face face) "\n\n"
-                (string-join lines "\n") "\n")
-        (pcase kind
-          ('refused (insert "\nA safeguard, not an error: nothing was changed.\n"))
-          ('failed (insert "\nNothing was removed.  Details above; *Messages* has the rest.\n"))))
-      (special-mode))
-    (if (or noninteractive
-            ;; A daemon whose only frame is the initial, invisible one.
-            (and (daemonp) (eq (selected-frame) terminal-frame)))
-        (progn
-          (message "MyPKS %s: %s -- %s" label title (string-join lines " "))
-          nil)
-      (let ((window (display-buffer buffer '((display-buffer-pop-up-window
-                                              display-buffer-use-some-window)))))
+KIND is `done', `refused' or `failed'.  The report is added to
+`my/notes-report-buffer', newest first.
+
+Without CHOICES the report only informs: its window opens beside the
+selected one, nothing is asked, and ?o is returned at once.  A REFUSED
+or FAILED one stays a problem, marked in the mode line, until it is
+marked read (C-c C-c in the report buffer).
+
+CHOICES is a list for `read-multiple-choice': a real question, which
+waits for its answer; the answer is returned, and the report is not
+left as a problem -- answering it was reading it.
+
+Returns nil when there is no frame to show it in; the report then goes
+to *Messages* too."
+  (let ((key (my/report--add kind title lines)))
+    (cond
+     ((not (my/report--frame-p))
+      (message "MyPKS %s: %s -- %s" (car (my/report--label kind)) title
+               (string-join lines " "))
+      nil)
+     ((null choices)
+      (my/report--display)
+      ?o)
+     (t
+      (setq my/report--problems (delete key my/report--problems))
+      (my/report--render)
+      (force-mode-line-update t)
+      (let ((window (my/report--display)))
         (unwind-protect
             (progn
               (redisplay t)
-              (car (read-multiple-choice (format "%s: %s" label title) choices)))
+              (car (read-multiple-choice
+                    (format "%s: %s" (car (my/report--label kind)) title)
+                    choices)))
           (when (window-live-p window)
-            (quit-restore-window window 'bury)))))))
+            (quit-restore-window window 'bury))))))))
+
+(defun my/report-problem (key kind title lines)
+  "Report a problem under KEY: KIND (`refused' or `failed'), TITLE, LINES.
+For a module that can tell when the problem is gone and then calls
+`my/report-problem-clear' with the same KEY.  A problem still open
+under KEY is not shown again; a new one is shown as `my/notes-report'
+shows a report that only informs."
+  (unless (member key my/report--problems)
+    (my/report--add kind title lines key)
+    (if (my/report--frame-p)
+        (my/report--display)
+      (message "MyPKS %s: %s -- %s" (car (my/report--label kind)) title
+               (string-join lines " ")))))
+
+(defun my/report-problem-clear (key)
+  "The problem under KEY is gone: its mark leaves the mode line."
+  (when (member key my/report--problems)
+    (setq my/report--problems (delete key my/report--problems))
+    (my/report--render)
+    (force-mode-line-update t)))
+
+(defun my/report-mark-read ()
+  "Mark every problem in the report buffer read; the mode-line mark goes."
+  (interactive)
+  (setq my/report--problems nil)
+  (my/report--render)
+  (force-mode-line-update t)
+  (message "Problems marked read; they stay in the report"))
+
+(defun my/report-show ()
+  "Show *MyPKS report*, with every report kept, and select it."
+  (interactive)
+  (pop-to-buffer (my/report--render)))
+
+(defvar my/report-mode-line
+  '(:eval (when my/report--problems
+            (propertize (format " MyPKS: %d! " (length my/report--problems))
+                        'face 'error
+                        'mouse-face 'mode-line-highlight
+                        'help-echo "Problems not read: mouse-1 or C-c n , ! shows them"
+                        'local-map (make-mode-line-mouse-map 'mouse-1 #'my/report-show))))
+  "Mode-line construct: the number of problems not read, when any.")
+(put 'my/report-mode-line 'risky-local-variable t)
+
+;; At the front of the mode line, 101-ui.el's seam for state that must
+;; never be cut off.  Without 101-ui the mode line is Emacs's own, and
+;; the mark goes where every package puts one, `global-mode-string'.
+(with-eval-after-load '101-ui
+  (add-to-list 'my/mode-line-front-segments 'my/report-mode-line))
+(add-hook 'after-init-hook
+          (lambda ()
+            (unless (featurep '101-ui)
+              (add-to-list 'global-mode-string 'my/report-mode-line t))))
 
 (defun my/notes-open-silo-settings ()
   "Open the settings of the notes folder and the silos."

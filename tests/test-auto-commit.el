@@ -228,7 +228,7 @@ it for a Magit that asks for transient 0.13."
       (add-hook 'my/auto-commit-pull-done-hook (lambda (l) (setq lines l)))
       (my/auto-commit--startup-pull)
       (my/ac-test--wait)
-      (should (equal lines '("here: CONFLICT, see *Warnings*")))
+      (should (equal lines '("here: CONFLICT, see *MyPKS report* (C-c n , !)")))
       (should-not (my/auto-commit--busy-p here))
       (should (equal (with-temp-buffer
                        (insert-file-contents (expand-file-name "a.org" here))
@@ -846,6 +846,65 @@ automatic commits off, for a machine that does not use git."
         (my/auto-commit--report (list here)))
       (should (string-search "changes not committed" text))
       (should (string-search "my/auto-commit-mode" text)))))
+
+;; ============================================================
+;; PROBLEMS IN THE REPORT OF 000-core.el
+;; ============================================================
+
+(defmacro my/ac-test--problems (&rest body)
+  "Run BODY with stand-ins for 000-core.el's problem reports.
+`raised' holds (KEY TITLE LINES) of every problem raised, newest first;
+`cleared' the keys cleared."
+  (declare (indent 0))
+  `(let ((raised nil) (cleared nil))
+     (cl-letf (((symbol-function 'my/report-problem)
+                (lambda (key _kind title lines) (push (list key title lines) raised)))
+               ((symbol-function 'my/report-problem-clear)
+                (lambda (key) (push key cleared))))
+       ,@body)))
+
+(ert-deftest my/ac-test-pending-work-is-a-problem-until-it-clears ()
+  "Work not on the server is a problem under a key of its repository and
+reason; when the reason clears, so does the problem, and a new failure
+raises it again."
+  (my/ac-test--with-repos
+    (my/ac-test--problems
+      (my/ac-test--write (expand-file-name "o.org" here) "o\n")
+      (my/auto-commit--report (list here))
+      (should (= (length raised) 1))
+      (pcase-let ((`(,key ,title ,lines) (car raised)))
+        (should (equal key (list 'auto-commit-pending (expand-file-name here)
+                                 "changes not committed")))
+        (should (string-match-p "\\`Work NOT on the server: .*changes not committed" title))
+        (should (seq-some (lambda (l) (string-search "my/auto-commit-mode" l)) lines)))
+      ;; Same reason again: nothing new.
+      (my/auto-commit--report (list here))
+      (should (= (length raised) 1))
+      ;; Committed and pushed: the problem is cleared.
+      (my/ac-test--git here "add" "-A")
+      (my/ac-test--git here "commit" "-qm" "o")
+      (my/ac-test--git here "push" "-q")
+      (my/auto-commit--report (list here))
+      (should (equal cleared (list (caar raised)))))))
+
+(ert-deftest my/ac-test-conflict-is-a-problem-until-pulled ()
+  "A pull stopped on a conflict is a problem; a later clean pull (or the
+resolve command) clears it."
+  (my/ac-test--with-repos
+    (my/ac-test--problems
+      (my/auto-commit--warn-conflict here)
+      (my/auto-commit--warn-conflict here)
+      (should (= (length raised) 1))
+      (should (equal (car (car raised)) (list 'auto-commit-conflict here)))
+      (my/auto-commit--forget-conflict here)
+      (should (equal cleared (list (list 'auto-commit-conflict here))))
+      (should-not (member here my/auto-commit--conflicts)))))
+
+(ert-deftest my/ac-test-warn-without-reports-falls-back ()
+  "Where 000-core.el's reports are absent, a problem is a warning."
+  (let ((texts (my/ac-test--warnings
+                (lambda () (my/auto-commit--warn "Title\n\nline")))))
+    (should (equal texts '("Title\n\nline")))))
 
 ;; ============================================================
 ;; NO GIT IDENTITY
