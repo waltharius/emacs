@@ -2205,10 +2205,14 @@ modules end up redefining each other's helpers (see the
 :END:
 
 Rename, retag, move between silos, and delete notes; bring the texts of
-links up to date with the titles of the notes they open.
+links up to date with the titles of the notes they open; see how long
+the note is and how much it grew in this sitting.
 Module: =modules/200-foundation/212-transient.el=; the column /Link
 titles/ (=t=, =p=, =T=) comes from =334-link-titles.el= and is gone when
-that module is turned off ([[#link-titles][Link titles]]).
+that module is turned off ([[#link-titles][Link titles]]); the column
+/Length/ (=w= words and pages, =W= growth counted from now) comes from
+=645-standard-pages.el= and is gone when that module is turned off
+([[#standard-pages][Prose count]]).
 
 *** r — Rename file
 :PROPERTIES:
@@ -8326,6 +8330,7 @@ module's loading together.
 | =my/cite-preview-mode=    | =450-cite-preview.el=    | the citation under point in the echo area, in every Org buffer (ElDoc) |
 | =my/glossary-mode=        | =451-glossary.el=        | =C-c i=, Find → =p=; off also closes a shown entry |
 | =my/link-titles-mode=     | =334-link-titles.el=     | Document → the column Link titles (=t=, =p=, =T=) |
+| =my/standard-pages-mode=  | =645-standard-pages.el=  | the prose count and its growth in the mode line (off: every word, no growth), Document → the column Length (=w=, =W=) |
 | =my/file-type-labels-mode= | =646-file-type-labels.el= | the file type (ORG, PDF ...) after the date in Denote's note prompts |
 | =my/zotero-annotations-mode= | =417d-zotero-annotations.el= | =C-c x a=, the zotero: link type |
 | =my/window-tabs-mode=     | =103-window-tabs.el=     | the tab line in every window but side windows, =C-c u l=, View → =l= |
@@ -8516,7 +8521,7 @@ Optional (56):
 | =442-obsidian-import= | Import notes written in Obsidian | -- |
 | =443-drill= | Spaced repetition with org-drill | -- |
 | =644-image-display= | Hide inline images while writing | -- |
-| =645-standard-pages= | Standard pages of prose | -- |
+| =645-standard-pages= | Prose count: words, growth while writing, standard pages | -- |
 | =746-blog= | Publish selected notes as Hugo sites | -- |
 | =747-repo-docs= | Documentation of git repositories as one Hugo site | -- |
 | =148-settings-tools= | Favourite and recently changed settings | -- |
@@ -8955,61 +8960,112 @@ replaced folders) when no longer wanted.
 
 Function: =my/packages-list-backups= | Module: =modules/100-emacs/149-packages.el=
 
-* Standard Pages
+* Prose Count: Words, Growth, Standard Pages
 :PROPERTIES:
 :CUSTOM_ID: standard-pages
 :END:
 
-How long the text is, in *standard pages* — the Polish publishing and
-translation unit of *1800 characters including spaces* (=strona
-znormalizowana=). Shown in the mode line beside the word count, so the
-figure a commission or a requirement is written in is on screen while
-writing rather than worked out afterwards.
+How much text a note holds, counted as a reader of the exported
+document would count it, and how much of it was written in the present
+sitting.  The mode line shows the words of the prose and their growth
+since the note's session began:
+
+: 2340 +412
+
+The growth is *net*: deleted words are subtracted, so it is what is left
+at the end of the sitting, not how much was typed.  It is not shown
+while the count has not moved; a session that ends shorter than it
+began shows a minus.
 
 Module: =modules/600-look-modifications/645-standard-pages.el= | mode line owned by
-=modules/100-emacs/101-ui.el=
+=modules/100-emacs/101-ui.el= | Tests: =tests/test-standard-pages.el=
 
-=my/standard-page-characters= holds the divisor; some literary contracts
-use 1600, which is one setting away.
+** When a session begins
+
+The first time the note is counted in this Emacs -- the first time it is
+shown in a window.  Each buffer keeps its own starting count, so two
+notes open side by side have two sessions and nothing is started by
+hand for another file.  =C-c n d W= counts from the present length
+instead, for a second sitting without closing the note.
+
+The starting count is kept in the buffer, not on disk: killing the
+buffer or restarting Emacs begins a new session.  A revert (a change on
+disk, auto-revert) and a re-run of the major mode keep it.
+
+** Why words and not pages in the mode line
+
+How many pages a text fills depends on the font, line spacing and
+margins of the export, none of which the note knows.  Until 2026-12-19
+the mode line also showed standard pages, which read as printed pages
+looked about twice too many (600 words: 3 standard pages, 1.5 pages of
+PDF).  Words mean the same in every format.
 
 ** What counts as prose
 
 Only what ends up in the exported document. Skipped:
 
-- =#+keyword:= lines, which includes =#+begin_= and =#+end_= directives
+- =#+keyword:= lines, =#+title:= included, and the =#+begin_= and
+  =#+end_= directives
 - property and =LOGBOOK= drawers, opener to =:END:=
 - Org comment lines (=#=)
 - Markdown code fences and YAML front matter
+- empty lines: a paragraph break is not text
 
 Kept: paragraphs, headline text without its stars, table rows, and the
 *body* of a quote or source block. Block contents are exported and read
 as text; only the two directives around them are machinery.
 
-** The approximation
+Inside a line, markup counts as the export shows it:
+
+| Written                          | Counted as                        |
+|----------------------------------+-----------------------------------|
+| =[[target][description]]=        | the description                   |
+| =[[target]]=                     | one word                          |
+| =[cite:@key ...]=                | one word                          |
+| =[fn:name]=                      | nothing (a superscript number)    |
+| =[fn::text]=, =[fn:name:text]=   | the text                          |
+| =[text](address)= (Markdown)     | the text                          |
+
+Until 2026-12-19 a Denote link counted with its target: three words and
+over forty characters where the reader sees one word.
+
+** Region and narrowing
+
+With a region active, the mode line counts the region, in brackets and
+without growth: =[412]=.  In a narrowed buffer the count is of the
+visible part, the growth of the whole note -- a part of the note cannot
+have a session of its own.
+
+The mode line is redrawn after every keystroke, so the counts are
+cached against =buffer-chars-modified-tick=, which changes exactly when
+the text does; a few spans are kept per state of the text, so the
+visible part and the whole note do not evict each other.
+
+** Standard pages, in the report
+
+=C-c n d w= (=my/standard-pages-report=) prints the words, the prose
+characters and the *standard pages* -- the Polish publishing and
+translation unit of *1800 characters including spaces* (=strona
+znormalizowana=), about 250 Polish words -- and, for the whole buffer,
+the growth in the session.  =my/standard-page-characters= holds the
+divisor; some literary contracts use 1600.
 
 Each counted line contributes its trimmed length plus one character for
 the line break, which is the space that break becomes once the paragraph
 is exported. A note written with hard line breaks therefore counts a
 fraction of a percent differently from the same text soft-wrapped. No
 counter reading Org source can match what a publisher counts in the
-exported file; this one answers "roughly how long is this" while typing.
+exported file; this one answers "roughly how long is this".
 
-** Region, and the cost of asking
+** Switch
 
-With a region active, the word count *and* the page count describe the
-region, and both are shown in brackets: =[412 0.3p]=. One of each would
-be a reading trap. Without a region, both describe the buffer: =3124
-2.1p=.
+=my/standard-pages-mode= (=C-c n , m=).  On: the prose count and the
+growth in the mode line, the column /Length/ in the Document menu
+(=C-c n d w=, =W=).  Off: the mode line counts every word of the buffer
+(=count-words=), without growth; the column is gone and the commands
+remain for =M-x=.
 
-The mode line is redrawn after every keystroke, so the count is cached
-against =buffer-chars-modified-tick=, which changes exactly when the
-text does. The region bounds are part of the cache key, so a region and
-the whole buffer do not evict each other.
-
-=M-x my/standard-pages-report= prints the exact figures: prose
-characters, words, pages, and the divisor in use.
-
-Function: =my/standard-pages-report= | Module: =modules/600-look-modifications/645-standard-pages.el=
+Function: =my/standard-pages-report=, =my/standard-pages-session-restart=, =my/standard-pages-words=, =my/standard-pages-session-growth= | Module: =modules/600-look-modifications/645-standard-pages.el= | Tests: =tests/test-standard-pages.el=
 
 * Capital Letter at Sentence Start
 :PROPERTIES:
@@ -12088,5 +12144,4 @@ here is the switch; the reason is for the reader.
 | =my/notes-delete-old-root=              | deletes a whole notes folder; kept out of menus on purpose, and disabled until allowed |
 | =my/notes-normalize-front-matter-gap=   | one-off migration of old notes                                       |
 | =my/org-image-recompress-attachments=   | batch maintenance of all attachments                                 |
-| =my/standard-pages-report=              | details of the count the mode line already shows                     |
 | =my/writing-clear-char-cache=           | needed only after changing =my/writing-count-with-pandoc=            |

@@ -184,11 +184,12 @@
    ;; governed by `org-startup-with-inline-images' and Org's own
    ;; C-c C-x C-v alone.
    "644-image-display"        ; Images on/off (C-c u i)
-   ;; Optional: standard-page counter beside the word count.
-   ;; 101-ui.el asks for it through `fboundp', so without this file the
-   ;; mode line shows the word count alone, which is what it showed
-   ;; before the module existed.
-   "645-standard-pages"       ; Standard pages (M-x report)
+   ;; Optional: the words of the prose and their growth in the session,
+   ;; in the mode line; standard pages in the report.  101-ui.el asks
+   ;; for it through `featurep', so without this file the mode line
+   ;; counts every word of the buffer, without growth.  Loaded after
+   ;; 212-transient.el, whose Document menu it adds a column to.
+   "645-standard-pages"       ; Prose count (C-c n d w, W)
    ;; Optional: the type of each file (ORG, MD, PDF ...) after the date
    ;; in Denote's prompts for a note.  Without it the prompts show
    ;; Denote's own lines; nothing else refers to it.

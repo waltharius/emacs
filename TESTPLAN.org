@@ -645,6 +645,25 @@ first: on exit it still writes to the old places.
 - [ ] =M-x my/repo-docs-mode= off: the preview server stops and Export
       has no =r=; on again: =r= back.
 
+** R100. Words and their growth in the mode line [0/6]
+- [ ] Open a note with front matter, a drawer and a few Denote links:
+      the mode line shows one number, smaller than =M-x count-words=
+      (no title, keywords, drawer or link targets); no =+=.
+- [ ] Write two sentences: =+N= appears after the number and grows;
+      delete a paragraph: it falls by the words deleted, below zero if
+      more was deleted than written (=-N=).
+- [ ] Open a second note beside it: its own count, without =+=; back in
+      the first, its =+N= is as it was.
+- [ ] =C-c n d=: a column Length with =w= Words and pages (message:
+      words, prose characters, standard pages, "this session +N
+      words") and =W= Growth from now (the =+N= disappears, the next
+      word shows =+1=).
+- [ ] Select a paragraph: =[N]=, no growth; =C-x n s= on a heading: the
+      count is of the heading, the growth still of the whole note.
+- [ ] =C-c n , m=, the module off: the mode line counts every word
+      (front matter too), no =+=, no Length column; on again: both
+      back, the growth since the session began.
+
 ** R99. File types in the note prompts [0/3]
 - [ ] =C-c n f f=, type =pqc=: in docu the note shows =ORG=, its PDF
       =PDF= in the warning colour, both after the date; the titles in
@@ -1585,9 +1604,9 @@ pandoc and vault of this machine.
 - [X] =C-c n v T= link tooltips on hover.
 - [X] Line numbers relative; fill column 95 in notes.
 
-** B3. Mode line and tabs [6/6]
-- [X] Word count and standard pages in text buffers; region count with
-      an active region.
+** B3. Mode line and tabs [5/6]
+- [ ] Word count (prose only) and its growth in the session in text
+      buffers; region count with an active region (R100).
 - [X] =!DEL= only while deletion questions are off.
 - [X] Pinned buffer (=C-c d k=) shows its pin.
 - [X] Journal commands land in the Journal tab; new notes in new tabs;

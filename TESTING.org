@@ -143,7 +143,9 @@ text), 18-zotero-transient (it inserts formatted references; merged into
 
 Marked on 2026-10-24: 503b-fonts, 509-theme, 510-visual-fill,
 511-org-appearance, 313-centered-writing, 323-fixed-tabs, 630-link-tooltips,
-534-appearance, 644-image-display, 645-standard-pages.
+534-appearance, 644-image-display, 645-standard-pages.  Unmarked on
+2026-12-19: 645-standard-pages, once it counted the growth of a note
+in a session -- a figure relied on, with tests/test-standard-pages.el.
 
 * Which module a test tests
 Every test file starts with a header naming the modules whose

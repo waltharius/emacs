@@ -913,26 +913,41 @@ active theme through a light/dark toggle.  The previous literal
   :group 'mode-line-faces
   :group 'mypks-interface)
 
+;; Called only after `featurep' has shown 645-standard-pages loaded;
+;; declared for the byte compiler, which does not follow that guard.
+(declare-function my/standard-pages-active-p "645-standard-pages" ())
+(declare-function my/standard-pages-words "645-standard-pages" (beg end))
+(declare-function my/standard-pages-growth-string "645-standard-pages" ())
+
 (defun my/word-count-modeline ()
-  "Display word count, and standard pages when available, in the mode line.
+  "Display the word count, and the session's growth when available.
 
 Describes the ACTIVE REGION when there is one, and says so by putting
-the figures in brackets; otherwise the whole buffer.  Both numbers
-always describe the same span, since one of each would be a reading
-trap rather than two measurements.
+the count in brackets, without growth; otherwise the visible buffer,
+followed by the growth of the whole note since its writing session
+began, as in \"2340 +412\".
 
-The page figure comes from `my/standard-pages-string'
-(645-standard-pages.el) and is simply absent when that module is not
-loaded -- this file owns the mode line and must not depend on what
-contributes to it."
+Both figures come from 645-standard-pages.el, which counts the words
+of the prose only (no front matter, drawers or link targets), when
+`my/standard-pages-active-p' says it counts in this buffer.  Without
+that module, or with it switched off, the count is `count-words' over
+everything and there is no growth -- this file owns the mode line and
+must not depend on what contributes to it."
   (when (derived-mode-p 'org-mode 'text-mode)
     (let* ((region (use-region-p))
            (beg (if region (region-beginning) (point-min)))
            (end (if region (region-end) (point-max)))
-           (words (count-words beg end))
-           (pages (and (fboundp 'my/standard-pages-string)
-                       (my/standard-pages-string beg end))))
-      (propertize (format (if region "[%d%s] " "%d%s ") words (or pages ""))
+           ;; (WORDS . GROWTH-TEXT).  The module is tested in the
+           ;; condition itself, where the pre-commit check of the module
+           ;; contract sees the guard.
+           (counts (if (and (featurep '645-standard-pages)
+                            (my/standard-pages-active-p))
+                       (cons (my/standard-pages-words beg end)
+                             (if region "" (my/standard-pages-growth-string)))
+                     (cons (count-words beg end) ""))))
+      (propertize (if region
+                      (format "[%d] " (car counts))
+                    (format "%d%s " (car counts) (cdr counts)))
                   'face 'my/modeline-word-count))))
 
 ;; ============================================================
@@ -954,14 +969,14 @@ contributes to it."
 ;; lighter, and in an Org buffer in a split window that is past the
 ;; edge: a state indicator placed there is truncated exactly when it
 ;; matters.  `my/mode-line-front-segments' is the second seam, at the
-;; front of the line -- right after the word and page count, which comes
-;; first in text buffers -- for the few indicators that must always be
+;; front of the line -- right after the word count, which comes first
+;; in text buffers -- for the few indicators that must always be
 ;; visible.  Same contract: a module adds a construct to the list and
 ;; never touches the format itself.
 
 (defvar my/mode-line-front-segments nil
   "Mode-line constructs shown at the front of the mode line.
-They follow the word and page count, which comes first in text buffers.
+They follow the word count, which comes first in text buffers.
 Modules add a symbol whose value is a mode-line construct; an empty
 list renders nothing.  Reserved for state that must not be truncated,
 since everything here pushes the rest of the line to the right.")
