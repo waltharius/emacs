@@ -777,63 +777,86 @@ test file keeps it."
      (when (timerp my/auto-commit--idle-timer)
        (cancel-timer my/auto-commit--idle-timer))))
 
-(ert-deftest my/ac-test-switch-off-takes-everything-back ()
-  "Off: no idle timer, no start-up pull, no exit commit or question, no
-advice on quitting.  On again: each of them once.  The question about an
-open commit message stays either way: it protects a commit made by hand."
+(ert-deftest my/ac-test-switch-off-keeps-the-local-part ()
+  "Off is the server part only: the idle timer, the start-up hooks, the
+exit commit and its question, the advice on quitting all stay; switched
+back and forth, each is there once."
   (my/ac-test--with-switch
-    (my/auto-commit-mode 1)
+    (my/auto-commit--arm-timer)
     (should (seq-every-p (lambda (item) (= (cdr item) 1)) (my/ac-test--switch-items)))
     (my/auto-commit-mode -1)
-    (should (seq-every-p (lambda (item) (= (cdr item) 0)) (my/ac-test--switch-items)))
-    (should-not my/auto-commit--idle-timer)
-    (should (advice-member-p #'my/auto-commit--message-before-quit
-                             'save-buffers-kill-emacs))
+    (my/auto-commit--arm-timer)
+    (should (seq-every-p (lambda (item) (= (cdr item) 1)) (my/ac-test--switch-items)))
+    (should (timerp my/auto-commit--idle-timer))
     (my/auto-commit-mode 1)
     (my/auto-commit-mode 1)
     (should (seq-every-p (lambda (item) (= (cdr item) 1)) (my/ac-test--switch-items)))))
 
-(ert-deftest my/ac-test-switch-off-idle-timer-stays-off ()
-  "A change of `my/auto-commit-idle-seconds' with the switch off starts
-no timer; nor does an idle period that fires all the same start a cycle."
+(ert-deftest my/ac-test-switch-off-idle-period-still-commits ()
+  "With the switch off an idle period still starts a cycle."
   (my/ac-test--with-switch
     (my/auto-commit-mode -1)
-    (my/auto-commit--arm-timer)
-    (should-not my/auto-commit--idle-timer)
     (let ((started nil))
       (cl-letf (((symbol-function 'my/auto-commit--cycle)
                  (lambda (&rest _) (setq started t))))
         (my/auto-commit--on-idle))
-      (should-not started))))
+      (should started))))
 
 (ert-deftest my/ac-test-switch-off-forgets-what-was-reported ()
-  "Turned off, what was already reported is forgotten, so that turning
-it on again reports the pending work afresh."
+  "Switched, what was already reported is forgotten, so that the pending
+work is reported afresh."
   (my/ac-test--with-switch
     (let ((my/auto-commit--reported (list (cons "/tmp/x/" "commits not pushed"))))
       (my/auto-commit-mode -1)
       (should-not my/auto-commit--reported))))
 
 (ert-deftest my/ac-test-switch-off-status-says-so ()
-  "C-c v ? says first that the automatic commits are off; the
-repositories follow, still answered."
+  "C-c v ? says first that the server part is off; the repositories
+follow, still answered."
   (my/ac-test--with-repos
     (my/ac-test--with-switch
       (my/auto-commit-mode -1)
       (let ((lines (my/auto-commit-status)))
-        (should (string-prefix-p "Automatic commits are off" (car lines)))
+        (should (string-prefix-p "Server part off" (car lines)))
         (should (string-suffix-p ": on the server" (cadr lines))))
       (my/auto-commit-mode 1)
-      (should-not (string-prefix-p "Automatic commits are off"
+      (should-not (string-prefix-p "Server part off"
                                    (car (my/auto-commit-status)))))))
 
-(ert-deftest my/ac-test-switch-off-commit-on-request-still-works ()
-  "With the switch off, C-c v a still commits and pushes when asked."
+(ert-deftest my/ac-test-switch-off-commits-without-pull-or-push ()
+  "Off: a cycle commits, and neither pulls what the other machine pushed
+nor pushes; nothing is reported about commits not on the server.  On
+again: the next cycle pulls and pushes."
   (my/ac-test--with-repos
     (my/ac-test--with-switch
       (my/auto-commit-mode -1)
+      (my/ac-test--other-machine-commits there "b.org" "from there\n")
       (my/ac-test--write (expand-file-name "n.org" here) "n\n")
-      (should (equal (my/ac-test--cycle) '("here: committed, pushed"))))))
+      (should (equal (my/ac-test--cycle) '("here: committed")))
+      (should-not (file-exists-p (expand-file-name "b.org" here)))
+      (should (my/auto-commit--unpushed-p here))
+      (should (null (my/ac-test--warnings
+                     (lambda () (my/auto-commit--report (list here))))))
+      (my/auto-commit-mode 1)
+      (should (equal (my/ac-test--cycle) '("here: pulled, pushed")))
+      (should (file-exists-p (expand-file-name "b.org" here))))))
+
+(ert-deftest my/ac-test-switch-off-no-push ()
+  "Off, with nothing new on the server: committed, not pushed."
+  (my/ac-test--with-repos
+    (my/ac-test--with-switch
+      (my/auto-commit-mode -1)
+      (my/ac-test--write (expand-file-name "p.org" here) "p\n")
+      (should (equal (my/ac-test--cycle) '("here: committed")))
+      (should (my/auto-commit--unpushed-p here)))))
+
+(ert-deftest my/ac-test-switch-off-no-startup-pull ()
+  "Off: the start-up pull does not start."
+  (my/ac-test--with-repos
+    (my/ac-test--with-switch
+      (my/auto-commit-mode -1)
+      (my/auto-commit--startup-pull)
+      (should-not my/auto-commit--startup-pull-running))))
 
 (ert-deftest my/ac-test-report-names-the-switch ()
   "The warning about work not on the server says how to turn the
@@ -1036,6 +1059,114 @@ recorded as shown while they were not reported."
     (should (= (length (my/ac-test--warnings
                         (lambda () (my/auto-commit--report (list here)))))
                1))))
+
+;; ============================================================
+;; A LOCAL REPOSITORY, ALWAYS
+;; ============================================================
+
+(defmacro my/ac-test--local (&rest body)
+  "Run BODY with a temporary `base' folder and its folders as the only
+local sources (`folders', a list to set).  Reports recorded:
+`raised' (problems), `cleared', `done' (TITLE LINES of DONE reports)."
+  (declare (indent 0))
+  `(let* ((base (file-name-as-directory (make-temp-file "mypks-local-" t)))
+          (folders nil)
+          (done nil)
+          (my/auto-commit-local-sources (list (lambda () folders)))
+          (process-environment (append '("GIT_AUTHOR_NAME=Test" "GIT_COMMITTER_NAME=Test"
+                                         "GIT_AUTHOR_EMAIL=test@example.invalid"
+                                         "GIT_COMMITTER_EMAIL=test@example.invalid")
+                                       process-environment))
+          (inhibit-message t))
+     (unwind-protect
+         (my/ac-test--problems
+           (cl-letf (((symbol-function 'my/notes-report)
+                      (lambda (_kind title lines &rest _) (push (list title lines) done))))
+             ,@body))
+       (delete-directory base t))))
+
+(defun my/ac-test--folder (base name &optional text)
+  "Make folder NAME in BASE with a file in it; return the folder."
+  (let ((dir (file-name-as-directory (expand-file-name name base))))
+    (make-directory dir t)
+    (my/ac-test--write (expand-file-name "note.org" dir) (or text "text\n"))
+    dir))
+
+(ert-deftest my/ac-test-ensure-makes-repository-once ()
+  "A folder that is no repository becomes one, with a first commit of
+what it holds and one DONE report; the next start changes nothing."
+  (my/ac-test--local
+    (let ((notes (my/ac-test--folder base "notes")))
+      (setq folders (list notes))
+      (should (equal (my/auto-commit-ensure-repositories) (list (cons notes 'made))))
+      (should (file-directory-p (expand-file-name ".git" notes)))
+      (should (equal (car (my/auto-commit--query notes "ls-files")) "note.org"))
+      (should (string-prefix-p "Start the local history of notes"
+                               (car (my/auto-commit--query notes "log" "--format=%s"))))
+      (should (= (length done) 1))
+      (should (equal (car (car done)) "Local history started"))
+      (should (null (my/auto-commit-ensure-repositories)))
+      (should (= (length done) 1)))))
+
+(ert-deftest my/ac-test-ensure-leaves-repositories-and-their-folders ()
+  "A repository, a folder inside one, and a folder that does not exist
+are left alone."
+  (my/ac-test--local
+    (let* ((outer (my/ac-test--folder base "outer"))
+           (inner (my/ac-test--folder outer "settings")))
+      (my/ac-test--git outer "init" "-q")
+      (setq folders (list outer inner (expand-file-name "missing/" base)))
+      (should (null (my/auto-commit-ensure-repositories)))
+      (should-not (file-exists-p (expand-file-name ".git" inner))))))
+
+(ert-deftest my/ac-test-ensure-refuses-in-syncthing-without-stignore ()
+  "Inside a Syncthing folder whose .stignore does not leave .git out:
+no repository, a REFUSED problem naming the line; once the line is in
+.stignore (or in a file it includes), the repository is made and the
+problem cleared."
+  (my/ac-test--local
+    (let* ((sync (my/ac-test--folder base "Sync"))
+           (notes (my/ac-test--folder sync "notes")))
+      (make-directory (expand-file-name ".stfolder" sync))
+      (setq folders (list notes))
+      (should (equal (my/auto-commit-ensure-repositories) (list (cons notes 'syncthing))))
+      (should-not (file-exists-p (expand-file-name ".git" notes)))
+      (pcase-let ((`(,key ,title ,lines) (car raised)))
+        (should (equal key (list 'auto-commit-syncthing notes)))
+        (should (string-match-p "Syncthing" title))
+        (should (member "    (?d).git" lines)))
+      ;; A pattern that does not cover .git is not enough.
+      (my/ac-test--write (expand-file-name ".stignore" sync) "*.tmp\n!.git\n// .git\n")
+      (should (equal (cdar (my/auto-commit-ensure-repositories)) 'syncthing))
+      ;; Through an included file.
+      (my/ac-test--write (expand-file-name ".stignore" sync) "*.tmp\n#include .stglobal\n")
+      (my/ac-test--write (expand-file-name ".stglobal" sync) "(?d)/.git/\n")
+      (should (equal (my/auto-commit-ensure-repositories) (list (cons notes 'made))))
+      (should (member (list 'auto-commit-syncthing notes) cleared)))))
+
+(ert-deftest my/ac-test-stignore-patterns ()
+  "The patterns that leave .git out, and some that do not."
+  (dolist (line '(".git" "/.git" "**/.git" ".git/" "(?d).git" "(?i)(?d)/.git/"))
+    (should (my/auto-commit--stignore-excludes-git-p (list line))))
+  (dolist (line '("!.git" "// .git" ".gitignore" "*.git" "notes/.git"))
+    (should-not (my/auto-commit--stignore-excludes-git-p (list line)))))
+
+(ert-deftest my/ac-test-ensure-without-git ()
+  "No git on the path: nothing made, one FAILED problem naming the
+folders."
+  (my/ac-test--local
+    (let ((notes (my/ac-test--folder base "notes")))
+      (setq folders (list notes))
+      (cl-letf (((symbol-function 'executable-find) (lambda (&rest _) nil)))
+        (should (equal (my/auto-commit-ensure-repositories) (list (cons notes 'no-git)))))
+      (should-not (file-exists-p (expand-file-name ".git" notes)))
+      (should (equal (car (car raised)) '(auto-commit no-git))))))
+
+(ert-deftest my/ac-test-ensure-runs-before-the-start-up-pull ()
+  "At start-up the repositories are made before the pull starts."
+  (let ((ensure (seq-position after-init-hook #'my/auto-commit-ensure-repositories))
+        (pull (seq-position after-init-hook #'my/auto-commit--startup-pull)))
+    (should (and ensure pull (< ensure pull)))))
 
 (provide 'test-auto-commit)
 ;;; test-auto-commit.el ends here

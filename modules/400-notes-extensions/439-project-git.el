@@ -805,7 +805,15 @@ For `find-file-hook'."
 ;; written.  A writing project committed only while a feature is on
 ;; would stop being backed up without anyone deciding so.
 (with-eval-after-load '207-git
-  (add-hook 'my/auto-commit-repository-sources #'my/project-git-repositories t))
+  (add-hook 'my/auto-commit-repository-sources #'my/project-git-repositories t)
+  ;; Every project folder is a repository: one that is not (made where
+  ;; git was missing, or before) is made one at start-up by 207-git.el
+  ;; (A LOCAL REPOSITORY, ALWAYS).
+  (add-hook 'my/auto-commit-local-sources #'my/project-git--project-directories t))
+
+(defun my/project-git--project-directories ()
+  "Return every project directory, a repository or not."
+  (delq nil (mapcar #'my/project-git--directory (my/project-git--slugs))))
 
 ;; ============================================================
 ;; MENU

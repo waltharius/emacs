@@ -4592,11 +4592,16 @@ edits. Set =my/auto-commit-config-enabled= to =t= to include it anyway.
 :CUSTOM_ID: auto-commit-switch
 :END:
 
-Everything below that runs by itself -- the idle cycle, the start-up
-pull, the exit commit and its question, the warnings about work not on
-the server -- is started by one switch, =my/auto-commit-mode=, on by
-default (since 2026-11-18a).  For a machine that does not use git, or
-whose repositories are committed by hand:
+*The local part has no switch* (since 2026-12-19): the notes, the
+settings folder and every writing project are git repositories
+([[#auto-commit-local][A local repository, always]]), committed after
+every idle period and on exit.  A note deleted or overwritten by
+mistake is in the history, with no server involved.
+
+=my/auto-commit-mode=, on by default, is the *server part*: the
+start-up pull, pulling and pushing in every cycle, the question at exit
+about work not on the server, and the reports of commits not pushed.
+For a machine without a server:
 
 | Where                                        | Effect                                       |
 |----------------------------------------------+----------------------------------------------|
@@ -4604,27 +4609,54 @@ whose repositories are committed by hand:
 | =M-x customize-option RET my/auto-commit-mode= | the same                                   |
 | =M-x my/auto-commit-mode=                    | off or on for this session only              |
 
-Off, nothing is committed, pulled or pushed without being asked, and
-nothing is reported; quitting asks "Save file ...?" about a note as
-about any other file, since nothing commits it afterwards.  What stays:
-Magit and every =C-c v= command, =C-c v a= included, which commits and
-pushes when pressed; =C-c v ?= says first that the automatic commits
-are off.  The question before quitting with a commit message still open
-(=C-c v c=, Magit) stays too: it protects a commit made by hand.
-Turned on again, the next idle period commits; the start-up pull
-follows at the next start.
+Off: commits stay on this machine; nothing is pulled or pushed, also by
+=C-c v a=, and nothing is reported or asked about commits not on the
+server.  =C-c v ?= says first that the server part is off.  Turned on
+again, the next cycle pulls and pushes; the start-up pull follows at the
+next start.
 
-A folder that is no git repository needs no switch: it is skipped
-whether the switch is on or off.  The switch matters where a folder
-/is/ a repository but nobody wants it committed automatically -- a
-writing project gets one at creation (=428-writing-projects.el=), and on
-a machine where git has no user name and e-mail address set, commits
-there usually fail and are reported at every start.
+Until 2026-12-19 the switch turned the commits off as well.  A machine
+that had it off is told so once, at the next start (a DONE report,
+remembered in this machine's =var/auto-commit-local-announced=).
 
 Not a module switch in the sense of [[#module-switch][A module's switch]]: 207-git stays a
-core module and keeps Magit and its keys; =my/auto-commit-mode= turns
-off its automatic part only, so it is not its =MyPKS-Switch= and
-=C-c n , m= lists the module as core.
+core module and keeps Magit and its keys, so =my/auto-commit-mode= is
+not its =MyPKS-Switch= and =C-c n , m= lists the module as core.
+
+** A local repository, always
+:PROPERTIES:
+:CUSTOM_ID: auto-commit-local
+:END:
+
+At start-up, before the pull, every folder this configuration writes
+the user's work into is made a git repository when it is not one, with
+a first commit of what it holds (=my/auto-commit-ensure-repositories=):
+
+| Folder                                   | Added by                | Committed after that        |
+|------------------------------------------+-------------------------+-----------------------------|
+| the notes (=my-notes-dir=)                 | 207-git.el              | every idle period, on exit  |
+| the settings folder                      | 000-core.el             | every idle period, on exit  |
+| every writing project                    | 439-project-git.el      | every idle period, on exit  |
+| this configuration (=~/.emacs.d=)          | 207-git.el              | only by hand (=C-c v C=): a change there has a reason worth writing down |
+
+What was made is one DONE report.  Left alone:
+
+- a folder that is a repository already, or inside one (the settings
+  folder inside the notes);
+- a folder inside a *Syncthing* folder whose =.stignore= does not leave
+  =.git= out: Syncthing copying a =.git= between machines corrupts it.
+  A REFUSED report names the line to add, =(?d).git=, to the
+  =.stignore= of the Syncthing folder -- on every machine sharing it,
+  since Syncthing does not copy =.stignore= itself (an =#include=d file
+  counts too).  The next start makes the repository;
+- everything, when git is not installed: one FAILED report naming the
+  folders.
+
+No switch turns this off: a local history costs nothing and keeps what
+a slip of the keyboard deletes.  A server is a separate choice
+([[#auto-commit-switch][On and off]]).
+
+Function: =my/auto-commit-ensure-repositories=, =my/auto-commit-syncthing-unsafe=, =my/auto-commit-local-sources= | Module: =modules/200-foundation/207-git.el=
 
 Function: =my/auto-commit-mode= | Module: =modules/200-foundation/207-git.el=
 

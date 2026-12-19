@@ -1160,13 +1160,10 @@ definition an option ("Moimi słowami").
 * Writing projects
 ** Next: projects synchronised between machines (plan of 2026-12-19)
 Agreed with the owner; delivered in steps, each with tests:
-1. A local git repository always, for the notes, this configuration,
-   the settings folder and every project, with no switch to turn it
-   off; never inside a Syncthing folder whose =.stignore= does not
-   leave =.git= out.  (The report part -- one buffer of reports,
-   problems marked in the mode line until read with C-c C-c or gone --
-   done in 2026-12-19f; the other modules' =display-warning=s, of
-   spelling, menus, the UI, the blog and others, are still warnings.)
+1. Done in 2026-12-19f (reports, problems marked until read) and
+   2026-12-19g (a local repository always; the switch is the server
+   part).  Left: the other modules' =display-warning=s -- spelling,
+   menus, the UI, the blog and others -- are still warnings.
 2. 207-git: the role of every repository, a view of all of them under
    =C-c n ,= (folder, role, remote, push/pull, state), and a commit-only
    mode (no push, no pull) per repository.

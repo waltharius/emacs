@@ -479,6 +479,17 @@ other folder."
       (my/project-git-init "essay" t)
       (should (equal (my/project-git-repositories) (list repo))))))
 
+(ert-deftest my/pg-test-every-project-is-a-local-source ()
+  "Every project folder is given to 207-git.el to be made a repository,
+also one that is not a repository yet; folders without a hub are not."
+  (my/pg-test--with-projects
+    (let ((repo (my/pg-test--project projects "essay"))
+          (plain (my/pg-test--project projects "plain")))
+      (make-directory (expand-file-name "not-a-project" projects))
+      (my/project-git-init "essay" t)
+      (should (equal (sort (my/project-git--project-directories) #'string<)
+                     (sort (list repo plain) #'string<))))))
+
 (ert-deftest my/pg-test-only-this-module-changes-remotes ()
   "SAFETY.org 3.1: no other module runs git remote with add, set-url,
 remove or rename.  A search of the code for those words next to

@@ -645,6 +645,27 @@ first: on exit it still writes to the old places.
 - [ ] =M-x my/repo-docs-mode= off: the preview server stops and Export
       has no =r=; on again: =r= back.
 
+** R104. A local repository always; the switch is the server part [0/5]
+- [ ] Start Emacs as usual: no report about repositories (the notes,
+      the settings folder and the projects are repositories already).
+- [ ] A project folder made by hand without git (=mkdir
+      ~/projects/test-plain=, a hub =test-plain.org= in it): at the next
+      start a DONE /Local history started/ naming it; =git -C
+      ~/projects/test-plain log= shows "Start the local history of
+      test-plain".  Remove the folder afterwards (trash).
+- [ ] The same inside a Syncthing folder whose =.stignore= lacks =.git=
+      (a test folder with an empty =.stfolder=, set as a project folder
+      or notes folder of a test instance): a REFUSED report with the
+      line =(?d).git=, no =.git= made; the line added, the next start
+      makes it and the mark goes.
+- [ ] C-c n , , -> Tools -> Git: =my/auto-commit-mode= off, Apply (not
+      Save).  Change a note, wait 5 minutes: committed (=C-x g=, =l l=),
+      not pushed; =C-c v ?= begins "Server part off"; quitting asks
+      nothing about the server.  Turned on again: the next cycle pushes.
+- [ ] With the switch saved off on a test machine, the next start shows
+      once /The notes are now committed on this machine, with no
+      server/; the start after that, nothing.
+
 ** R103. Reports that do not wait, problems marked until read [0/5]
 - [ ] Type in a note while a report opens (a project created with
       Remote format set to a host that does not exist, C-c n p n): the

@@ -19,12 +19,16 @@
 ;; (see "IN THE BACKGROUND"); only the exit commit waits for git.  A conflict is never resolved automatically: the pull is
 ;; undone, nothing is pushed, and a warning says how to resolve it.
 ;;
-;; All of it -- the idle timer, the start-up pull, the exit commit and
-;; its question -- is started by one switch, `my/auto-commit-mode' (see
-;; "ON AND OFF"), on by default.  A machine that does not use git turns
-;; it off in its settings (C-c n , , -> Tools -> Git) and hears nothing
-;; more of it.  Magit and the C-c v commands stay either way: they run
-;; only when asked.
+;; The commits are local and always on: the notes, the settings folder
+;; and every writing project are git repositories, made at start-up
+;; when they are not (see "A LOCAL REPOSITORY, ALWAYS"), and committed
+;; after each idle period and on exit.  A note deleted by mistake is
+;; then in the history, with no server involved.  The server part --
+;; the start-up pull, pulling and pushing in each cycle, the question
+;; at exit about work not on the server -- is what the switch
+;; `my/auto-commit-mode' (see "ON AND OFF", on by default) turns off,
+;; on a machine without a server.  Magit and the C-c v commands stay
+;; either way: they run only when asked.
 ;;
 ;; Docs: ~/.emacs.d/function_helper.org::#auto-commit
 
@@ -150,8 +154,10 @@ all of them, and switching back to the original folder left it off."
   :group 'my/git)
 
 (defun my/auto-commit--push-p (dir)
-  "Return non-nil when commits in DIR are to be pushed."
-  (and my/auto-commit-push
+  "Return non-nil when commits in DIR are to be pushed.
+Never with the server part off (`my/auto-commit-mode')."
+  (and (bound-and-true-p my/auto-commit-mode)
+       my/auto-commit-push
        (not (member (file-name-as-directory (expand-file-name dir))
                     (mapcar (lambda (d) (file-name-as-directory (expand-file-name d)))
                             my/auto-commit-no-push-directories)))))
@@ -168,6 +174,11 @@ pushed, which is exactly what happened in time when the machines are
 used one after the other."
   :type 'boolean
   :group 'my/git)
+
+(defun my/auto-commit--pull-p ()
+  "Return non-nil when the cycles and the start-up pull from the server.
+`my/auto-commit-pull', with the server part on (`my/auto-commit-mode')."
+  (and (bound-and-true-p my/auto-commit-mode) my/auto-commit-pull))
 
 (defcustom my/auto-commit-idle-seconds 300
   "Seconds of idleness before an automatic commit and push.
@@ -673,13 +684,21 @@ cannot read is reported with git's own message
   "Non-nil when REASON means only that commits are not on the server yet."
   (member reason (list "commits not pushed" my/auto-commit--push-off-reason)))
 
+(defun my/auto-commit--unpushed-quiet-p ()
+  "Non-nil when commits not on the server are not to be reported.
+`my/auto-commit-warn-unpushed' off, or the server part off
+\(`my/auto-commit-mode'): then commits staying here is the plan."
+  (or (not my/auto-commit-warn-unpushed)
+      (not (bound-and-true-p my/auto-commit-mode))))
+
 (defun my/auto-commit--reported-reason (dir)
   "Return why DIR's work is not on its server, as far as it is reported.
-`my/auto-commit-pending', less the reasons `my/auto-commit-warn-unpushed'
-turned off.  An error asking is the reason itself."
+`my/auto-commit-pending', less the reasons of commits not pushed when
+those are not reported (`my/auto-commit--unpushed-quiet-p').  An error
+asking is the reason itself."
   (let ((reason (condition-case err (my/auto-commit-pending dir)
                   (error (error-message-string err)))))
-    (unless (and (not my/auto-commit-warn-unpushed)
+    (unless (and (my/auto-commit--unpushed-quiet-p)
                  (my/auto-commit--unpushed-reason-p reason))
       reason)))
 
@@ -754,8 +773,8 @@ shown again."
                          (abbreviate-file-name dir) reason)
                  (my/auto-commit--advice dir reason)
                  "\n\nCheck at any time: C-c v ?   Git output: C-c v l"
-                 "\nNot using git on this machine: turn `my/auto-commit-mode' off"
-                 "\n(C-c n , , -> Tools -> Git), Apply and Save.")
+                 "\nNo server for this machine: turn `my/auto-commit-mode' off"
+                 "\n(C-c n , , -> Tools -> Git), Apply and Save; commits stay local.")
          (list 'auto-commit-pending dir reason)))))))
 
 ;;;###autoload
@@ -767,7 +786,7 @@ shown again."
                 ;; by itself, and a list of pending work would otherwise
                 ;; read as a cycle that keeps failing.
                 (unless my/auto-commit-mode
-                  (list "Automatic commits are off (my/auto-commit-mode); C-c v a still commits on request"))
+                  (list "Server part off (my/auto-commit-mode): commits stay on this machine, nothing is pulled or pushed"))
                 (mapcar (lambda (dir)
                           (format "%s: %s" (abbreviate-file-name dir)
                                   (or (ignore-errors (my/auto-commit-pending dir))
@@ -846,7 +865,7 @@ CALLBACK is always called, exactly once."
            (pull-step ()
              ;; Pull before pushing: a push on top of an old state is
              ;; rejected, and a rejected push is easy to miss.
-             (if (not my/auto-commit-pull)
+             (if (not (my/auto-commit--pull-p))
                  (push-step)
                (let ((before (my/auto-commit--head dir)))
                  (my/auto-commit--pull-async
@@ -1248,7 +1267,7 @@ the chain always reaches `my/auto-commit--startup-pull-finish'."
 (defun my/auto-commit--startup-pull ()
   "Start pulling every auto-committed repository in the background.
 From `after-init-hook', when every module has added its repositories."
-  (when (and my/auto-commit-pull (not my/auto-commit--startup-pull-running))
+  (when (and (my/auto-commit--pull-p) (not my/auto-commit--startup-pull-running))
     (setq my/auto-commit--startup-pull-running (current-time))
     (setq my/auto-commit--startup-pull-watchdog
           (run-at-time my/auto-commit-startup-pull-wait nil
@@ -1257,7 +1276,7 @@ From `after-init-hook', when every module has added its repositories."
     (my/auto-commit--startup-pull-next
      (mapcar #'expand-file-name (my/auto-commit-directories)) nil)))
 
-;; On `after-init-hook' through `my/auto-commit-mode' (ON AND OFF).
+;; On `after-init-hook', installed at load (ON AND OFF).
 
 (defvar my/auto-commit--idle-timer nil
   "Repeating idle timer running `my/auto-commit-all'.")
@@ -1266,20 +1285,18 @@ From `after-init-hook', when every module has added its repositories."
   "Commit and push in the background, quietly, after a period of idleness.
 Skipped while the start-up pull or another cycle runs; the next idle
 period catches up.  Failures are shown as warnings, not swallowed."
-  (unless (or (not my/auto-commit-mode)
-              (my/auto-commit--busy-in-background-p))
+  (unless (my/auto-commit--busy-in-background-p)
     (my/auto-commit--cycle #'ignore t)))
 
 (defun my/auto-commit--arm-timer ()
-  "Start the idle timer, replacing a running one; with the switch off, stop it.
-Called by `my/auto-commit-mode' and whenever `my/auto-commit-idle-seconds'
-changes."
+  "Start the idle timer, replacing a running one.
+Called at load and whenever `my/auto-commit-idle-seconds' changes.
+Always: the local commits do not depend on `my/auto-commit-mode'."
   (when (timerp my/auto-commit--idle-timer)
     (cancel-timer my/auto-commit--idle-timer))
   (setq my/auto-commit--idle-timer
-        (and (bound-and-true-p my/auto-commit-mode)
-             (run-with-idle-timer my/auto-commit-idle-seconds t
-                                  #'my/auto-commit--on-idle))))
+        (run-with-idle-timer my/auto-commit-idle-seconds t
+                             #'my/auto-commit--on-idle)))
 
 ;; THE WAY OUT: ONE COMMIT, TWO ENTRANCES.  Until 2026-10-19 the exit
 ;; commit was wired three ways -- `kill-emacs-hook', the last frame in
@@ -1316,7 +1333,7 @@ in `kill-emacs-query-functions', BEFORE `confirm-kill-emacs' asks
 and the real quit later committed nothing (outside review 2026-10-27)."
   (setq my/auto-commit-done nil))
 
-;; Added by `my/auto-commit-mode' as the first advice on quitting
+;; Installed at load (ON AND OFF) as the first advice on quitting
 ;; (depth -100), so that it runs before the others.
 
 (defun my/auto-commit--uncommitted-p ()
@@ -1344,7 +1361,7 @@ descriptions of `my/auto-commit-all'."
 (define-obsolete-function-alias 'my/auto-commit-all-once
   #'my/auto-commit-exit-commit "2026-10-19")
 
-;; On `kill-emacs-hook' through `my/auto-commit-mode'.
+;; On `kill-emacs-hook', installed at load (ON AND OFF).
 
 (defun my/auto-commit--save-before-quit (&rest _)
   "Save the buffers of auto-committed repositories before quitting asks.
@@ -1355,9 +1372,8 @@ it anyway.  No git here; the commit follows in
       (my/auto-commit--save-buffers)
     (error (message "Saving before quitting: %s" (error-message-string err)))))
 
-;; Added by `my/auto-commit-mode'.  With the switch off, quitting asks
-;; "Save file ...?" about a note as about any other file: nothing
-;; commits it afterwards.
+;; Installed at load (ON AND OFF): the exit commit that follows runs
+;; whatever the switch says.
 
 ;; A commit message still open when quitting: git waits for it, so Emacs
 ;; asks about "active processes" and "other clients" (the message
@@ -1376,12 +1392,9 @@ it anyway.  No git here; the commit follows in
       (pop-to-buffer (car open))
       (user-error "Not quitting: finish the commit with C-c C-c or cancel it with C-c C-k, then quit"))))
 
-;; Outside the switch: it protects a commit written by hand (C-c v c,
-;; Magit), which exists with automatic commits off as well.  Depth -50:
+;; It protects a commit written by hand (C-c v c, Magit).  Depth -50:
 ;; after `my/auto-commit--new-quit' (-100) and before
-;; `my/auto-commit--save-before-quit' (0), the order these had when all
-;; three were added at load -- the switch, turned on again later, would
-;; otherwise put the saving first.
+;; `my/auto-commit--save-before-quit' (0).
 (advice-add 'save-buffers-kill-emacs :before #'my/auto-commit--message-before-quit
             '((depth . -50)))
 
@@ -1389,8 +1402,7 @@ it anyway.  No git here; the commit follows in
   "In a daemon, start a background cycle when FRAME is the last client frame.
 Emacs keeps running, so this is not the exit commit: the real exit
 later commits again."
-  (when (and my/auto-commit-mode
-             (daemonp)
+  (when (and (daemonp)
              (frame-parameter frame 'client)
              (not (seq-some (lambda (other)
                               (and (not (eq other frame))
@@ -1399,7 +1411,7 @@ later commits again."
              (not (my/auto-commit--busy-in-background-p)))
     (my/auto-commit--cycle #'ignore t)))
 
-;; On `delete-frame-functions' through `my/auto-commit-mode'.
+;; On `delete-frame-functions', installed at load (ON AND OFF).
 
 ;; The last word before quitting.  `kill-emacs-query-functions' run
 ;; after the buffers have been saved, so the cycle commits what the save
@@ -1424,7 +1436,7 @@ question is turned on (`my/auto-commit-confirm-exit')."
                                    ;; `my/auto-commit-warn-unpushed'
                                    ;; off, are commits not pushed yet.
                                    (and reason
-                                        (or my/auto-commit-warn-unpushed
+                                        (or (not (my/auto-commit--unpushed-quiet-p))
                                             (not (my/auto-commit--unpushed-reason-p reason)))
                                         (not (and (equal reason my/auto-commit--push-off-reason)
                                                   my/auto-commit-push))
@@ -1442,36 +1454,254 @@ question is turned on (`my/auto-commit-confirm-exit')."
             (progn (setq my/auto-commit-done nil) nil))))))
 
 ;; ============================================================
+;; A LOCAL REPOSITORY, ALWAYS
+;; ============================================================
+;; Every folder this configuration writes the user's work into is a git
+;; repository: the notes, the settings folder, every writing project,
+;; and this configuration's own folder.  Without a server too: the
+;; history alone brings back a note deleted, or a paragraph overwritten,
+;; between two idle periods and the next.  A folder that is none is
+;; made one at start-up, with a first commit of what is in it, and
+;; reported once (DONE).  Decided by the owner on 2026-12-19, with no
+;; switch to turn it off; until then a folder that was no repository was
+;; skipped.
+;;
+;; Which folders: `my/auto-commit-local-sources', to which modules add
+;; theirs, as to `my/auto-commit-repository-sources'.  This
+;; configuration's folder is made a repository only: its automatic
+;; commits stay off (`my/auto-commit-config-enabled'), since a change
+;; there has a reason worth writing down.
+;;
+;; Left alone:
+;;   - a folder inside a repository already (the settings folder inside
+;;     the notes), and a repository of any kind;
+;;   - a folder inside a Syncthing folder whose .stignore does not leave
+;;     .git out: Syncthing replicating .git between machines corrupts it.
+;;     A REFUSED report names the line to add.  .stignore is not
+;;     synchronised by Syncthing, so it goes into the file on every
+;;     machine sharing the folder; the next start makes the repository.
+;;   - everything, when git is not installed: one FAILED report.
+
+(defun my/auto-commit--config-directory ()
+  "Return this configuration's folder, made a repository but not committed."
+  (list (expand-file-name user-emacs-directory)))
+
+(defvar my/auto-commit-local-sources
+  (list #'my/auto-commit--notes-directory #'my/auto-commit--config-directory)
+  "Functions returning folders that must be git repositories.
+`my/auto-commit-ensure-repositories' makes each one that is not.
+000-core.el adds the settings folder, 439-project-git.el every writing
+project.  A variable for modules, as `my/auto-commit-repository-sources'.")
+
+(defun my/auto-commit--stignore-lines (root)
+  "Return the lines of ROOT's .stignore, with those of the files it includes.
+`#include FILE' names a file relative to ROOT, read once, one level."
+  (let ((read (lambda (file)
+                (when (file-readable-p file)
+                  (with-temp-buffer
+                    (insert-file-contents file)
+                    (split-string (buffer-string) "\n" t "[ \t\r]+"))))))
+    (seq-mapcat (lambda (line)
+                  (if (string-match "\\`#include[ \t]+\\(.+\\)\\'" line)
+                      (funcall read (expand-file-name (match-string 1 line) root))
+                    (list line)))
+                (funcall read (expand-file-name ".stignore" root)))))
+
+(defun my/auto-commit--stignore-excludes-git-p (lines)
+  "Non-nil when one of the .stignore LINES leaves every .git folder out.
+Syncthing's patterns: `.git', `/.git' at the top only (then a folder
+below the top is not covered, but the repositories made here sit at a
+folder's own top or are reported), `**/.git', with or without a
+trailing `/', after the prefixes `(?d)' and `(?i)'.  A negated line
+\(`!') includes, and a comment (`//') says nothing."
+  (seq-some (lambda (line)
+              (let ((pattern line))
+                (while (string-match "\\`(\\?[di])" pattern)
+                  (setq pattern (substring pattern (match-end 0))))
+                (and (not (string-prefix-p "!" pattern))
+                     (not (string-prefix-p "//" pattern))
+                     (member (string-trim-right
+                              (replace-regexp-in-string "\\`\\(?:\\*\\*/\\|/\\)" "" pattern)
+                              "/+")
+                             '(".git")))))
+            lines))
+
+(defun my/auto-commit-syncthing-unsafe (dir)
+  "Return the Syncthing folder holding DIR when its .stignore lets .git through.
+Nil when DIR is in no Syncthing folder (none of its parents holds
+.stfolder), or its .stignore leaves .git out."
+  (let ((root (locate-dominating-file dir ".stfolder")))
+    (when (and root
+               (not (my/auto-commit--stignore-excludes-git-p
+                     (my/auto-commit--stignore-lines root))))
+      (file-name-as-directory (expand-file-name root)))))
+
+(defun my/auto-commit--make-repository (dir)
+  "Make DIR a git repository with one commit of everything in it.
+Return nil when it was made and committed, or the lines of what failed.
+A repository whose first commit failed (no git identity, say) stays:
+the reports of pending work say why, and the next cycle commits."
+  (let* ((name (file-name-nondirectory (directory-file-name dir)))
+         (steps `(("init" "--quiet" "--initial-branch=main")
+                  ("add" "-A")
+                  ("commit" "--quiet" "-m"
+                   ,(format "Start the local history of %s" name)))))
+    (catch 'failed
+      (dolist (args steps)
+        (let ((result (apply #'my/auto-commit--query-status dir args)))
+          (my/auto-commit--log dir args (string-join (cdr result) "\n") (car result))
+          (unless (eq 0 (car result))
+            (throw 'failed
+                   (list (format "git %s failed in %s (C-c v l shows why)."
+                                 (car args) (abbreviate-file-name dir)))))))
+      nil)))
+
+(defun my/auto-commit-ensure-repositories ()
+  "Make every folder of `my/auto-commit-local-sources' a git repository.
+Return an alist (FOLDER . OUTCOME): `made', `failed', `syncthing'
+\(refused), or `no-git'.  Folders that are repositories, or inside one,
+or do not exist, are not in it.  What was made is one DONE report;
+what was refused or failed is a problem until read or gone."
+  (let* ((dirs (delete-dups
+                (mapcar (lambda (d) (file-name-as-directory (expand-file-name d)))
+                        (seq-mapcat (lambda (fn) (ignore-errors (funcall fn)))
+                                    my/auto-commit-local-sources))))
+         (dirs (seq-filter (lambda (d)
+                             (and (file-directory-p d)
+                                  (not (locate-dominating-file d ".git"))))
+                           dirs))
+         outcomes made)
+    (cond
+     ((null dirs) nil)
+     ((not (executable-find "git"))
+      (my/auto-commit--warn
+       (concat "git is not installed: no local history of the notes\n\n"
+               "These folders are not git repositories, and none can be made:\n"
+               (mapconcat (lambda (d) (concat "  " (abbreviate-file-name d))) dirs "\n")
+               "\n\nInstall git (on NixOS in the system configuration) and start"
+               "\nEmacs again; the repositories are made then.")
+       '(auto-commit no-git))
+      (dolist (dir dirs) (push (cons dir 'no-git) outcomes)))
+     (t
+      (my/auto-commit--clear '(auto-commit no-git))
+      (dolist (dir dirs)
+        (let ((root (my/auto-commit-syncthing-unsafe dir)))
+          (cond
+           (root
+            (push (cons dir 'syncthing) outcomes)
+            (if (fboundp 'my/report-problem)
+                (my/report-problem
+                 (list 'auto-commit-syncthing dir) 'refused
+                 (format "No local history made for %s: Syncthing would copy its .git"
+                         (abbreviate-file-name dir))
+                 (list (format "%s is inside the Syncthing folder %s,"
+                               (abbreviate-file-name dir) (abbreviate-file-name root))
+                       "whose .stignore does not leave .git out.  Syncthing copying a"
+                       ".git between machines corrupts it, so no repository was made."
+                       ""
+                       (format "Add this line to %s.stignore on every machine" (abbreviate-file-name root))
+                       "sharing the folder (Syncthing does not copy .stignore itself):"
+                       ""
+                       "    (?d).git"
+                       ""
+                       "The next start of Emacs makes the repository."))
+              (display-warning 'auto-commit
+                               (format "%s: Syncthing folder %s does not leave .git out; no repository made"
+                                       dir root)
+                               :warning)))
+           (t
+            (my/auto-commit--clear (list 'auto-commit-syncthing dir))
+            (let ((failure (my/auto-commit--make-repository dir)))
+              (if failure
+                  (progn
+                    (push (cons dir 'failed) outcomes)
+                    (my/auto-commit--warn
+                     (string-join (cons (format "Local history of %s not started"
+                                                (abbreviate-file-name dir))
+                                        (cons "" failure))
+                                  "\n")))
+                (push (cons dir 'made) outcomes)
+                (push dir made)))))))))
+    (when made
+      (let ((lines (append
+                    (mapcar (lambda (d) (concat "  " (abbreviate-file-name d)))
+                            (nreverse made))
+                    (list ""
+                          "Each is now a git repository with a first commit of what it"
+                          "holds; from here on it is committed after every idle period"
+                          "and on exit.  A note deleted or overwritten by mistake can be"
+                          "brought back from the history (Magit: C-x g, then l l)."
+                          "Nothing is sent anywhere: a server is a separate choice"
+                          "(C-c n , , -> Tools -> Git)."))))
+        (if (fboundp 'my/notes-report)
+            (my/notes-report 'done "Local history started" lines)
+          (message "Local history started: %s" (string-join lines " ")))))
+    (nreverse outcomes)))
+
+(defun my/auto-commit--announce-local ()
+  "Tell a machine with the server part off, once, that it now commits locally.
+Until 2026-12-19 `my/auto-commit-mode' off stopped the commits too.
+Remembered in this machine's state (`my/var-file'), so it is said once."
+  (when (and (not (bound-and-true-p my/auto-commit-mode))
+             (fboundp 'my/var-file))
+    (let ((file (my/var-file "auto-commit-local-announced")))
+      (unless (file-exists-p file)
+        (when (fboundp 'my/notes-report)
+          (my/notes-report
+           'done "The notes are now committed on this machine, with no server"
+           (list "`my/auto-commit-mode' is off here.  It used to stop the automatic"
+                 "commits; now it stops only pulling and pushing.  The notes, the"
+                 "settings and the projects are committed locally after every idle"
+                 "period and on exit, so a note deleted by mistake can be brought"
+                 "back from the history (Magit: C-x g, then l l)."
+                 ""
+                 "Nothing is sent anywhere.  To use a server: turn the switch on"
+                 "(C-c n , , -> Tools -> Git).")))
+        (make-directory (file-name-directory file) t)
+        (with-temp-file file
+          (insert (format-time-string "%Y-%m-%d\n")))))))
+
+;; ============================================================
 ;; ON AND OFF
 ;; ============================================================
-;; The switch of the automatic part (module contract, rule 12): what
-;; runs by itself is started here and taken back here.  Magit, the
-;; C-c v keys and `my/auto-commit--message-before-quit' are not part of
-;; it -- they act only when asked, or protect a commit written by hand.
+;; The local part runs always: the idle timer, the exit commit and the
+;; saving before quitting are installed at load, and the folders are
+;; made repositories at start-up (`my/auto-commit-ensure-repositories').
+;; A local history costs nothing and keeps a note deleted by mistake;
+;; the owner decided on 2026-12-19 that it has no switch.
+;;
+;; The switch, `my/auto-commit-mode', is the server part: the start-up
+;; pull, pulling and pushing in each cycle (`my/auto-commit--pull-p',
+;; `my/auto-commit--push-p'), the question at exit about work not on
+;; the server, and the reports of commits not pushed.  Until 2026-12-19
+;; it turned the commits off as well; a machine with it off is told
+;; once (`my/auto-commit--announce-local').
 ;;
 ;; Not named `my/git-mode' and not declared as the module's
-;; MyPKS-Switch: 207-git stays a core module, Magit included, and the
-;; switch covers only the automatic commits.  A MyPKS-Switch is the
-;; switch of a whole module, and the weekly switch test would rightly
-;; find the C-c v keys still bound with it off.
-;;
-;; Off, nothing is committed, pulled or pushed without being asked, and
-;; nothing about the repositories is reported.  What is already in
-;; them stays; turning it on again resumes at the next idle period (the
-;; start-up pull follows at the next start).
+;; MyPKS-Switch: 207-git stays a core module, Magit included.
+
+(add-hook 'after-init-hook #'my/auto-commit-ensure-repositories -95)
+(add-hook 'after-init-hook #'my/auto-commit--startup-pull -90)
+(add-hook 'after-init-hook #'my/auto-commit--announce-local)
+(add-hook 'kill-emacs-hook #'my/auto-commit-exit-commit)
+(add-hook 'kill-emacs-query-functions #'my/auto-commit--confirm-exit)
+(add-hook 'delete-frame-functions #'my/auto-commit--on-last-client-frame)
+(advice-add 'save-buffers-kill-emacs :before #'my/auto-commit--new-quit
+            '((depth . -100)))
+(advice-add 'save-buffers-kill-emacs :before #'my/auto-commit--save-before-quit)
 
 (define-minor-mode my/auto-commit-mode
-  "Automatic commits, pulls and pushes of the notes and other repositories.
+  "The server part of the automatic commits: pull and push.
 
-On (the default): a commit and push after `my/auto-commit-idle-seconds'
-of idleness, a pull at start-up, a last commit when Emacs quits with the
-question about work not on the server (`my/auto-commit-confirm-exit'),
-and a warning when a repository's work stops reaching its server.
+On (the default): a pull from the server at start-up and in every
+cycle, a push after each commit, the question at exit when work is not
+on the server, and a report when a repository's commits stop reaching
+it.
 
-Off: none of that.  For a machine that does not use git, or that keeps
-its notes in a repository by hand.  C-c v a (`my/auto-commit-now'), C-c v
-? and Magit still work when asked.  A folder that is no git repository
-needs no switch: it is skipped either way.
+Off: commits stay on this machine.  The local part does not depend on
+this switch: the folders are git repositories and are committed after
+each idle period and on exit, either way.  For a machine without a
+server.  C-c v ? and Magit work either way.
 
 Customize saves the position in this machine's settings
 \(C-c n , , -> Tools -> Git, or M-x customize-option RET
@@ -1480,30 +1710,11 @@ session only."
   :global t
   :init-value t
   :group 'my/git
-  (if my/auto-commit-mode
-      (progn
-        (add-hook 'after-init-hook #'my/auto-commit--startup-pull -90)
-        (add-hook 'kill-emacs-hook #'my/auto-commit-exit-commit)
-        (add-hook 'kill-emacs-query-functions #'my/auto-commit--confirm-exit)
-        (add-hook 'delete-frame-functions #'my/auto-commit--on-last-client-frame)
-        (advice-add 'save-buffers-kill-emacs :before #'my/auto-commit--new-quit
-                    '((depth . -100)))
-        (advice-add 'save-buffers-kill-emacs :before #'my/auto-commit--save-before-quit))
-    (remove-hook 'after-init-hook #'my/auto-commit--startup-pull)
-    (remove-hook 'kill-emacs-hook #'my/auto-commit-exit-commit)
-    (remove-hook 'kill-emacs-query-functions #'my/auto-commit--confirm-exit)
-    (remove-hook 'delete-frame-functions #'my/auto-commit--on-last-client-frame)
-    (advice-remove 'save-buffers-kill-emacs #'my/auto-commit--new-quit)
-    (advice-remove 'save-buffers-kill-emacs #'my/auto-commit--save-before-quit)
-    ;; Forgotten, so that turning it on again reports what is pending
-    ;; afresh instead of taking it for already shown.
-    (setq my/auto-commit--reported nil))
-  (my/auto-commit--arm-timer))
+  ;; Forgotten, so that a change of the switch reports what is pending
+  ;; afresh instead of taking it for already shown.
+  (setq my/auto-commit--reported nil))
 
-;; The saved position, applied once the module has loaded: Customize
-;; has set the variable from custom.el already, and this call runs the
-;; body accordingly.
-(my/auto-commit-mode (if my/auto-commit-mode 1 -1))
+(my/auto-commit--arm-timer)
 
 ;; ============================================================
 ;; MANUAL COMMIT FUNCTIONS

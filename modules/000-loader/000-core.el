@@ -715,6 +715,10 @@ A report is (KIND TITLE LINES [CHOICES [THEN]]): the first four go to
 
 (with-eval-after-load '207-git
   (add-hook 'my/auto-commit-repository-sources
+            #'my/settings--repository-directories t)
+  ;; And made one at start-up when it is not, unless it is inside the
+  ;; notes repository (207-git.el, A LOCAL REPOSITORY, ALWAYS).
+  (add-hook 'my/auto-commit-local-sources
             #'my/settings--repository-directories t))
 
 ;; ============================================================
