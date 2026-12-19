@@ -161,22 +161,35 @@ cleared by the switch."
                          (list b a))))
       (mapc #'kill-buffer (list a b)))))
 
+;; The per-tab filter needs `tab-line-tabs-window-buffers-filter-function',
+;; new in Emacs 31.  On an older Emacs these tests check what the
+;; documentation promises there -- nothing installed, every buffer in the
+;; tab line -- instead of skipping: a skip fails the strict run of the
+;; CI on Emacs 29 and 30.
+
 (ert-deftest my/wt-test-filter-installed ()
-  "Emacs 31: the filter is part of Emacs's filter option, and goes with the switch."
-  (skip-unless (boundp 'tab-line-tabs-window-buffers-filter-function))
-  (should (advice-function-member-p #'my/window-tabs--filter
-                                    tab-line-tabs-window-buffers-filter-function))
-  (unwind-protect
-      (progn
-        (my/window-tabs-mode -1)
-        (should-not (advice-function-member-p
-                     #'my/window-tabs--filter
-                     tab-line-tabs-window-buffers-filter-function)))
-    (my/window-tabs-mode 1)))
+  "Emacs 31: the filter is part of Emacs's filter option, and goes with
+the switch.  Older: the switch works and installs nothing."
+  (if (not (boundp 'tab-line-tabs-window-buffers-filter-function))
+      (unwind-protect
+          (progn
+            (my/window-tabs-mode -1)
+            (my/window-tabs-mode 1)
+            (should-not (boundp 'tab-line-tabs-window-buffers-filter-function)))
+        (my/window-tabs-mode 1))
+    (should (advice-function-member-p #'my/window-tabs--filter
+                                      tab-line-tabs-window-buffers-filter-function))
+    (unwind-protect
+        (progn
+          (my/window-tabs-mode -1)
+          (should-not (advice-function-member-p
+                       #'my/window-tabs--filter
+                       tab-line-tabs-window-buffers-filter-function)))
+      (my/window-tabs-mode 1))))
 
 (ert-deftest my/wt-test-filter-drives-tab-line ()
-  "Emacs 31: in Journal the tab line of a window lists only journal notes."
-  (skip-unless (boundp 'tab-line-tabs-window-buffers-filter-function))
+  "Emacs 31: in Journal the tab line of a window lists only journal
+notes.  Older: the option has no effect, every buffer is listed."
   (let ((journal (my/wt-test--file-buffer "20261214T080000--dzien__journal.org"))
         (note (my/wt-test--file-buffer "20261214T090000--notatka__pks.org"))
         (day2 (my/wt-test--file-buffer "20261213T080000--dzien__journal.org")))
@@ -188,7 +201,9 @@ cleared by the switch."
           (let ((tabs (funcall tab-line-tabs-function)))
             (should (memq journal tabs))
             (should (memq day2 tabs))
-            (should-not (memq note tabs))))
+            (if (boundp 'tab-line-tabs-window-buffers-filter-function)
+                (should-not (memq note tabs))
+              (should (memq note tabs)))))
       (mapc #'kill-buffer (list journal note day2)))))
 
 ;; ------------------------------------------------------------

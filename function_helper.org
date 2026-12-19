@@ -195,7 +195,7 @@ The Capture column (=i c m=) is inserted by =306-capture.el= since
 module the menu has no Capture column.
 
 =g= (Glossary, add / look up) comes from =451-glossary.el=, appended
-after =L=, a key of =212-transient.el= itself; it goes when that module
+after =L=, which =212-transient.el= binds itself; it goes when that module
 is turned off ([[#glossary][g — Glossary]]).  It was =p= in the Find
 menu until 2026-12-14g: the command adds terms and senses as much as it
 looks them up.  A new sense of a term: =C-u= inside the menu,
