@@ -153,10 +153,28 @@ all of them, and switching back to the original folder left it off."
   :type '(repeat directory)
   :group 'my/git)
 
+(defvar my/auto-commit-local-only-functions nil
+  "Functions of a directory: non-nil when it is committed only.
+Such a repository is neither pulled nor pushed, whatever its remotes,
+and commits not on its server are not reported.  For a module that
+decides this per repository -- 439-project-git.el for writing projects
+kept on this machine.  The whole machine is committed only with
+`my/auto-commit-mode' off.")
+
+(defun my/auto-commit--local-only-p (dir)
+  "Non-nil when DIR is committed only: no pull, no push.
+The server part off (`my/auto-commit-mode'), or a module says so
+\(`my/auto-commit-local-only-functions')."
+  (or (not (bound-and-true-p my/auto-commit-mode))
+      (and dir
+           (run-hook-with-args-until-success 'my/auto-commit-local-only-functions
+                                             (file-name-as-directory
+                                              (expand-file-name dir))))))
+
 (defun my/auto-commit--push-p (dir)
   "Return non-nil when commits in DIR are to be pushed.
-Never with the server part off (`my/auto-commit-mode')."
-  (and (bound-and-true-p my/auto-commit-mode)
+Never for a repository committed only (`my/auto-commit--local-only-p')."
+  (and (not (my/auto-commit--local-only-p dir))
        my/auto-commit-push
        (not (member (file-name-as-directory (expand-file-name dir))
                     (mapcar (lambda (d) (file-name-as-directory (expand-file-name d)))
@@ -175,10 +193,11 @@ used one after the other."
   :type 'boolean
   :group 'my/git)
 
-(defun my/auto-commit--pull-p ()
-  "Return non-nil when the cycles and the start-up pull from the server.
-`my/auto-commit-pull', with the server part on (`my/auto-commit-mode')."
-  (and (bound-and-true-p my/auto-commit-mode) my/auto-commit-pull))
+(defun my/auto-commit--pull-p (&optional dir)
+  "Return non-nil when the cycles and the start-up pull DIR from its server.
+`my/auto-commit-pull', and DIR not committed only
+\(`my/auto-commit--local-only-p'; without DIR, the machine's switch)."
+  (and my/auto-commit-pull (not (my/auto-commit--local-only-p dir))))
 
 (defcustom my/auto-commit-idle-seconds 300
   "Seconds of idleness before an automatic commit and push.
@@ -684,12 +703,12 @@ cannot read is reported with git's own message
   "Non-nil when REASON means only that commits are not on the server yet."
   (member reason (list "commits not pushed" my/auto-commit--push-off-reason)))
 
-(defun my/auto-commit--unpushed-quiet-p ()
-  "Non-nil when commits not on the server are not to be reported.
-`my/auto-commit-warn-unpushed' off, or the server part off
-\(`my/auto-commit-mode'): then commits staying here is the plan."
+(defun my/auto-commit--unpushed-quiet-p (&optional dir)
+  "Non-nil when commits of DIR not on the server are not to be reported.
+`my/auto-commit-warn-unpushed' off, or DIR committed only
+\(`my/auto-commit--local-only-p'): then commits staying here is the plan."
   (or (not my/auto-commit-warn-unpushed)
-      (not (bound-and-true-p my/auto-commit-mode))))
+      (my/auto-commit--local-only-p dir)))
 
 (defun my/auto-commit--reported-reason (dir)
   "Return why DIR's work is not on its server, as far as it is reported.
@@ -698,7 +717,7 @@ those are not reported (`my/auto-commit--unpushed-quiet-p').  An error
 asking is the reason itself."
   (let ((reason (condition-case err (my/auto-commit-pending dir)
                   (error (error-message-string err)))))
-    (unless (and (my/auto-commit--unpushed-quiet-p)
+    (unless (and (my/auto-commit--unpushed-quiet-p dir)
                  (my/auto-commit--unpushed-reason-p reason))
       reason)))
 
@@ -865,7 +884,7 @@ CALLBACK is always called, exactly once."
            (pull-step ()
              ;; Pull before pushing: a push on top of an old state is
              ;; rejected, and a rejected push is easy to miss.
-             (if (not (my/auto-commit--pull-p))
+             (if (not (my/auto-commit--pull-p dir))
                  (push-step)
                (let ((before (my/auto-commit--head dir)))
                  (my/auto-commit--pull-async
@@ -1247,7 +1266,8 @@ the chain always reaches `my/auto-commit--startup-pull-finish'."
       (my/auto-commit--startup-pull-finish (nreverse lines))
     (let ((dir (car dirs)))
       (condition-case err
-          (if (not (file-directory-p (expand-file-name ".git" dir)))
+          (if (not (and (file-directory-p (expand-file-name ".git" dir))
+                        (my/auto-commit--pull-p dir)))
               (my/auto-commit--startup-pull-next (cdr dirs) lines)
             (let ((before (my/auto-commit--head dir)))
               (my/auto-commit--pull-async
@@ -1436,7 +1456,7 @@ question is turned on (`my/auto-commit-confirm-exit')."
                                    ;; `my/auto-commit-warn-unpushed'
                                    ;; off, are commits not pushed yet.
                                    (and reason
-                                        (or (not (my/auto-commit--unpushed-quiet-p))
+                                        (or (not (my/auto-commit--unpushed-quiet-p dir))
                                             (not (my/auto-commit--unpushed-reason-p reason)))
                                         (not (and (equal reason my/auto-commit--push-off-reason)
                                                   my/auto-commit-push))
@@ -1715,6 +1735,162 @@ session only."
   (setq my/auto-commit--reported nil))
 
 (my/auto-commit--arm-timer)
+
+;; ============================================================
+;; THE REPOSITORIES AT A GLANCE
+;; ============================================================
+;; Every folder this configuration keeps in git, in one buffer
+;; (C-c n , g, `my/repositories-show'): what it is for, whether it is
+;; a repository, its server, what happens to it by itself, and whether
+;; its work is on the server.  Read from git and the settings each time
+;; it is shown, never stored: a list kept by hand would drift from the
+;; folders.  No network: "on the server" is as of the last pull or
+;; push; C-c v a brings it up to date.
+;;
+;; What a folder is for comes from the module that adds it
+;; (`my/auto-commit-role-functions'), as the folders do.
+
+(defvar my/auto-commit-role-functions
+  (list #'my/auto-commit--own-role)
+  "Functions of a directory returning what it is for, or nil.
+The first answer is shown in `my/repositories-show'.  000-core.el
+answers for the settings folder, 437-tasks.el for the planner,
+439-project-git.el for the writing projects.")
+
+(defun my/auto-commit--own-role (dir)
+  "Say what DIR is for when it is the notes or this configuration."
+  (cond
+   ((and my-notes-dir
+         (equal dir (file-name-as-directory (expand-file-name my-notes-dir))))
+    "Notes")
+   ((equal dir (file-name-as-directory (expand-file-name user-emacs-directory)))
+    "This configuration (committed by hand, C-c v C)")))
+
+(defun my/auto-commit-role (dir)
+  "Return what DIR is for, as its module says; a general answer otherwise."
+  (or (run-hook-with-args-until-success 'my/auto-commit-role-functions
+                                        (file-name-as-directory (expand-file-name dir)))
+      "Committed automatically"))
+
+(defun my/auto-commit--all-folders ()
+  "Every folder kept in git: the committed ones and those to be made repositories."
+  (delete-dups
+   (mapcar (lambda (d) (file-name-as-directory (expand-file-name d)))
+           (append (my/auto-commit-directories)
+                   (seq-mapcat (lambda (fn) (ignore-errors (funcall fn)))
+                               my/auto-commit-local-sources)))))
+
+(defun my/auto-commit--upstream (dir)
+  "Return (REMOTE URL) of DIR's upstream branch, or nil without one."
+  (let ((branch (car (my/auto-commit--query dir "rev-parse" "--abbrev-ref" "@{u}"))))
+    (when branch
+      (let* ((remote (car (split-string branch "/")))
+             (url (car (my/auto-commit--query dir "remote" "get-url" remote))))
+        (list remote url)))))
+
+(defun my/auto-commit-describe (dir)
+  "Return a plist describing DIR for `my/repositories-show'.
+Keys: :folder :role :git :remote :sync :state, each a string."
+  (let* ((dir (file-name-as-directory (expand-file-name dir)))
+         (role (my/auto-commit-role dir))
+         (repo (file-directory-p (expand-file-name ".git" dir)))
+         (outer (and (not repo) (locate-dominating-file dir ".git")))
+         (committed (member dir (mapcar (lambda (d) (file-name-as-directory (expand-file-name d)))
+                                        (my/auto-commit-directories))))
+         (upstream (and repo (ignore-errors (my/auto-commit--upstream dir))))
+         (remotes (and repo (my/auto-commit--query dir "remote"))))
+    (list
+     :folder (abbreviate-file-name dir)
+     :role role
+     :git (cond
+           (repo "repository")
+           (outer (format "inside the repository %s" (abbreviate-file-name outer)))
+           ((not (file-directory-p dir)) "folder does not exist")
+           ((my/auto-commit-syncthing-unsafe dir)
+            "NO repository: a Syncthing folder whose .stignore lets .git through")
+           (t "NO repository yet: made at the next start"))
+     :remote (cond
+              ((not repo) "-")
+              (upstream (format "%s  (%s)" (cadr upstream) (car upstream)))
+              (remotes (format "%s, no upstream branch: not pulled or pushed"
+                               (string-join remotes ", ")))
+              (t "none: kept on this machine"))
+     :sync (cond
+            ((not repo) "-")
+            ((not committed) "committed by hand only")
+            ((not upstream) "committed")
+            ((my/auto-commit--local-only-p dir)
+             (if (bound-and-true-p my/auto-commit-mode)
+                 "committed only: kept on this machine (its module's setting)"
+               "committed only: server part off (my/auto-commit-mode)"))
+            ((not (my/auto-commit--push-p dir)) "committed, pulled; pushing off")
+            ((not (my/auto-commit--pull-p dir)) "committed, pushed; pulling off")
+            (t "committed, pulled, pushed"))
+     :state (cond
+             ((not repo) "-")
+             (t (or (ignore-errors (my/auto-commit-pending dir))
+                    (if upstream "on the server (as of the last pull or push)"
+                      "committed here")))))))
+
+(defconst my/repositories-buffer "*MyPKS repositories*"
+  "Buffer of `my/repositories-show'.")
+
+(defvar my/repositories-mode-map
+  (let ((map (make-sparse-keymap)))
+    (define-key map (kbd "RET") #'my/repositories-magit)
+    (define-key map (kbd "g") #'my/repositories-show)
+    map)
+  "Keys of the repositories view: RET Magit on the folder, g refresh.")
+
+(define-derived-mode my/repositories-mode special-mode "MyPKS repositories"
+  "Every folder this configuration keeps in git.
+\\<my/repositories-mode-map>\\[my/repositories-magit] opens Magit on the folder at point; \\[my/repositories-show] reads them again.")
+
+(defun my/repositories-magit ()
+  "Open Magit on the folder at point."
+  (interactive)
+  (let ((dir (get-text-property (point) 'my/repository)))
+    (unless dir (user-error "No folder here"))
+    (unless (file-directory-p (expand-file-name ".git" dir))
+      (user-error "%s is no git repository" (abbreviate-file-name dir)))
+    (magit-status-setup-buffer dir)))
+
+;;;###autoload
+(defun my/repositories-show ()
+  "Show every folder this configuration keeps in git, and how.
+For each: what it is for, whether it is a repository, its server, what
+happens to it by itself, whether its work is on the server.  RET opens
+Magit on a folder, g reads them again."
+  (interactive)
+  (let ((entries (mapcar #'my/auto-commit-describe (my/auto-commit--all-folders))))
+    (with-current-buffer (get-buffer-create my/repositories-buffer)
+      (let ((inhibit-read-only t))
+        (unless (derived-mode-p 'my/repositories-mode) (my/repositories-mode))
+        (erase-buffer)
+        (insert (propertize "Folders kept in git" 'face 'bold)
+                (format "   server part %s (my/auto-commit-mode)\n"
+                        (if (bound-and-true-p my/auto-commit-mode) "on" "OFF"))
+                "RET: Magit on the folder   g: read again   q: close\n")
+        (dolist (entry entries)
+          (let ((start (point)))
+            (insert "\n" (propertize (plist-get entry :folder) 'face 'bold)
+                    "   " (plist-get entry :role) "\n")
+            (dolist (field '((:git . "git") (:remote . "server") (:sync . "by itself")
+                             (:state . "state")))
+              (insert (format "  %-10s %s\n" (cdr field) (plist-get entry (car field)))))
+            (put-text-property start (point) 'my/repository
+                               (expand-file-name (plist-get entry :folder)))))
+        (goto-char (point-min)))
+      (when (called-interactively-p 'interactive)
+        (pop-to-buffer (current-buffer)))
+      entries)))
+
+;; In the settings menu, after the reports: C-c n , g.  Added from here,
+;; so 212-transient.el does not depend on this module.
+(with-eval-after-load '212-transient
+  (when (fboundp 'my/transient-append)
+    (my/transient-append 'my/settings-menu "!"
+                         '("g" "Git repositories: what, where, how" my/repositories-show))))
 
 ;; ============================================================
 ;; MANUAL COMMIT FUNCTIONS

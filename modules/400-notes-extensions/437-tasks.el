@@ -674,7 +674,13 @@ state that gets diagnosed as \"the agenda is broken\".  The cost is one
   ;; At load, outside `my/tasks-mode', on purpose: a switch turns off
   ;; what the module does, not the backup of the planner.
   (add-hook 'my/auto-commit-repository-sources
-            #'my/tasks--repository-directories t))
+            #'my/tasks--repository-directories t)
+  (add-hook 'my/auto-commit-role-functions #'my/tasks--repository-role t))
+
+(defun my/tasks--repository-role (dir)
+  "Say what DIR is for when it is the planner folder."
+  (when (equal dir (file-name-as-directory (expand-file-name my/tasks-directory)))
+    "Planner: tasks and habits"))
 
 ;; The default moved from <notes>/planner/ to ~/projects/planner/ in
 ;; 2026-10.  At the first start that finds the old folder with task or

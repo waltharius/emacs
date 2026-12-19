@@ -719,7 +719,13 @@ A report is (KIND TITLE LINES [CHOICES [THEN]]): the first four go to
   ;; And made one at start-up when it is not, unless it is inside the
   ;; notes repository (207-git.el, A LOCAL REPOSITORY, ALWAYS).
   (add-hook 'my/auto-commit-local-sources
-            #'my/settings--repository-directories t))
+            #'my/settings--repository-directories t)
+  (add-hook 'my/auto-commit-role-functions #'my/settings--repository-role t))
+
+(defun my/settings--repository-role (dir)
+  "Say what DIR is for when it is the settings folder."
+  (when (equal dir (file-name-as-directory (expand-file-name my/settings-directory)))
+    "Settings of every machine (hosts/), dictionaries"))
 
 ;; ============================================================
 ;; SETTINGS MENU: one Customize tree for the whole configuration

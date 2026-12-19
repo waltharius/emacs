@@ -1168,5 +1168,86 @@ folders."
         (pull (seq-position after-init-hook #'my/auto-commit--startup-pull)))
     (should (and ensure pull (< ensure pull)))))
 
+;; ============================================================
+;; ONE REPOSITORY COMMITTED ONLY
+;; ============================================================
+
+(ert-deftest my/ac-test-local-only-repository ()
+  "A repository a module keeps on this machine is committed, neither
+pulled nor pushed, also at start-up, and its commits not on the server
+are not reported; the others go on as before."
+  (my/ac-test--with-repos
+    (let ((my/auto-commit-local-only-functions
+           (list (lambda (dir) (equal dir (file-name-as-directory here))))))
+      (my/ac-test--other-machine-commits there "b.org" "from there\n")
+      (my/ac-test--write (expand-file-name "n.org" here) "n\n")
+      (should (equal (my/ac-test--cycle) '("here: committed")))
+      (should-not (file-exists-p (expand-file-name "b.org" here)))
+      (should (my/auto-commit--unpushed-p here))
+      (should (null (my/ac-test--warnings
+                     (lambda () (my/auto-commit--report (list here))))))
+      (my/auto-commit--startup-pull)
+      (my/ac-test--wait)
+      (should-not (file-exists-p (expand-file-name "b.org" here))))
+    ;; Without the module's word: pulled and pushed.
+    (should (equal (my/ac-test--cycle) '("here: pulled, pushed")))))
+
+;; ============================================================
+;; THE REPOSITORIES AT A GLANCE
+;; ============================================================
+
+(ert-deftest my/ac-test-describe-repository ()
+  "A repository with its server: the role its module gives, the upstream
+URL, pulled and pushed, on the server; a change makes the state say so.
+Kept on this machine by a module, or with the switch off, it says that."
+  (my/ac-test--with-repos
+    (let* ((dir (file-name-as-directory (expand-file-name here)))
+           (my/auto-commit-role-functions
+            (list (lambda (d) (and (equal d dir) "Notes of the test")))))
+      (let ((entry (my/auto-commit-describe here)))
+        (should (equal (plist-get entry :role) "Notes of the test"))
+        (should (equal (plist-get entry :git) "repository"))
+        (should (string-match-p "server\\.git.*(origin)" (plist-get entry :remote)))
+        (should (equal (plist-get entry :sync) "committed, pulled, pushed"))
+        (should (string-prefix-p "on the server" (plist-get entry :state))))
+      (my/ac-test--write (expand-file-name "c.org" here) "c\n")
+      (should (equal (plist-get (my/auto-commit-describe here) :state) "changes not committed"))
+      (let ((my/auto-commit-local-only-functions (list (lambda (_) t))))
+        (should (string-match-p "kept on this machine"
+                                (plist-get (my/auto-commit-describe here) :sync))))
+      (my/ac-test--with-switch
+        (my/auto-commit-mode -1)
+        (should (string-match-p "server part off"
+                                (plist-get (my/auto-commit-describe here) :sync)))))))
+
+(ert-deftest my/ac-test-describe-folders-without-repository ()
+  "A folder still to be made a repository, one inside a repository, and
+a repository without a server are each said as such."
+  (my/ac-test--local
+    (let* ((plain (my/ac-test--folder base "plain"))
+           (outer (my/ac-test--folder base "outer"))
+           (inner (my/ac-test--folder outer "inner")))
+      (my/ac-test--git outer "init" "-q")
+      (should (string-prefix-p "NO repository yet" (plist-get (my/auto-commit-describe plain) :git)))
+      (should (string-prefix-p "inside the repository" (plist-get (my/auto-commit-describe inner) :git)))
+      (should (equal (plist-get (my/auto-commit-describe outer) :remote) "none: kept on this machine")))))
+
+(ert-deftest my/ac-test-repositories-show ()
+  "The view lists every folder kept in git with its role; RET opens
+Magit on the folder at point."
+  (my/ac-test--with-repos
+    (let ((my/auto-commit-local-sources nil)
+          (opened nil))
+      (my/repositories-show)
+      (with-current-buffer my/repositories-buffer
+        (should (string-search (abbreviate-file-name (file-name-as-directory here)) (buffer-string)))
+        (should (string-search "server part on" (buffer-string)))
+        (goto-char (point-min))
+        (search-forward "by itself")
+        (cl-letf (((symbol-function 'magit-status-setup-buffer)
+                   (lambda (d) (setq opened d))))
+          (my/repositories-magit))
+        (should (equal opened (file-name-as-directory (expand-file-name here))))))))
+
 (provide 'test-auto-commit)
 ;;; test-auto-commit.el ends here

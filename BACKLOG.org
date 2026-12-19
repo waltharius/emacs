@@ -1164,9 +1164,8 @@ Agreed with the owner; delivered in steps, each with tests:
    2026-12-19g (a local repository always; the switch is the server
    part).  Left: the other modules' =display-warning=s -- spelling,
    menus, the UI, the blog and others -- are still warnings.
-2. 207-git: the role of every repository, a view of all of them under
-   =C-c n ,= (folder, role, remote, push/pull, state), and a commit-only
-   mode (no push, no pull) per repository.
+2. Done in 2026-12-19h: roles, =C-c n , g= (=my/repositories-show=),
+   committed only per repository (=my/auto-commit-local-only-functions=).
 3. 439-project-git: modes (not chosen: as before / local only / server),
    the server type (Forgejo/Gitea, GitLab, GitHub, plain git), what to do
    next after choosing one; documentation of each, including how to

@@ -645,6 +645,19 @@ first: on exit it still writes to the old places.
 - [ ] =M-x my/repo-docs-mode= off: the preview server stops and Export
       has no =r=; on again: =r= back.
 
+** R105. The repositories at a glance [0/3]
+- [ ] =C-c n , g=: the notes, the settings folder, the planner, every
+      writing project and =~/.emacs.d=, each with what it is for, /git/
+      repository, its server URL, /by itself/ "committed, pulled,
+      pushed" (=~/.emacs.d=: "committed by hand only"), /state/ "on the
+      server".  No folder of the notes system is missing.
+- [ ] Change a note, =g=: the notes' state "changes not committed";
+      =C-c v a=, =g=: on the server again.  =RET= on a folder: Magit
+      there.
+- [ ] =my/auto-commit-mode= off (Apply only), =g=: the heading says
+      "server part OFF", every /by itself/ "committed only: server part
+      off".  Back on.
+
 ** R104. A local repository always; the switch is the server part [0/5]
 - [ ] Start Emacs as usual: no report about repositories (the notes,
       the settings folder and the projects are repositories already).

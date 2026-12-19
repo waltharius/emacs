@@ -809,7 +809,15 @@ For `find-file-hook'."
   ;; Every project folder is a repository: one that is not (made where
   ;; git was missing, or before) is made one at start-up by 207-git.el
   ;; (A LOCAL REPOSITORY, ALWAYS).
-  (add-hook 'my/auto-commit-local-sources #'my/project-git--project-directories t))
+  (add-hook 'my/auto-commit-local-sources #'my/project-git--project-directories t)
+  (add-hook 'my/auto-commit-role-functions #'my/project-git--role t))
+
+(defun my/project-git--role (dir)
+  "Say what DIR is for when it is a writing project."
+  (seq-some (lambda (slug)
+              (when (equal dir (my/project-git--directory slug))
+                (format "Writing project %s" slug)))
+            (my/project-git--slugs)))
 
 (defun my/project-git--project-directories ()
   "Return every project directory, a repository or not."
