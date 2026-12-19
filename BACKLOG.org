@@ -1158,7 +1158,39 @@ definition an option ("Moimi słowami").
 - Search by meaning, with the local language model, when there is one.
 
 * Writing projects
+** Next: projects synchronised between machines (plan of 2026-12-19)
+Agreed with the owner; delivered in steps, each with tests:
+1. A local git repository always, for the notes, this configuration,
+   the settings folder and every project, with no switch to turn it
+   off; never inside a Syncthing folder whose =.stignore= does not
+   leave =.git= out.  One report of start-up problems that stays until
+   answered with a key that cannot be typed by accident, and a mark in
+   the mode line until each problem is gone or acknowledged.
+2. 207-git: the role of every repository, a view of all of them under
+   =C-c n ,= (folder, role, remote, push/pull, state), and a commit-only
+   mode (no push, no pull) per repository.
+3. 439-project-git: modes (not chosen: as before / local only / server),
+   the server type (Forgejo/Gitea, GitLab, GitHub, plain git), what to do
+   next after choosing one; documentation of each, including how to
+   remove a remote by hand without touching the repository.
+4. The server's API through ghub: the projects' organisation (create
+   here and check, or use an existing one), repositories made through
+   the API; settings imported from another machine of the settings
+   folder (=hosts/<host>/=) or from a file, the token never exported
+   (its absence named, with how to add it), a test after import.
+5. Missing projects cloned at start-up: never from the namespace of the
+   notes or the configuration, only repositories with a hub
+   (=<name>.org= holding =#+project_slug:=), a folder already taken
+   skipped and named; a project removed from the settings stays on disk
+   and on the server, and the user is told to remove both.
 ** Later
+- How changes to this configuration reach existing installations
+  without breaking them: defaults that keep the old behaviour, notices,
+  and when a setting may change meaning.
+- Deleted files to the system trash (=delete-by-moving-to-trash=): git
+  keeps only what was committed, and a note made and deleted between
+  two automatic commits is otherwise gone.
+- A better name for the settings folder and the prefix than =mypks=.
 - The first sentence of a project's description as the annotation in
   the project prompt (=my/writing--read-project=), useful once several
   projects have similar names.  The description itself: 2026-12-19b.

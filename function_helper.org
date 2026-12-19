@@ -4970,7 +4970,7 @@ them. A custom view written from a guess is a view nobody opens.
 :END:
 
 Every writing project is its own git repository. [[#writing-projects][Writing Projects]]
-creates it; this module gives it a remote on the local GitLab, watches
+creates it; this module gives it a remote on the git server, watches
 whether it has fallen behind, and says so before any editing starts.
 
 *The module's switch*, =my/project-git-mode= (since 2026-10-19,
@@ -4988,8 +4988,9 @@ none of that.  The projects stay in the automatic commits of
 | =C= | =my/project-git-check-all= | Fetch every project, report     |
 | =u= | =my/project-git-pull=      | Fast-forward, if possible       |
 | =p= | =my/project-git-push=      | Push                            |
-| =i= | =my/project-git-init=      | Publish to GitLab               |
+| =i= | =my/project-git-init=      | Publish to the server           |
 | =r= | =my/project-git-set-remote= | Attach or change the remote    |
+| =R= | =my/project-git-set-remote-all= | Point all at the server, push |
 | =g= | =magit-status=             | Everything else                 |
 | =l= | =my/project-git-show-log=  | The git output log              |
 
@@ -5048,20 +5049,86 @@ next save writes it back over the pull. Buffers with unsaved edits are
 left alone, because reverting those would discard the edits — the
 thing this is meant to prevent.
 
-** Creating the GitLab project
+** Creating the repository on the server
 
-Nothing has to exist on GitLab first. Pushing to a free path in a
-namespace where projects may be created makes GitLab create the
-project, so =my/project-git-init= needs no API token and this
-configuration holds no secret.
+=my/project-git-init= pushes, and a server that allows push-to-create
+makes the repository on that first push: no API token, no secret in
+this configuration.  Whether it is allowed depends on the server:
+
+| Server         | Push-to-create                                              |
+|----------------+-------------------------------------------------------------|
+| GitLab         | yes, in a namespace where the user may create projects;     |
+|                | not on a path used before and renamed                       |
+| Forgejo, Gitea | only when =app.ini= allows it: =[repository]=                 |
+|                | =ENABLE_PUSH_CREATE_USER= (the user's own account),           |
+|                | =ENABLE_PUSH_CREATE_ORG= (an organisation); both off by       |
+|                | default                                                     |
+| GitHub         | no: make the repository on the web first                    |
+
+Sources: https://docs.gitlab.com/topics/git/project,
+https://forgejo.org/docs/latest/user/push-to-create/
 
 =my/writing-project-new= runs it automatically through
 =my/writing-project-created-hook=. Projects that already exist get a
 remote with =i= in the menu.
 
-The exception is a path that was used before and renamed: those
-redirect rather than creating, and have to be made in the web
-interface. See https://docs.gitlab.com/topics/git/project
+*A push that fails is shown, not only logged.* A report opens and
+stays until answered: the project, the server address, the first lines
+git printed, and what to do -- correct the address in the settings,
+then =R=.  The project and its commits stay on this computer.  Before,
+a line in the echo area said "push failed" and scrolled away, and new
+projects went unpushed for weeks behind a remote format that still
+named a server no longer in use.
+
+** The name on the server
+:PROPERTIES:
+:CUSTOM_ID: project-git-repository-name
+:END:
+
+A project folder keeps the Polish letters of its title; a repository
+name on Forgejo, Gitea, GitLab and GitHub may hold only ASCII letters,
+digits, =-=, =_= and =.=.  The remote therefore uses
+=my/project-git-repository-name=: the slug lower-cased, letters reduced
+to ASCII (=ą= to =a=, =ł= to =l=, =ß= to =ss=), any other run of
+characters, with the separators next to it, made one =-=, and =-=, =_=,
+=.= trimmed from the ends.
+
+| Folder (slug)                        | Repository on the server             |
+|--------------------------------------+--------------------------------------|
+| =zastanawiając-się-nad-człowiekiem= | =zastanawiajac-sie-nad-czlowiekiem= |
+| =moje-życie-z-k.=                    | =moje-zycie-z-k=                     |
+| =mapa-sporu=                         | =mapa-sporu= (unchanged)             |
+
+A slug that is already a valid name keeps it, so remotes made before
+this rule stay what they were.  A title with no ASCII form (Greek,
+Cyrillic) is refused: set that project's remote by hand, in Magit
+=M a=.
+
+** Pointing every project at a server (R)
+:PROPERTIES:
+:CUSTOM_ID: project-git-set-remote-all
+:END:
+
+=my/project-git-set-remote-all= goes through every project that is a
+git repository: its remote becomes =my/project-git-remote-format= with
+the project's name on the server, and its branch is pushed with
+upstream tracking -- which also creates the repository where the server
+allows push-to-create.  One report at the end: what was changed and
+pushed, and what failed, with git's own words.
+
+For a server that moved, or a remote format corrected.  Left alone and
+named in the report: a project that is not a git repository yet (=i=),
+and two projects whose names on the server would be the same (rename
+one).  A failed push keeps the new remote, so the next automatic push
+goes to the right server.
+
+Run it on every machine: the remote is part of each copy of the
+repository, and the remote format is a setting of each machine.
+
+*Pushing is synchronous here*, as in =i=: Emacs waits.  SSH is run with
+the options of the automatic commits (=ConnectTimeout=5=,
+=BatchMode=yes=), so an unreachable server answers in seconds and a
+missing key fails instead of asking.
 
 ** Credentials: SSH, and why not HTTP
 
@@ -5100,7 +5167,7 @@ process waiting on a prompt that has no terminal to appear on.
 
 | Variable                      | Meaning                            |
 |-------------------------------+------------------------------------|
-| =my/project-git-remote-format=  | Remote URL, =%s= is the slug         |
+| =my/project-git-remote-format=  | Remote URL, =%s= is the name on the server |
 | =my/project-git-remote-name=    | Remote name (=origin=)               |
 | =my/project-git-branch=         | Branch pushed and tracked          |
 | =my/project-git-gitignore=      | Lines written into a new project   |

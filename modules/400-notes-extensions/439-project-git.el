@@ -13,6 +13,7 @@
 ;;   C-c n p G c   check this project against its remote now
 ;;   C-c n p G p   push
 ;;   C-c n p G r   attach a remote to a project that has none
+;;   C-c n p G R   point every project at the configured server, push
 ;;
 ;; WHY THIS EXISTS.  The projects tree is deliberately outside
 ;; ~/notes/, so Syncthing does not carry it, so a second machine only
@@ -32,13 +33,38 @@
 ;; what a change was for; merging is a judgement about which of two
 ;; versions is right.  Magit is already bound to C-x g for both.
 ;;
-;; PUSH TO CREATE.  A GitLab project does not have to exist before the
-;; first push: pushing to a path that is free in a namespace where you
-;; may create projects makes GitLab create it.  So `my/project-git-init'
-;; needs no API token and no secret in this configuration -- it just
-;; pushes.  Paths that were used before and renamed are the exception;
-;; those redirect, and have to be made in the web interface.
-;; https://docs.gitlab.com/topics/git/project
+;; PUSH TO CREATE.  `my/project-git-init' needs no API token and no
+;; secret in this configuration: it pushes, and a server that allows
+;; push-to-create makes the repository on the first push.  Which servers
+;; do:
+;;   GitLab           yes, in a namespace where the user may create
+;;                    projects; not on a path used before and renamed
+;;                    (https://docs.gitlab.com/topics/git/project)
+;;   Forgejo, Gitea   only when the instance allows it: in app.ini,
+;;                    [repository] ENABLE_PUSH_CREATE_USER for the
+;;                    user's own account, ENABLE_PUSH_CREATE_ORG for an
+;;                    organisation; both off by default
+;;                    (https://forgejo.org/docs/latest/user/push-to-create/)
+;;   GitHub           no; the repository is made first, on the web
+;; Where it is not allowed the push fails, and says so in a report.
+;;
+;; THE NAME ON THE SERVER.  A project folder keeps the Polish letters of
+;; its title (`my/writing--slugify'); a repository name on Forgejo,
+;; Gitea, GitLab and GitHub may hold only ASCII letters, digits, `-', `_'
+;; and `.'.  So the remote is named after the slug reduced to those
+;; (`my/project-git-repository-name'): the folder on disk keeps its
+;; name, `zastanawiając-się-nad-człowiekiem' is
+;; `zastanawiajac-sie-nad-czlowiekiem' on the server.  A slug that is
+;; already a valid name keeps it unchanged, so remotes made before the
+;; reduction stay what they were.
+;;
+;; FAILURES ARE SHOWN, NOT LOGGED.  A push that fails when a project is
+;; created, or when \[my/project-git-set-remote-all] runs, opens a
+;; report that stays until answered (`my/notes-report', 000-core.el),
+;; naming the server and what git said.  A line in the echo area
+;; scrolled away among other messages, and new projects went unpushed
+;; for weeks behind a remote format that still named a server no longer
+;; in use.
 ;;
 ;; RELATION TO OTHER MODULES
 ;; - 428-writing-projects.el supplies the project list and runs
@@ -55,6 +81,8 @@
 
 (require 'subr-x)
 (require 'seq)
+;; NFD decomposition, for the ASCII name of a repository on the server.
+(require 'ucs-normalize)
 ;; Its menu is a transient prefix: the macro must be defined before
 ;; this file is read, whatever loaded first (2026-10-22, weekly test
 ;; `alone': 'void-function transient-define-prefix' with transient 0.13).
@@ -182,7 +210,15 @@ An asynchronous git asked for a password has no terminal to ask on and
 would wait forever, holding a process Emacs never reports.  Failing
 immediately with a message in the log is the better outcome: it is
 visible, and it names the thing that needs configuring."
-  (append '("GIT_TERMINAL_PROMPT=0") process-environment))
+  (append '("GIT_TERMINAL_PROMPT=0"
+            ;; The SSH options of `my/auto-commit--env' (207-git.el), for
+            ;; the same reason: a push here is synchronous (a new project,
+            ;; C-c n p G R), and an unreachable server must answer in
+            ;; five seconds, not after the full TCP timeout.  BatchMode:
+            ;; no passphrase or host-key question with no terminal to
+            ;; ask on.
+            "GIT_SSH_COMMAND=ssh -o ConnectTimeout=5 -o BatchMode=yes -o ServerAliveInterval=15 -o ServerAliveCountMax=2")
+          process-environment))
 
 (defun my/project-git--run (dir &rest args)
   "Run git ARGS in DIR.  Return (STATUS . OUTPUT)."
@@ -251,14 +287,78 @@ visible, and it names the thing that needs configuring."
   (my/project-git--ok
    (my/project-git--run dir "remote" "get-url" my/project-git-remote-name)))
 
+;; THE NAME ON THE SERVER -- see the commentary.  Letters with a mark
+;; (ą, é, ö) lose it by Unicode decomposition (NFD), which covers every
+;; script that writes accents as marks; the few letters that do not
+;; decompose are listed.  Written here rather than taken from a package:
+;; the one candidate (unidecode, MELPA) is a large table for a dozen
+;; letters, and a dependency for every installation.
+(defconst my/project-git--ascii-letters
+  '((?ł . "l") (?đ . "d") (?ø . "o") (?ß . "ss") (?æ . "ae") (?œ . "oe")
+    (?þ . "th") (?ð . "d") (?ı . "i") (?ħ . "h"))
+  "Lower-case letters without a decomposition into a base letter and a mark.")
+
+(defun my/project-git-repository-name (slug)
+  "Return the name of project SLUG's repository on the server.
+
+SLUG lower-cased, its letters reduced to ASCII (ą to a, ł to l), every
+run of other characters (with the `-', `_', `.' next to it) made one
+`-', and `-', `_' and `.' trimmed
+from both ends.  A slug that is already a valid name -- ASCII letters,
+digits, `-', `_', `.', none of the last three at an end -- comes back
+unchanged.  Signals `user-error' when nothing is left, as with a title
+in a script that has no ASCII form."
+  (let* ((decomposed (ucs-normalize-NFD-string (downcase slug)))
+         (ascii (mapconcat
+                 (lambda (char)
+                   (cond
+                    ;; A combining mark (the accent of an NFD pair).
+                    ((memq (get-char-code-property char 'general-category)
+                           '(Mn Mc Me))
+                     "")
+                    ((alist-get char my/project-git--ascii-letters))
+                    (t (string char))))
+                 decomposed ""))
+         (name (string-trim
+                ;; A run of other characters, with the separators
+                ;; around it, becomes one dash: `søren-(notatki)' is
+                ;; `soren-notatki', not `soren--notatki'.  Separators
+                ;; away from such a run are kept, so a valid name stays.
+                (replace-regexp-in-string "[-._]*[^a-z0-9._-]+[-._]*" "-" ascii)
+                "[-._]+" "[-._]+")))
+    (when (string-empty-p name)
+      (user-error "Project `%s' has no ASCII form for a repository name; set its remote by hand (Magit: M a)"
+                  slug))
+    name))
+
+(defun my/project-git--remote-url (slug)
+  "Return the remote URL of project SLUG from `my/project-git-remote-format'."
+  (format my/project-git-remote-format (my/project-git-repository-name slug)))
+
+(defun my/project-git--output-head (output &optional lines)
+  "Return the first LINES (default 4) non-empty lines of OUTPUT, indented."
+  (mapcar (lambda (line) (concat "    " line))
+          (seq-take (split-string (or output "") "\n" t "[ \t]+")
+                    (or lines 4))))
+
+(defun my/project-git--show-report (kind title lines)
+  "Report of KIND (`done' or `failed') with TITLE and LINES, until answered.
+`my/notes-report' (000-core.el) when it is there; otherwise the echo
+area, the only place left."
+  (if (fboundp 'my/notes-report)
+      (my/notes-report kind title lines)
+    (message "%s: %s" title (string-join lines " "))))
+
 ;;;###autoload
 (defun my/project-git-set-remote (slug)
-  "Give project SLUG its remote, replacing any existing one."
+  "Give project SLUG its remote, replacing any existing one.
+The URL is `my/project-git-remote-format' with the project's name on
+the server (`my/project-git-repository-name') in place of %s."
   (interactive (list (my/project-git--read-slug "Set remote of: ")))
   (unless my/project-git-remote-format
     (user-error "No server configured: set `my/project-git-remote-format' (C-c n , ,)"))
   (let ((dir (my/project-git--directory slug))
-        (url (format my/project-git-remote-format slug)))
+        (url (my/project-git--remote-url slug)))
     (unless (and dir (my/project-git--repo-p dir))
       (user-error "`%s' is not a git repository" slug))
     (my/project-git--run
@@ -267,18 +367,96 @@ visible, and it names the thing that needs configuring."
     (message "%s: %s -> %s" slug my/project-git-remote-name url)))
 
 ;;;###autoload
+(defun my/project-git-set-remote-all ()
+  "Point every project at the server in `my/project-git-remote-format', and push.
+
+For each project that is a git repository: its remote becomes the URL
+of `my/project-git-set-remote', and its branch is pushed with upstream
+tracking -- which also makes the repository on a server that allows
+push-to-create.  One report at the end, until answered: what was
+changed and pushed, and what failed with git's own words.
+
+Made for a server that moved, or a remote format corrected: before it,
+every project needed C-c n p G r and a push of its own.  Two projects
+whose names on the server would be the same are both left alone and
+named; so is a project that is not a git repository (C-c n p G i)."
+  (interactive)
+  (unless my/project-git-remote-format
+    (user-error "No server configured: set `my/project-git-remote-format' (C-c n , ,)"))
+  (let* ((slugs (my/project-git--slugs))
+         (names (mapcar (lambda (slug)
+                          (cons slug (ignore-errors
+                                       (my/project-git-repository-name slug))))
+                        slugs))
+         done failed)
+    (dolist (pair names)
+      (let* ((slug (car pair))
+             (name (cdr pair))
+             (dir (my/project-git--directory slug)))
+        (cond
+         ((not (and dir (my/project-git--repo-p dir)))
+          (push (format "%s: not a git repository yet (C-c n p G i)" slug) failed))
+         ((null name)
+          (push (format "%s: no ASCII name possible; set its remote by hand" slug) failed))
+         ((cdr (seq-filter (lambda (p) (equal (cdr p) name)) names))
+          (push (format "%s: its server name `%s' is another project's too; rename one"
+                        slug name)
+                failed))
+         (t
+          (let* ((url (my/project-git--remote-url slug))
+                 (old (my/project-git--ok
+                       (my/project-git--run dir "remote" "get-url"
+                                            my/project-git-remote-name)))
+                 (changed (not (equal old url))))
+            (when changed
+              (my/project-git--run dir "remote" (if old "set-url" "add")
+                                   my/project-git-remote-name url))
+            (let ((result (my/project-git--run dir "push" "--set-upstream"
+                                               my/project-git-remote-name
+                                               my/project-git-branch)))
+              (if (eq (car result) 0)
+                  (push (if changed
+                            (format "%s: %s -> %s, pushed" slug (or old "no remote") url)
+                          (format "%s: %s, pushed" slug url))
+                        done)
+                (push (string-join
+                       (cons (format "%s: %s%s, push failed:" slug
+                                     (if changed (format "%s -> " (or old "no remote")) "")
+                                     url)
+                             (my/project-git--output-head (cdr result) 3))
+                       "\n")
+                      failed))))))))
+    (setq done (nreverse done)
+          failed (nreverse failed))
+    (my/project-git--show-report
+     (if failed 'failed 'done)
+     (format "Projects pointed at %s" my/project-git-remote-format)
+     (append
+      (when done (cons "Pushed:" (mapcar (lambda (l) (concat "  " l)) done)))
+      (when (and done failed) (list ""))
+      (when failed
+        (append (list "Not done:")
+                (mapcar (lambda (l) (concat "  " l)) failed)
+                (list "" (format "All git printed: C-c n p G l (%s)."
+                                 my/project-git-log-buffer))))
+      (unless (or done failed) (list "No projects."))))
+    (list :done done :failed failed)))
+
+;;;###autoload
 (defun my/project-git-init (slug &optional quiet)
-  "Prepare project SLUG for its remote and push it, creating it on GitLab.
+  "Prepare project SLUG for its remote and push it, creating it on the server.
 
 Initialises the repository if it has none, writes a .gitignore, makes
 the first commit if there is nothing committed yet, attaches the
 remote and pushes with upstream tracking.
 
-The push is what creates the GitLab project; nothing has to exist
-there first.  With `my/project-git-remote-format' nil there is no
-server: the repository and its first commit are made, nothing is
-attached or pushed.  QUIET suppresses the report, for the creation
-hook."
+The push is what creates the repository on a server that allows
+push-to-create (see the commentary); elsewhere it has to exist first.
+With `my/project-git-remote-format' nil there is no server: the
+repository and its first commit are made, nothing is attached or
+pushed.  QUIET suppresses the report of success, for the creation
+hook; a failed push is reported in a window either way, because the
+project then exists only on this computer."
   (interactive (list (my/project-git--read-slug "Publish project: ")))
   (let ((dir (my/project-git--directory slug)))
     (unless (and dir (file-directory-p dir))
@@ -305,9 +483,20 @@ hook."
         (cond
          ((eq (car result) 0)
           (unless quiet (message "%s pushed to %s" slug
-                                 (format my/project-git-remote-format slug))))
+                                 (my/project-git--remote-url slug))))
          (t
-          (message "%s: push failed, see %s" slug my/project-git-log-buffer)))))))
+          (my/project-git--show-report
+           'failed (format "Project %s not pushed to the server" slug)
+           (append
+            (list (format "Server: %s" (my/project-git--remote-url slug))
+                  "Git said:")
+            (my/project-git--output-head (cdr result))
+            (list ""
+                  "The project and its commits are on this computer; nothing is lost."
+                  "When the address is wrong, correct it in the settings"
+                  "(C-c n , , then Project repositories, Remote format) and point"
+                  "every project at it: C-c n p G R."
+                  (format "All git printed: C-c n p G l (%s)." my/project-git-log-buffer))))))))))
 
 ;; The creation hook, so that nothing has to be remembered after
 ;; `my/writing-project-new'.  Adding to a hook rather than advising the
@@ -562,8 +751,9 @@ For `find-file-hook'."
     ("u" "Pull (fast-forward)" my/project-git-pull)
     ("p" "Push"                my/project-git-push)]
    ["Setup"
-    ("i" "Publish to GitLab"   my/project-git-init)
-    ("r" "Set remote"          my/project-git-set-remote)]
+    ("i" "Publish to server"   my/project-git-init)
+    ("r" "Set remote"          my/project-git-set-remote)
+    ("R" "Point all at server" my/project-git-set-remote-all)]
    ["Elsewhere"
     ("g" "Magit status"        magit-status)
     ("l" "Log buffer"          my/project-git-show-log)]

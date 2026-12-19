@@ -169,6 +169,130 @@ of the project stays as it was."
     (should (equal (getenv-internal "GIT_TERMINAL_PROMPT" (my/project-git--env)) "0"))))
 
 ;; ============================================================
+;; THE NAME ON THE SERVER, AND MOVING EVERY PROJECT TO A SERVER
+;; ============================================================
+
+(defmacro my/pg-test--reports (&rest body)
+  "Run BODY; return the reports shown, oldest first, as (KIND TITLE LINES)."
+  (declare (indent 0))
+  `(let ((shown nil))
+     (cl-letf (((symbol-function 'my/project-git--show-report)
+                (lambda (kind title lines) (push (list kind title lines) shown))))
+       ,@body)
+     (nreverse shown)))
+
+(ert-deftest my/pg-test-repository-name ()
+  "A valid name is kept as it is; letters lose their marks, other runs
+become one dash, and `-', `_', `.' are trimmed from the ends; a name with
+no ASCII form is refused."
+  (dolist (case '(("essay" . "essay")
+                  ("notes_v2" . "notes_v2")
+                  ("a.b-c" . "a.b-c")
+                  ("mapa-sporu" . "mapa-sporu")
+                  ("zastanawiając-się-nad-człowiekiem" . "zastanawiajac-sie-nad-czlowiekiem")
+                  ("moje-życie-z-k." . "moje-zycie-z-k")
+                  ("Łódź Żółć" . "lodz-zolc")
+                  ("straße" . "strasse")
+                  ("søren-(notatki)" . "soren-notatki")))
+    (should (equal (my/project-git-repository-name (car case)) (cdr case))))
+  (should-error (my/project-git-repository-name "ελληνικά") :type 'user-error)
+  (should-error (my/project-git-repository-name "--") :type 'user-error))
+
+(ert-deftest my/pg-test-init-pushes-under-ascii-name ()
+  "A project with Polish letters keeps its folder; its remote and its
+repository on the server have the ASCII name."
+  (my/pg-test--with-projects
+    (let ((dir (my/pg-test--project projects "zażółć")))
+      (setq my/project-git-remote-format (my/pg-test--bare server "zazolc"))
+      (should (null (my/pg-test--reports (my/project-git-init "zażółć" t))))
+      (should (file-directory-p dir))
+      (should (equal (my/pg-test--git dir "remote" "get-url" "origin")
+                     (format my/project-git-remote-format "zazolc")))
+      (should (equal (my/pg-test--git (expand-file-name "zazolc.git" server)
+                                      "log" "--format=%s" "main")
+                     "Start project 'zażółć'")))))
+
+(ert-deftest my/pg-test-init-failed-push-is-reported ()
+  "A push that fails opens a failure report naming the project, the
+server and git's words -- also from the creation hook, which is quiet
+about success."
+  (my/pg-test--with-projects
+    (my/pg-test--project projects "essay")
+    ;; No bare repository there: the push fails as on a dead server.
+    (setq my/project-git-remote-format
+          (concat "file://" (directory-file-name server) "/gone/%s.git"))
+    (let ((reports (my/pg-test--reports (my/project-git-init "essay" t))))
+      (should (= (length reports) 1))
+      (pcase-let ((`(,kind ,title ,lines) (car reports)))
+        (should (eq kind 'failed))
+        (should (string-match-p "essay" title))
+        (should (member (format "Server: %s" (format my/project-git-remote-format "essay"))
+                        lines))
+        (should (seq-some (lambda (l) (string-prefix-p "    " l)) lines))))))
+
+(ert-deftest my/pg-test-set-remote-all ()
+  "Every project repository gets the configured server and is pushed;
+one report.  A project that is no repository, and two projects whose
+server names collide, are named and left alone."
+  (my/pg-test--with-projects
+    (let ((old (concat "file://" (directory-file-name server) "/old/%s.git"))
+          (essay (my/pg-test--project projects "essay"))
+          (book (my/pg-test--project projects "książka"))
+          (twin-a (my/pg-test--project projects "zazolc"))
+          (twin-b (my/pg-test--project projects "zażółć")))
+      (my/pg-test--project projects "plain")
+      (dolist (slug '("essay" "książka" "zazolc" "zażółć"))
+        (my/project-git-init slug t)
+        (my/pg-test--git (my/project-git--directory slug) "remote" "add" "origin"
+                         (format old slug)))
+      (setq my/project-git-remote-format (my/pg-test--bare server "essay"))
+      (my/pg-test--bare server "ksiazka")
+      (let* ((result nil)
+             (reports (my/pg-test--reports
+                        (setq result (my/project-git-set-remote-all)))))
+        (should (= (length reports) 1))
+        (should (eq (car (car reports)) 'failed))
+        (should (= (length (plist-get result :done)) 2))
+        (should (= (length (plist-get result :failed)) 3))
+        (should (seq-some (lambda (l) (string-match-p "\\`plain: not a git repository" l))
+                          (plist-get result :failed))))
+      (should (equal (my/pg-test--git essay "remote" "get-url" "origin")
+                     (format my/project-git-remote-format "essay")))
+      (should (equal (my/pg-test--git book "remote" "get-url" "origin")
+                     (format my/project-git-remote-format "ksiazka")))
+      (should (equal (my/pg-test--git book "rev-parse" "--abbrev-ref" "@{u}") "origin/main"))
+      (should (equal (my/pg-test--git (expand-file-name "ksiazka.git" server)
+                                      "log" "--format=%s" "main")
+                     "Start project 'książka'"))
+      ;; The colliding pair keeps the old remotes.
+      (should (equal (my/pg-test--git twin-a "remote" "get-url" "origin") (format old "zazolc")))
+      (should (equal (my/pg-test--git twin-b "remote" "get-url" "origin") (format old "zażółć"))))))
+
+(ert-deftest my/pg-test-set-remote-all-push-failure-keeps-remote ()
+  "A push that fails is reported with git's words; the new remote stays,
+so the next push of the automatic commits goes to the right server."
+  (my/pg-test--with-projects
+    (let ((dir (my/pg-test--project projects "essay")))
+      (my/project-git-init "essay" t)
+      (setq my/project-git-remote-format
+            (concat "file://" (directory-file-name server) "/gone/%s.git"))
+      (let* ((result nil)
+             (reports (my/pg-test--reports (setq result (my/project-git-set-remote-all)))))
+        (should (eq (car (car reports)) 'failed))
+        (should (null (plist-get result :done)))
+        (should (string-match-p "no remote -> .*, push failed:"
+                                (car (plist-get result :failed)))))
+      (should (equal (my/pg-test--git dir "remote" "get-url" "origin")
+                     (format my/project-git-remote-format "essay"))))))
+
+(ert-deftest my/pg-test-ssh-cannot-hang ()
+  "SSH gives up on an unreachable server after a few seconds and never
+asks a question, as in the automatic commits."
+  (let ((ssh (getenv-internal "GIT_SSH_COMMAND" (my/project-git--env))))
+    (should (string-match-p "ConnectTimeout=5" ssh))
+    (should (string-match-p "BatchMode=yes" ssh))))
+
+;; ============================================================
 ;; BEHIND THE SERVER
 ;; ============================================================
 

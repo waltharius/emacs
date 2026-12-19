@@ -645,6 +645,22 @@ first: on exit it still writes to the old places.
 - [ ] =M-x my/repo-docs-mode= off: the preview server stops and Export
       has no =r=; on again: =r= back.
 
+** R102. Projects pointed at the server [0/4]
+- [ ] =C-c n , ,=, /Project repositories/, /Remote format/: the address of
+      the server in use (Forgejo:
+      =ssh://git@git-ssh.home.lan:2022/heniekk/%s.git=); save.
+- [ ] =C-c n p G R=: one report; every project under /Pushed:/ with its
+      old and new address; =zastanawiając-się-nad-człowiekiem= as
+      =zastanawiajac-sie-nad-czlowiekiem=.  On the server: the
+      repositories exist and hold the commits.
+- [ ] A new project (=C-c n p n=) with Polish letters in the title: no
+      report, and its repository appears on the server under the ASCII
+      name.
+- [ ] Set /Remote format/ to a host that does not exist and create a
+      project: within seconds a FAILED report naming the project, the
+      address and what git said; the project is on disk.  Set the
+      format back, =C-c n p G R=.
+
 ** R101. The description of a writing project [0/4]
 - [ ] =C-c n p n=, a new project: the second question is "What is the
       project for"; type a sentence.  The hub opens with =Description=
