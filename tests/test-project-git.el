@@ -295,6 +295,20 @@ remote comes back."
         (should (equal (my/pg-test--git dir "remote" "get-url" "origin")
                        "file:///old/essay.git"))))))
 
+(ert-deftest my/pg-test-set-remote-all-without-projects-says-where ()
+  "No project on this machine: R refuses and says in which folder it
+looked and how projects get here -- not a DONE with nothing in it."
+  (my/pg-test--with-projects
+    (setq my/project-git-remote-format (concat "file://" (directory-file-name server) "/%s.git"))
+    (let ((reports (my/pg-test--reports (my/project-git-set-remote-all))))
+      (should (= (length reports) 1))
+      (pcase-let ((`(,kind ,_ ,lines) (car reports)))
+        (should (eq kind 'refused))
+        (should (member (format "No writing projects in %s on this machine"
+                                (abbreviate-file-name projects))
+                        lines))
+        (should (member "Projects get to a machine only through git, not Syncthing." lines))))))
+
 (ert-deftest my/pg-test-set-remote-all ()
   "Every project repository gets the configured server and is pushed;
 one report.  A project that is no repository, and two projects whose

@@ -318,10 +318,30 @@ visible, and it names the thing that needs configuring."
   (when (fboundp 'my/writing-project-directory)
     (ignore-errors (my/writing-project-directory slug))))
 
+(defun my/project-git--no-projects-lines ()
+  "Lines saying there is no project on this machine, where it looked, what to do.
+A machine gets the projects only through git: the projects folder is
+outside the notes and not synchronised."
+  (let ((dir (abbreviate-file-name
+              (if (boundp 'my/writing-projects-directory)
+                  my/writing-projects-directory
+                "the projects folder"))))
+    (append
+     (list (format "No writing projects in %s on this machine" dir)
+           "(a project is a folder there holding its hub, <folder name>.org)."
+           ""
+           "Projects get to a machine only through git, not Syncthing.")
+     (if (fboundp 'my/project-server-clone-missing)
+         (list "Those on the server: C-c n p G m clones them (also by itself at start-up).")
+       (list "Those on the server: clone each into a folder named as the project,"
+             (format "e.g. cd %s && git clone ADDRESS zażółć-gęślą-jaźń" dir)
+             "(the address of its repository, the folder named as its hub file).")))))
+
 (defun my/project-git--read-slug (prompt)
   "Prompt for a project slug."
   (let ((slugs (my/project-git--slugs)))
-    (unless slugs (user-error "No writing projects"))
+    (unless slugs
+      (user-error "%s" (string-join (seq-take (my/project-git--no-projects-lines) 2) " ")))
     (completing-read prompt slugs nil t nil nil
                      (when (fboundp 'my/writing-current-project)
                        (my/writing-current-project)))))
@@ -367,6 +387,11 @@ Each returns a list of lines, or nil to add nothing.")
 (defun my/project-git-remote-url (slug)
   "Return the URL project SLUG gets from `my/project-git-remote-format'."
   (my/project-git--remote-url slug))
+
+(defun my/project-git-run (dir &rest args)
+  "Run git ARGS in DIR as this module does; return (STATUS . OUTPUT), for other modules.
+No prompt, SSH answering in seconds, everything in the git output log."
+  (apply #'my/project-git--run dir args))
 
 (defun my/project-git-report (kind title lines)
   "Report of KIND with TITLE and LINES, as this module reports; for other modules."
@@ -752,8 +777,15 @@ Returns a plist: :done and :failed (lists of project slugs), or
          (steps (car plan))
          (skipped (cdr plan))
          done failed)
-    (if (not (my/project-git--confirm-plan steps))
-        (progn (message "Nothing changed") (list :cancelled t))
+    (cond
+     ((not (or steps skipped))
+      (my/project-git--show-report 'refused "No projects to point at the server"
+                                   (my/project-git--no-projects-lines))
+      (list :done nil :failed nil))
+     ((not (my/project-git--confirm-plan steps))
+      (message "Nothing changed")
+      (list :cancelled t))
+     (t
       (dolist (step steps)
         (pcase-let* ((`(,slug ,dir ,old ,url) step)
                      (changed (not (equal old url))))
@@ -798,10 +830,9 @@ Returns a plist: :done and :failed (lists of project slugs), or
           (append (list "" "Left alone:")
                   (mapcar (lambda (l) (concat "  " l)) skipped)))
         (when (or failed skipped)
-          (list "" (format "All git printed: C-c n p G l (%s)." my/project-git-log-buffer)))
-        (unless (or done failed skipped) (list "No projects."))))
+          (list "" (format "All git printed: C-c n p G l (%s)." my/project-git-log-buffer)))))
       (list :done (mapcar #'car done)
-            :failed (append (mapcar #'caar failed) skipped)))))
+            :failed (append (mapcar #'caar failed) skipped))))))
 
 ;;;###autoload
 (defun my/project-git-init (slug &optional quiet)

@@ -1,6 +1,6 @@
 ;;; 441-project-server.el --- The projects' git server through its API: organisation, repositories, moves -*- lexical-binding: t; -*-
 
-;; MyPKS-Requires: 439-project-git
+;; MyPKS-Requires: 428-writing-projects 439-project-git
 ;; MyPKS-Optional: yes
 ;; MyPKS-Switch: my/project-server-mode
 ;; Docs: ~/.emacs.d/function_helper.org::#project-server
@@ -20,10 +20,26 @@
 ;;     (`my/project-server-setup', C-c n p G o);
 ;;   - move the projects' repositories from the user's own account into
 ;;     that organisation, keeping their history and leaving a redirect
-;;     (`my/project-server-move-projects', C-c n p G M).
+;;     (`my/project-server-move-projects', C-c n p G M);
+;;   - clone the projects of the organisation this machine does not have
+;;     yet, at start-up and on demand (`my/project-server-clone-missing',
+;;     C-c n p G m), and forget one here so that it is not cloned again
+;;     (`my/project-server-forget-project', C-c n p G F).
 ;;
 ;;   C-c n p G o   check the server, set up the organisation
 ;;   C-c n p G M   move the projects into it
+;;   C-c n p G m   clone the projects missing here
+;;   C-c n p G F   forget a project here (nothing deleted)
+;;
+;; CLONING, SAFELY.  Only from the owner the remote format names, and
+;; only when that owner is an organisation of the projects' own: never
+;; the user's account, never an owner a repository of the notes, the
+;; settings or this configuration is pushed to (`my/auto-commit-kept-folders',
+;; 207-git.el) -- the repositories of the notes are never cloned into
+;; the projects folder.  Each repository is cloned into a hidden folder
+;; first and kept only when it holds a hub, <slug>.org with
+;; #+project_slug: <slug>; it then becomes the folder <slug>, Polish
+;; letters and all.  A folder already taken is left alone and named.
 ;;
 ;; WHICH SERVERS.  Forgejo (and Gitea, Codeberg: one API), GitLab and
 ;; GitHub, chosen in 439's `my/project-git-server-type'.  `plain' has
@@ -50,6 +66,11 @@
 ;; without one, which reads public data only.
 ;;
 ;; RELATION TO OTHER MODULES
+;; - 428-writing-projects.el: the projects folder and a project's
+;;   folder, where the missing projects are cloned.  Required.
+;; - 207-git.el: `my/auto-commit-kept-folders', the repositories whose
+;;   owners are never cloned from; without it only the user's own
+;;   account is refused.
 ;; - 439-project-git.el: its settings (server type, remote format), its
 ;;   project list and remotes, and two hooks
 ;;   (`my/project-git-before-push-functions',
@@ -67,6 +88,9 @@
 (require 'auth-source)
 
 (declare-function ghub-request "ghub")
+(declare-function my/writing-project-directory "428-writing-projects")
+(declare-function my/auto-commit-kept-folders "207-git")
+(defvar my/writing-projects-directory)
 (defvar ghub-insecure-hosts)
 
 ;; The library of the requests, installed when missing, loaded at the
@@ -106,6 +130,26 @@ each user has one -- and is made by `my/project-server-setup' when it
 does not exist.  Nil: the projects live in the user's own account."
   :type '(choice (string :tag "Organisation")
                  (const :tag "The user's own account" nil))
+  :group 'my/project-server)
+
+(defcustom my/project-server-clone-at-start t
+  "Non-nil: at start-up, the projects missing here are cloned.
+From the organisation the remote format names, once Emacs is idle; a
+server that does not answer is skipped quietly.  Off: only by hand,
+C-c n p G m."
+  :type 'boolean
+  :group 'my/project-server)
+
+(defcustom my/project-server-start-timeout 10
+  "Seconds the server has to list the projects at start-up."
+  :type 'integer
+  :group 'my/project-server)
+
+(defcustom my/project-server-ignored-repositories nil
+  "Repositories of the organisation never cloned on this machine.
+Their names on the server.  Added by `my/project-server-forget-project'
+(C-c n p G F); remove a name to have the project cloned again."
+  :type '(repeat (string :tag "Name on the server"))
   :group 'my/project-server)
 
 (defcustom my/project-server-use-token t
@@ -209,11 +253,12 @@ Looked up by the server's host and `my/project-server-user'."
 ;; REQUESTS
 ;; ============================================================
 
-(defun my/project-server--request (method resource &optional params)
+(defun my/project-server--request (method resource &optional params unpaginate)
   "Send METHOD RESOURCE with PARAMS to the API; return (STATUS . BODY).
 STATUS is 200 on success, the HTTP code of a refusal, or nil when the
 server could not be reached (BODY is then the error's text).  Errors
-are answers here, never signals: the caller reports them."
+are answers here, never signals: the caller reports them.  UNPAGINATE
+non-nil: every page of a list, as one list."
   (unless (fboundp 'ghub-request)
     (require 'ghub))
   (let* ((host (my/project-server--api-host))
@@ -229,6 +274,7 @@ are answers here, never signals: the caller reports them."
                                 :host host
                                 :auth (or token 'none)
                                 :username my/project-server-user
+                                :unpaginate unpaginate
                                 :silent t))
       (ghub-http-error (cons (nth 1 err) (nth 4 err)))
       (error (cons nil (error-message-string err))))))
@@ -565,6 +611,280 @@ Lisp nothing is moved without it."
         (list :moved (length moved) :failed (length failed)))))))
 
 ;; ============================================================
+;; THE PROJECTS MISSING HERE
+;; ============================================================
+
+(defun my/project-server--list-repositories (owner)
+  "Return the answer listing the repositories of the organisation OWNER.
+\(STATUS . NAMES) when it succeeded, the names as on the server."
+  (let ((answer (pcase (my/project-server--forge)
+                  ('gitlab (my/project-server--request
+                            "GET" (concat "/groups/" (my/project-server--path-part owner)
+                                          "/projects")
+                            nil t))
+                  (_ (my/project-server--request
+                      "GET" (format "/orgs/%s/repos" owner) nil t)))))
+    (if (eq (car answer) 200)
+        (cons 200 (delq nil (mapcar (lambda (repo)
+                                      (or (alist-get 'path repo) (alist-get 'name repo)))
+                                    (cdr answer))))
+      answer)))
+
+(defun my/project-server--clone-owner ()
+  "Return the owner the projects are cloned from: the remote format's."
+  (and my/project-git-remote-format
+       (car (my/project-server--owner-name
+             (format my/project-git-remote-format "x")))))
+
+(defun my/project-server--folder-owners ()
+  "Return ((OWNER . FOLDER) ...): the owners the other repositories push to.
+The notes, the settings folder, the planner, this configuration -- every
+folder 207-git keeps in git that is not a writing project."
+  (let ((projects (file-name-as-directory
+                   (expand-file-name my/writing-projects-directory)))
+        owners)
+    (when (fboundp 'my/auto-commit-kept-folders)
+      (dolist (dir (my/auto-commit-kept-folders))
+        (unless (or (string-prefix-p projects (file-name-as-directory (expand-file-name dir)))
+                    (not (file-directory-p (expand-file-name ".git" dir))))
+          (dolist (line (split-string
+                         (or (cdr (my/project-git-run dir "config" "--get-regexp"
+                                                       "^remote\\..*\\.url$"))
+                             "")
+                         "\n" t))
+            (let ((owner (car (my/project-server--owner-name
+                               (cadr (split-string line))))))
+              (when owner (push (cons owner (abbreviate-file-name dir)) owners)))))))
+    (nreverse owners)))
+
+(defun my/project-server--clone-refusal (owner)
+  "Return lines saying why projects are not cloned from OWNER, or nil."
+  (cond
+   ((null owner)
+    (list "The remote format names no owner: C-c n , , -> Tools -> Git ->"
+          "Project repositories -> Remote format."))
+   ((equal owner my/project-server-user)
+    (list (format "The remote format names your own account, %s." owner)
+          "Projects are cloned only from an organisation of their own, so that"
+          "the repositories of the notes or of this configuration, which may be"
+          "in that account, never land in the projects folder."
+          "Set one up and move the projects there: C-c n p G o, then C-c n p G M."))
+   (t
+    (let ((shared (seq-filter (lambda (pair) (equal (car pair) owner))
+                              (my/project-server--folder-owners))))
+      (when shared
+        (append
+         (list (format "%s is also where these repositories go:" owner))
+         (mapcar (lambda (pair) (format "  %s" (cdr pair))) shared)
+         (list "Projects are cloned only from an organisation of their own:"
+               "C-c n p G o makes one, C-c n p G M moves the projects there.")))))))
+
+(defun my/project-server--present ()
+  "Return the names on the server of the projects already here."
+  (delete-dups
+   (delq nil
+         (mapcan (lambda (slug)
+                   (list (cdr (my/project-server--owner-name
+                               (my/project-git-project-remote slug)))
+                         (ignore-errors (my/project-git-repository-name slug))))
+                 (my/project-git-projects)))))
+
+(defun my/project-server--hub-slug (dir)
+  "Return the slug of the hub in DIR, or nil.
+The hub is <slug>.org at the top of DIR holding #+project_slug: <slug>."
+  (seq-some
+   (lambda (file)
+     (let ((slug (file-name-base file)))
+       (with-temp-buffer
+         (insert-file-contents file nil 0 4000)
+         (goto-char (point-min))
+         (and (re-search-forward "^#\\+project_slug:[ \t]*\\(.+?\\)[ \t]*$" nil t)
+              (equal (match-string 1) slug)
+              slug))))
+   (directory-files dir t "\\.org\\'")))
+
+(defun my/project-server--clone-one (name projects)
+  "Clone the repository NAME into PROJECTS; return (RESULT . LINE).
+RESULT is `done', `skipped' or `failed'.  Cloned into a hidden folder
+first; kept, as the folder of its hub's slug, only with a hub and that
+folder free."
+  (let* ((url (format my/project-git-remote-format name))
+         (temp (expand-file-name (concat ".clone-" name) projects)))
+    (when (file-directory-p temp)
+      ;; Left by an interrupted clone of this function; nothing else
+      ;; writes a folder of that name.
+      (delete-directory temp t))
+    (let ((result (my/project-git-run projects "clone" "--quiet" url temp)))
+      (if (not (eq (car result) 0))
+          (cons 'failed (format "%s: not cloned: %s" name
+                                (car (split-string (or (cdr result) "") "[\r\n]+" t))))
+        (let* ((slug (my/project-server--hub-slug temp))
+               (target (and slug (expand-file-name slug projects))))
+          (cond
+           ((null slug)
+            (delete-directory temp t)
+            (cons 'skipped (format "%s: no hub (<name>.org with #+project_slug:), not a writing project"
+                                   name)))
+           ((file-exists-p target)
+            (delete-directory temp t)
+            (cons 'skipped (format "%s: the folder %s is taken; move it away, then C-c n p G m"
+                                   name (abbreviate-file-name target))))
+           (t
+            (rename-file temp target)
+            (cons 'done (format "%s -> %s" name (abbreviate-file-name
+                                                  (file-name-as-directory target)))))))))))
+
+;;;###autoload
+(defun my/project-server-clone-missing (&optional interactive)
+  "Clone the projects of the organisation this machine does not have yet.
+
+The organisation is the owner the remote format names; its
+repositories are listed through the API.  Not cloned: those already
+here, those forgotten here (`my/project-server-ignored-repositories'),
+and -- after cloning -- those without a hub, or whose folder is taken.
+Refused, with the reason, when the owner is the user's own account or
+an owner the notes or this configuration push to.
+
+INTERACTIVE is non-nil when called as a command; then the reasons for
+doing nothing are said too.  At start-up (`my/project-server-clone-at-start')
+it reports only what it did, failed or refused, and a server that does
+not answer within `my/project-server-start-timeout' seconds is skipped
+quietly.  Returns a plist :done :skipped :failed of lines, or a symbol
+saying why nothing was tried."
+  (interactive (list t))
+  (catch 'done
+    (let ((why (cond ((not (my/project-server--ready-p)) "the project server is not set up: C-c n p G o")
+                     ((not (eq my/project-git-sync 'server)) "Sync is not `server' (C-c n p G s)")
+                     ((not my/project-git-remote-format) "no Remote format (C-c n , , -> Tools -> Git -> Project repositories)")
+                     ((not (boundp 'my/writing-projects-directory)) "428-writing-projects is off"))))
+      (when why
+        (when interactive (user-error "Not cloned: %s" why))
+        (throw 'done 'not-ready)))
+    (let* ((owner (my/project-server--clone-owner))
+           (refusal (my/project-server--clone-refusal owner)))
+      (when refusal
+        (my/project-server--report 'refused "Projects not cloned" refusal)
+        (throw 'done 'refused))
+      (let ((answer (if interactive
+                        (my/project-server--list-repositories owner)
+                      (with-timeout (my/project-server-start-timeout (cons nil 'timeout))
+                        (my/project-server--list-repositories owner)))))
+        (unless (eq (car answer) 200)
+          (if interactive
+              (my/project-server--report
+               'failed (format "Projects of %s not listed" owner)
+               (list (my/project-server--describe answer)))
+            (message "Projects of %s not listed: %s" owner
+                     (my/project-server--describe answer)))
+          (throw 'done 'unreachable))
+        (let* ((projects (file-name-as-directory
+                          (expand-file-name my/writing-projects-directory)))
+               (present (my/project-server--present))
+               (missing (seq-remove (lambda (name)
+                                      (or (member name present)
+                                          (member name my/project-server-ignored-repositories)))
+                                    (cdr answer)))
+               done skipped failed)
+          (when (and missing (not (file-directory-p projects)))
+            (make-directory projects t))
+          (dolist (name missing)
+            (let ((result (my/project-server--clone-one name projects)))
+              (pcase (car result)
+                ('done (push (cdr result) done))
+                ('skipped (push (cdr result) skipped))
+                (_ (push (cdr result) failed)))))
+          (setq done (nreverse done) skipped (nreverse skipped) failed (nreverse failed))
+          (if (or done failed skipped)
+              (my/project-server--report
+               (if failed 'failed 'done)
+               (format "Projects cloned from %s" owner)
+               (append (when done (cons "Cloned:" (mapcar (lambda (l) (concat "  " l)) done)))
+                       (when skipped
+                         (append (list "" "Not kept here:")
+                                 (mapcar (lambda (l) (concat "  " l)) skipped)))
+                       (when failed
+                         (append (list "" "Failed:")
+                                 (mapcar (lambda (l) (concat "  " l)) failed)
+                                 (list "All git printed: C-c n p G l.")))
+                       (when (or skipped done)
+                         (list ""
+                               "A repository that is not a project here is cloned again"
+                               "at every start: C-c n p G F forgets it on this machine."))))
+            (when interactive
+              (message "Nothing to clone: all %d project(s) of %s are here%s"
+                       (length (cdr answer)) owner
+                       (if my/project-server-ignored-repositories
+                           (format " or forgotten (%d)"
+                                   (length my/project-server-ignored-repositories))
+                         ""))))
+          (list :done done :skipped skipped :failed failed))))))
+
+(defun my/project-server--clone-at-start ()
+  "Clone the missing projects once Emacs is idle after start-up."
+  (when (and my/project-server-clone-at-start (not noninteractive))
+    (run-with-idle-timer 5 nil
+                         (lambda ()
+                           (when (bound-and-true-p my/project-server-mode)
+                             (my/project-server-clone-missing))))))
+
+;; ============================================================
+;; FORGETTING A PROJECT HERE
+;; ============================================================
+
+(defun my/project-server--web-page (owner name)
+  "Return the web page of the repository OWNER/NAME, or nil."
+  (pcase (my/project-server--forge)
+    ('github (format "https://github.com/%s/%s" owner name))
+    (_ (and my/project-server-url
+            (format "%s/%s/%s" (string-trim-right my/project-server-url "/") owner name)))))
+
+(defun my/project-server--delete-steps ()
+  "Where the server's web page deletes a repository."
+  (pcase (my/project-server--forge)
+    ('gitlab "Settings -> General -> Advanced -> Delete project")
+    ('github "Settings -> Danger Zone -> Delete this repository")
+    (_ "Settings -> Danger zone -> Delete this repository")))
+
+;;;###autoload
+(defun my/project-server-forget-project (slug)
+  "Stop project SLUG from being cloned on this machine; delete nothing.
+
+Its name on the server goes into `my/project-server-ignored-repositories'
+(saved in this machine's settings).  The project's folder here and its
+repository on the server both stay: the report says where each is and
+how to delete it, a decision this command does not take."
+  (interactive
+   (list (completing-read "Forget on this machine: " (my/project-git-projects) nil t)))
+  (let* ((remote (my/project-git-project-remote slug))
+         (owner-name (my/project-server--owner-name remote))
+         (name (or (cdr owner-name) (ignore-errors (my/project-git-repository-name slug))))
+         (owner (or (car owner-name) (my/project-server--clone-owner)))
+         (dir (ignore-errors (my/writing-project-directory slug)))
+         (page (and owner name (my/project-server--web-page owner name))))
+    (unless name
+      (user-error "%s has no name on the server" slug))
+    (unless (member name my/project-server-ignored-repositories)
+      (customize-save-variable 'my/project-server-ignored-repositories
+                               (append my/project-server-ignored-repositories (list name))))
+    (my/project-server--report
+     'done (format "Project %s forgotten on this machine" slug)
+     (append
+      (list (format "%s is not cloned again here (Ignored repositories: %s)." slug name)
+            ""
+            "Nothing was deleted.  Still there:")
+      (when dir
+        (list (format "  here:  %s" (abbreviate-file-name dir))
+              "         while it is there, it is a project as before; delete the"
+              "         folder (to the trash) when it is no longer wanted"))
+      (when page
+        (list (format "  on the server:  %s" page)
+              (format "         delete it there: %s" (my/project-server--delete-steps))))
+      (list ""
+            "Other machines clone it again at their start until it is deleted"
+            "on the server, or forgotten on each of them (C-c n p G F).")))
+    name))
+
+;; ============================================================
 ;; WHAT THE NEXT STEPS SAY
 ;; ============================================================
 
@@ -587,7 +907,9 @@ Lisp nothing is moved without it."
 
 (defconst my/project-server--menu-entries
   '((append my/project-git-menu "n" ("o" "Server: check, organisation" my/project-server-setup))
-    (append my/project-git-menu "o" ("M" "Move projects into it" my/project-server-move-projects)))
+    (append my/project-git-menu "o" ("M" "Move projects into it" my/project-server-move-projects))
+    (append my/project-git-menu "M" ("m" "Clone projects missing here" my/project-server-clone-missing))
+    (append my/project-git-menu "m" ("F" "Forget a project here" my/project-server-forget-project)))
   "Menu entries of this module, for `my/transient-entries'.")
 
 ;; ============================================================
@@ -607,9 +929,11 @@ machine's settings."
   (if my/project-server-mode
       (progn
         (add-hook 'my/project-git-before-push-functions #'my/project-server-ensure-repository)
-        (add-hook 'my/project-git-next-steps-functions #'my/project-server--next-steps t))
+        (add-hook 'my/project-git-next-steps-functions #'my/project-server--next-steps t)
+        (add-hook 'emacs-startup-hook #'my/project-server--clone-at-start))
     (remove-hook 'my/project-git-before-push-functions #'my/project-server-ensure-repository)
-    (remove-hook 'my/project-git-next-steps-functions #'my/project-server--next-steps))
+    (remove-hook 'my/project-git-next-steps-functions #'my/project-server--next-steps)
+    (remove-hook 'emacs-startup-hook #'my/project-server--clone-at-start))
   (with-eval-after-load '212-transient
     (when (fboundp 'my/transient-entries)
       (my/transient-entries my/project-server-mode my/project-server--menu-entries))))

@@ -645,6 +645,26 @@ first: on exit it still writes to the old places.
 - [ ] =M-x my/repo-docs-mode= off: the preview server stops and Export
       has no =r=; on again: =r= back.
 
+** R110. Projects: cloned where missing, forgotten here [0/5]
+- [ ] On a machine without the projects (=C-c n p G R= says /No writing
+      projects in ~/projects/ on this machine/), with the project server
+      set up there (Url, User, token): restart.  A few seconds after
+      start a DONE /Projects cloned from .../ lists the projects, each
+      in a folder with Polish letters; =C-c n , g= shows them on the
+      server.
+- [ ] =C-c n p G m= again: "Nothing to clone: all N project(s) ... are
+      here" in the echo area, no report.
+- [ ] A test repository in the organisation without a hub (made on the
+      web, with a README): =m= lists it under /Not kept here/, no
+      folder of it in =~/projects/=.  =C-c n p G F= is for projects
+      here, so delete the test repository on the web.
+- [ ] =C-c n p G F= on a project: DONE /forgotten on this machine/,
+      naming its folder and its web page; nothing deleted.  Move its
+      folder to the trash, restart: it is not cloned.  Remove its name
+      from /Ignored repositories/, =m=: back.
+- [ ] Off the home network (phone hotspot): start Emacs, no report and
+      no wait beyond ten seconds.
+
 ** R109. Projects: the server through its API [0/6]
 - [ ] Restart: ghub installed (=M-x list-packages=, ghub "installed").
       =C-c n p G n=: a part /Through the server's API/, naming what is

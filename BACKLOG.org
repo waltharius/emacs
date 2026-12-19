@@ -1174,11 +1174,10 @@ Agreed with the owner; delivered in steps, each with tests:
    another machine of the settings folder (=hosts/<host>/=) or from a
    file, the token never exported (its absence named, with how to add
    it), a test after import.
-5. Missing projects cloned at start-up: never from the namespace of the
-   notes or the configuration, only repositories with a hub
-   (=<name>.org= holding =#+project_slug:=), a folder already taken
-   skipped and named; a project removed from the settings stays on disk
-   and on the server, and the user is told to remove both.
+5. Done in 2026-12-19n: missing projects cloned at start-up and with
+   =C-c n p G m=, never from the user's account or the notes' owner,
+   only repositories with a hub, a taken folder left alone; =C-c n p G
+   F= forgets a project here, deleting nothing.
 ** Later
 - How changes to this configuration reach existing installations
   without breaking them: defaults that keep the old behaviour, notices,

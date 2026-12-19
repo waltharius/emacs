@@ -5066,6 +5066,8 @@ none of that.  The projects stay in the automatic commits of
 | =R= | =my/project-git-set-remote-all= | Point all at the server, push |
 | =o= | =my/project-server-setup=  | Check the server, set up the organisation (441-project-server) |
 | =M= | =my/project-server-move-projects= | Move the projects into it (441-project-server) |
+| =m= | =my/project-server-clone-missing= | Clone the projects missing here (441-project-server) |
+| =F= | =my/project-server-forget-project= | Forget a project here, delete nothing (441-project-server) |
 | =g= | =magit-status=             | Everything else                 |
 | =l= | =my/project-git-show-log=  | The git output log              |
 
@@ -5109,9 +5111,9 @@ for the chosen type and the name each project has on the server.
 With =441-project-server.el= on, the server's API makes each
 repository before its first push and sets up the organisation the
 projects live in ([[#project-server][The projects' server through its API]]); push-to-create
-is then not needed.  Settings copied between machines and projects
-cloned on a new machine come in later steps (BACKLOG.org, /Writing
-projects/).
+is then not needed.  It also clones the projects a machine does not
+have yet ([[#project-server-clone][Projects missing on this machine]]).  Settings copied between
+machines come in a later step (BACKLOG.org, /Writing projects/).
 
 ** Removing a remote by hand
 :PROPERTIES:
@@ -5370,6 +5372,8 @@ module then does nothing.
 | (by itself)        | =my/project-server-ensure-repository= | before a project's first push, makes its repository, private, when it is not there |
 | =o=                | =my/project-server-setup=           | checks the connection and the token, sets up the organisation |
 | =M=                | =my/project-server-move-projects=   | moves the projects' repositories into the organisation |
+| =m= (and at start-up) | =my/project-server-clone-missing=  | clones the organisation's projects this machine does not have |
+| =F=                | =my/project-server-forget-project=  | keeps a project from being cloned here again; deletes nothing |
 
 *The module's switch*, =my/project-server-mode= (on by default; /C-c n
 , ,/ -> /Modules/).  Off: pushes go as before, the repository made by
@@ -5443,6 +5447,74 @@ server could not be reached, the token was refused (401: wrong,
 expired, or another user's), not allowed (403: a permission missing
 from the token).
 
+** Projects missing on this machine (m, and at start-up)
+:PROPERTIES:
+:CUSTOM_ID: project-server-clone
+:END:
+
+The projects folder is not synchronised: a machine gets a project only
+through git.  On a new machine, or after a project was started
+elsewhere, =m= (=my/project-server-clone-missing=) asks the server for
+the repositories of the organisation and clones those not here.  With
+/Clone at start/ on (the default) it also runs by itself, once Emacs
+has been idle for a few seconds after start-up; a server that does not
+answer within /Start timeout/ (10 seconds) is skipped without a word,
+as on a laptop away from home.
+
+*Where from.*  The owner the remote format names (the part before
+=%s=), so that the projects come from where they are pushed.  Refused,
+with the reason in a report:
+
+- that owner is the user's own account -- the notes and this
+  configuration may be there, and they never belong in the projects
+  folder.  Set up an organisation and move the projects there first
+  (=o=, then =M=);
+- a repository of the notes, the settings folder, the planner or this
+  configuration pushes to that owner too; the report names which.
+
+*What is kept.*  Each repository is cloned into a hidden folder
+(=.clone-NAME=) of the projects folder, then:
+
+| Found in the clone                                | Result                                           |
+|---------------------------------------------------+--------------------------------------------------|
+| =<slug>.org= holding =#+project_slug: <slug>=         | moved to the folder =<slug>=: a project, Polish letters and all |
+| no such hub                                       | removed again: not a writing project; named under /Not kept here/ |
+| a hub, but the folder =<slug>= exists already       | removed again; that folder is left as it is and named |
+
+Not cloned at all: a project already here (by its remote, or by its
+name on the server), and the repositories forgotten here (below).  One
+report of what was cloned and what not; nothing to do -- no report at
+start-up, a message after =m=.
+
+A repository of the organisation that is not a project here is cloned
+and removed again at every start: forget it here with =F=, or move it
+out of the organisation.
+
+** Forgetting a project here (F)
+:PROPERTIES:
+:CUSTOM_ID: project-server-forget
+:END:
+
+=F= (=my/project-server-forget-project=) puts the project's name on
+the server into /Ignored repositories/, saved in this machine's
+settings: =m= and the start-up never clone it here again.
+
+*Nothing is deleted.*  The project's folder here stays -- and while it
+is there it is a project as before -- and so does its repository on
+the server.  The report says where each one is and how to delete it:
+
+1. The folder: delete it in a file manager (to the trash), or in a
+   terminal with =rm -r= followed by the folder the report names.
+2. The repository on the server: its web page, the address in the
+   report, then /Settings -> Danger zone -> Delete this repository/
+   (Forgejo, GitHub) or /Settings -> General -> Advanced -> Delete
+   project/ (GitLab).  This deletes its history for every machine.
+
+Other machines clone it again at their next start until it is deleted
+on the server, or forgotten on each of them with =F=.  To have it
+cloned here again: remove its name from /Ignored repositories/
+(/C-c n , , -> Tools -> Git -> Project server (API)/), then =m=.
+
 ** Where a repository is made
 
 Where the push will go: in the owner the remote format names, the
@@ -5470,6 +5542,9 @@ https://docs.github.com/en/rest/repos/repos
 | =my/project-server-user=         | the account's user name; the token's /login/      |
 | =my/project-server-namespace=    | the organisation for the projects, or nil       |
 | =my/project-server-use-token=    | send the token (off: public data only)          |
+| =my/project-server-clone-at-start= | clone the projects missing here at start-up  |
+| =my/project-server-start-timeout= | seconds the server has to answer at start-up  |
+| =my/project-server-ignored-repositories= | names on the server never cloned here (=F=) |
 
 Module: =modules/400-notes-extensions/441-project-server.el=
 

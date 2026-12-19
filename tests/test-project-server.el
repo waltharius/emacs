@@ -22,7 +22,7 @@
 
 (load (expand-file-name "helper" (file-name-directory (or load-file-name buffer-file-name)))
       nil t)
-(my/test-load-modules "428-writing-projects" "439-project-git" "441-project-server")
+(my/test-load-modules "207-git" "428-writing-projects" "439-project-git" "441-project-server")
 
 (unless (get 'ghub-http-error 'error-conditions)
   (define-error 'ghub-error "Ghub/Url Error" 'error)
@@ -317,6 +317,154 @@ organisation made and nothing moved on a no."
         (should-not (string-search "secret-token"
                                    (with-current-buffer (messages-buffer) (buffer-string))))
         (should-not (assoc "POST" my/ps-test--requests))))))
+
+;; ============================================================
+;; THE PROJECTS MISSING HERE (real git, file:// repositories)
+;; ============================================================
+
+(defun my/ps-test--git (dir &rest args)
+  "Run git ARGS in DIR; return its output, or signal on failure."
+  (with-temp-buffer
+    (let ((default-directory (file-name-as-directory dir)))
+      (unless (eq 0 (apply #'call-process "git" nil t nil args))
+        (error "git %s: %s" (string-join args " ") (buffer-string))))
+    (string-trim (buffer-string))))
+
+(defun my/ps-test--server-repo (server name files)
+  "Make the bare repository SERVER/team/NAME.git holding FILES, ((PATH . TEXT) ...)."
+  (let ((bare (expand-file-name (concat "team/" name ".git") server))
+        (work (make-temp-file "mypks-ps-work" t)))
+    (make-directory bare t)
+    (my/ps-test--git bare "init" "--quiet" "--bare" "-b" "main")
+    (when files
+      (my/ps-test--git work "init" "--quiet" "-b" "main")
+      (dolist (file files)
+        (with-temp-file (expand-file-name (car file) work) (insert (cdr file))))
+      (my/ps-test--git work "add" "-A")
+      (my/ps-test--git work "-c" "user.name=T" "-c" "user.email=t@example.invalid"
+                       "commit" "--quiet" "-m" "start")
+      (my/ps-test--git work "push" "--quiet" bare "main"))
+    (delete-directory work t)))
+
+(defun my/ps-test--hub (slug)
+  "Text of the hub of project SLUG."
+  (format "#+title: %s\n#+category: %s\n#+project_slug: %s\n" slug slug slug))
+
+(defmacro my/ps-test--with-clones (repos &rest body)
+  "Run BODY with an organisation `team' listing REPOS through the API.
+Binds `root', `projects', `server'; the remote format points at
+SERVER/team over file://, Sync is `server'."
+  (declare (indent 1))
+  `(let* ((root (file-name-as-directory (make-temp-file "mypks-ps-" t)))
+          (projects (file-name-as-directory (expand-file-name "projects" root)))
+          (server (expand-file-name "server" root)))
+     (make-directory projects t)
+     (unwind-protect
+         (my/ps-test--with-server
+             (list (list (cons "GET" "/orgs/team/repos") 200
+                         (mapcar (lambda (name) (list (cons 'name name))) ,repos)))
+           (let ((my/writing-projects-directory projects)
+                 (my/project-git-remote-format (concat "file://" server "/team/%s.git"))
+                 (my/project-server-ignored-repositories nil)
+                 (inhibit-message t))
+             (cl-letf (((symbol-function 'my/auto-commit-kept-folders) (lambda () nil)))
+               ,@body)))
+       (delete-directory root t))))
+
+(ert-deftest my/ps-test-clone-missing-projects ()
+  "A missing project is cloned into the folder of its hub's slug, Polish
+letters and all; one without a hub is not kept; one already here, or
+forgotten here, is not cloned."
+  (my/ps-test--with-clones '("zazolc-gesla-jazn" "dotfiles" "book" "old")
+    (my/ps-test--server-repo server "zazolc-gesla-jazn"
+                             `(("zażółć-gęślą-jaźń.org" . ,(my/ps-test--hub "zażółć-gęślą-jaźń"))
+                               ("chapter.org" . "Text.\n")))
+    (my/ps-test--server-repo server "dotfiles" '(("init.el" . ";; not a project\n")))
+    (my/ps-test--server-repo server "old" `(("old.org" . ,(my/ps-test--hub "old"))))
+    ;; book is here already.
+    (make-directory (expand-file-name "book" projects))
+    (with-temp-file (expand-file-name "book/book.org" projects) (insert (my/ps-test--hub "book")))
+    (setq my/project-server-ignored-repositories '("old"))
+    (let ((result (my/project-server-clone-missing t)))
+      (should (equal (length (plist-get result :done)) 1))
+      (should (file-exists-p (expand-file-name "zażółć-gęślą-jaźń/chapter.org" projects)))
+      (should (equal (my/ps-test--git (expand-file-name "zażółć-gęślą-jaźń" projects)
+                                      "remote" "get-url" "origin")
+                     (format my/project-git-remote-format "zazolc-gesla-jazn")))
+      (should (string-match-p "^dotfiles: no hub" (car (plist-get result :skipped))))
+      (should-not (file-exists-p (expand-file-name "old" projects)))
+      ;; Only the projects, no hidden clone left behind.
+      (should (equal (sort (seq-remove (lambda (f) (member f '("." "..")))
+                                       (directory-files projects))
+                           #'string<)
+                     (sort (list "book" "zażółć-gęślą-jaźń") #'string<)))
+      (should (eq (car (car reports)) 'done)))
+    ;; A second run: nothing to clone, no report.
+    (setq reports nil)
+    (let ((result (my/project-server-clone-missing t)))
+      (should (null (plist-get result :done)))
+      (should (equal (length (plist-get result :skipped)) 1)))))
+
+(ert-deftest my/ps-test-clone-keeps-a-taken-folder ()
+  "A folder of the slug that is not this project's repository stays as
+it is; the clone is not kept, and the report names the folder."
+  (my/ps-test--with-clones '("essay-two")
+    (my/ps-test--server-repo server "essay-two" `(("essay.org" . ,(my/ps-test--hub "essay"))))
+    ;; A folder named essay, without a hub: no project, but taken.
+    (make-directory (expand-file-name "essay" projects))
+    (with-temp-file (expand-file-name "essay/mine.txt" projects) (insert "mine"))
+    (let ((result (my/project-server-clone-missing t)))
+      (should (null (plist-get result :done)))
+      (should (string-match-p "the folder .*essay is taken" (car (plist-get result :skipped))))
+      (should (equal (directory-files (expand-file-name "essay" projects) nil "^[^.]")
+                     '("mine.txt"))))))
+
+(ert-deftest my/ps-test-clone-refused-from-the-notes-owner ()
+  "Never cloned from the user's own account, nor from an owner a
+repository of the notes or the configuration goes to: refused and said."
+  (my/ps-test--with-clones '("notes")
+    (let ((my/project-git-remote-format (concat "file://" server "/anna/%s.git")))
+      (should (eq (my/project-server-clone-missing t) 'refused))
+      (should (string-match-p "your own account" (car (nth 2 (car reports))))))
+    (let* ((notes (expand-file-name "notes" root)))
+      (make-directory notes)
+      (my/ps-test--git notes "init" "--quiet")
+      (my/ps-test--git notes "remote" "add" "origin" (concat "file://" server "/team/notes.git"))
+      (cl-letf (((symbol-function 'my/auto-commit-kept-folders) (lambda () (list notes))))
+        (should (eq (my/project-server-clone-missing t) 'refused))
+        (should (member (format "  %s" (abbreviate-file-name notes)) (nth 2 (car reports))))))
+    (should (null (seq-remove (lambda (f) (member f '("." ".."))) (directory-files projects))))))
+
+(ert-deftest my/ps-test-clone-at-start-is-quiet ()
+  "At start-up: an unreachable server or a machine not set up gives no
+report and asks nothing; by hand the failure is reported."
+  (my/ps-test--with-clones nil
+    (setq answers (list (list (cons "GET" "/orgs/team/repos") 502 nil)))
+    (should (eq (my/project-server-clone-missing) 'unreachable))
+    (should (null reports))
+    (should (eq (my/project-server-clone-missing t) 'unreachable))
+    (should (eq (car (car reports)) 'failed))
+    (setq reports nil)
+    (let ((my/project-git-sync 'local))
+      (should (eq (my/project-server-clone-missing) 'not-ready))
+      (should-error (my/project-server-clone-missing t) :type 'user-error))
+    (should (null reports))))
+
+(ert-deftest my/ps-test-forget-deletes-nothing ()
+  "Forgetting a project here: its name is ignored when cloning, its
+folder and the server's repository stay, and the report says where."
+  (my/ps-test--with-clones '("essay")
+    (my/ps-test--server-repo server "essay" `(("essay.org" . ,(my/ps-test--hub "essay"))))
+    (my/project-server-clone-missing t)
+    (setq reports nil)
+    (should (equal (my/project-server-forget-project "essay") "essay"))
+    (should (equal my/project-server-ignored-repositories '("essay")))
+    (should (file-exists-p (expand-file-name "essay/essay.org" projects)))
+    (should (file-directory-p (expand-file-name "team/essay.git" server)))
+    (pcase-let ((`(,kind ,_ ,lines) (car reports)))
+      (should (eq kind 'done))
+      (should (member "Nothing was deleted.  Still there:" lines))
+      (should (member "  on the server:  https://git.example.lan/team/essay" lines)))))
 
 ;; ============================================================
 ;; WITH 439-project-git

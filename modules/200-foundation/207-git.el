@@ -1772,6 +1772,14 @@ answers for the settings folder, 437-tasks.el for the planner,
                                         (file-name-as-directory (expand-file-name dir)))
       "Committed automatically"))
 
+(defun my/auto-commit-kept-folders ()
+  "Every folder this configuration keeps in git, and this configuration's own.
+The folders of `my/repositories-show' and `user-emacs-directory', for a
+module that has to know which repositories are not its own."
+  (delete-dups (append (my/auto-commit--all-folders)
+                       (list (file-name-as-directory
+                              (expand-file-name user-emacs-directory))))))
+
 (defun my/auto-commit--all-folders ()
   "Every folder kept in git: the committed ones and those to be made repositories."
   (delete-dups
