@@ -5084,7 +5084,7 @@ repositories -> Sync/, or =s= in the menu):
 
 | Sync          | What happens                                                                  |
 |---------------+-------------------------------------------------------------------------------|
-| not chosen    | as before 2026-12-19: a project with a remote is pulled and pushed; a new project is published when /Remote format/ is set.  Said once at start-up, so that the choice is made |
+| not chosen    | as before 2026-12-19: a project with a remote is pulled and pushed; a new project is published when /Remote format/ is set.  Said once at start-up while the module is on (=my/project-git-mode=), so that the choice is made |
 | local only    | committed after every idle period and on exit; never pulled, pushed or fetched, also when a project has a remote.  The remotes stay ([[#project-git-remove-remote][Removing a remote by hand]]); =p=, =u=, =c=, =C=, =r=, =R= refuse |
 | server        | pulled and pushed; a new project is published.  Needs /Server type/ and /Remote format/ |
 
@@ -8779,7 +8779,7 @@ module's loading together.
 | =my/obsidian-import-mode= | =442-obsidian-import.el= | Tools → =o=                                    |
 | =my/drill-mode=           | =443-drill.el=           | =C-c n r=, the deck keyword in keyword prompts |
 | =my/typing-analytics-mode= | =114-typing-analytics.el= | command counts (keyfreq), the keystroke log if =my/keylog-enabled=, =C-c y k/s/t/T= |
-| =my/project-git-mode=     | =439-project-git.el=     | publishing new projects, the staleness check on opening a project file, =C-c n p G= |
+| =my/project-git-mode=     | =439-project-git.el=     | publishing new projects, the staleness check on opening a project file, =C-c n p G=, the one-time start-up notice that the synchronisation is not chosen |
 | =my/tasks-mode=           | =437-tasks.el=           | the task template, =<f8>=, =C-c a=, the agenda files, =A= in the main menu; off empties =org-agenda-files= |
 | =my/habits-mode=          | =438-habits.el=          | the habit template, =<f9>=, the habit file in the agenda, =H= and tasks → =h= |
 | =my/journal-metrics-mode= | =405b-journal-metrics.el= | Create → =w=, =W= |
@@ -8840,7 +8840,15 @@ How a module writes one, with two helpers:
   commits of =207-git.el= when it is off (=my/auto-commit-repository-sources=
   is extended at load, outside the switch): the switch turns off what
   the module does, not the backup of what it already wrote.  Decided
-  2026-10-19, with the planner and the writing projects.  The automatic
+  2026-10-19, with the planner and the writing projects.  With the
+  folders stay the answers 207-git.el asks the module about them, also
+  registered at load (since 2026-12-21 in the weekly test's list of
+  allowed leftovers): =my/auto-commit-local-sources= (the folder made a
+  repository at start-up), =my/auto-commit-role-functions= (what it is
+  for, in =C-c n , g=) and =my/auto-commit-local-only-functions=
+  (committed only).  The last one above all: without it, writing
+  projects kept on this machine would be pulled and pushed as soon as
+  439-project-git.el is turned off.  The automatic
   commits themselves have a switch of their own, =my/auto-commit-mode=
   ([[#auto-commit-switch][Auto-commit: on and off]]); off, nothing is committed for any module.
 - A capture template goes in with =my/settings-capture-template= and out

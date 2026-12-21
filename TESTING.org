@@ -206,6 +206,11 @@ them through the basics; until then the =tests= check reminds;
      being loaded is not counted (Emacs cannot unload a package), nor
      what the module defines (its own menus and keymaps stay, like its
      commands); =tests/weekly/lib.el= says how each is told apart.
+     Global keys count, as packages rarely bind them at load; the one
+     package found doing it, Emacs's tab-line.el (mouse keys on the tab
+     line, met with 103-window-tabs on 2026-12-21), is excused by name
+     in =my/weekly-allowed-leftovers=, next to the answers a module
+     leaves with 207-git.el on purpose.
    Shown to fail, one fault put in at a time: a hook added at load, a
    nameless hook, a timer started at each switch-on, another module's
    hook removed at switch-off, an undeclared call at load, the old

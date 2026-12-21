@@ -239,9 +239,21 @@ does not set merely by being loaded."
                       item)))
 
 (defvar my/weekly-allowed-leftovers
-  '(;; 207-git: a module's folders stay in the automatic commits when it is
-    ;; off (function_helper.org, "A module's switch": the one exception).
-    "^hook my/auto-commit-repository-sources-functions: ")
+  '(;; 207-git: a module's folders stay in the automatic commits when it
+    ;; is off (function_helper.org, "A module's switch": the exception for
+    ;; backups), and with them what 207-git asks about each folder: what it
+    ;; is for (role) and whether it is committed only (local only).  The
+    ;; local-only answer must stay above all: without it, writing projects
+    ;; kept on this machine would be pulled and pushed once 439 is off.
+    ;; Until 2026-12-21 the line named a hook that does not exist
+    ;; (...-repository-sources-functions) and so excused nothing.
+    "^hook my/auto-commit-\\(repository-sources\\|local-sources\\|role-functions\\|local-only-functions\\): "
+    ;; tab-line.el (Emacs's own) binds the mouse on the tab line in
+    ;; global-map when it loads (global-set-key [tab-line ...]); 103 only
+    ;; requires it.  Emacs does not unload a package, and removing the
+    ;; bindings would break the tab line of `global-tab-line-mode' (C-c u
+    ;; l) for whoever turns it on by hand.
+    "^key global-map: <tab-line> ")
   "Regexps of items a switched-off module may leave, by decision.")
 
 (defun my/weekly-run-switch (name)

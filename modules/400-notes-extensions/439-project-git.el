@@ -389,8 +389,9 @@ Each returns a list of lines, or nil to add nothing.")
   (my/project-git--remote-url slug))
 
 (defun my/project-git-run (dir &rest args)
-  "Run git ARGS in DIR as this module does; return (STATUS . OUTPUT), for other modules.
-No prompt, SSH answering in seconds, everything in the git output log."
+  "Run git ARGS in DIR as this module does; return (STATUS . OUTPUT).
+For other modules: no prompt, SSH answering in seconds, everything in
+the git output log."
   (apply #'my/project-git--run dir args))
 
 (defun my/project-git-report (kind title lines)
@@ -573,7 +574,9 @@ machine's state (`my/var-file')."
         (make-directory (file-name-directory file) t)
         (with-temp-file file (insert (format-time-string "%Y-%m-%d\n")))))))
 
-(add-hook 'after-init-hook #'my/project-git--announce-choice 90)
+;; Added to `after-init-hook' by the switch (`my/project-git-mode'),
+;; not at load: with the module off there is nothing to announce, and
+;; the weekly switch test finds a hook left behind otherwise.
 
 (defun my/project-git-settings ()
   "Open the settings of the project repositories."
@@ -1215,8 +1218,13 @@ position in this machine's settings."
   :init-value t
   :group 'my/project-git
   (if my/project-git-mode
-      (add-hook 'find-file-hook #'my/project-git--maybe-check)
-    (remove-hook 'find-file-hook #'my/project-git--maybe-check))
+      (progn
+        (add-hook 'find-file-hook #'my/project-git--maybe-check)
+        ;; Runs once, at the end of start-up; turned on later, the
+        ;; entry stays unused (after-init-hook does not run again).
+        (add-hook 'after-init-hook #'my/project-git--announce-choice 90))
+    (remove-hook 'find-file-hook #'my/project-git--maybe-check)
+    (remove-hook 'after-init-hook #'my/project-git--announce-choice))
   ;; Hooks of other modules, which may load later: `add-hook' on a
   ;; quoted name works on any list of functions and needs nothing of
   ;; theirs declared here.
