@@ -94,9 +94,13 @@
 (defvar ghub-insecure-hosts)
 
 ;; The library of the requests, installed when missing, loaded at the
-;; first request.
+;; first request.  `:no-require': not loaded while this file is
+;; compiled either.  Emacs 29's compiler, finding ghub loaded only for
+;; the compilation, warned that `ghub-request' might not be defined at
+;; run time -- though `my/project-server--request' requires ghub first.
 (use-package ghub
-  :defer t)
+  :defer t
+  :no-require t)
 
 ;; ============================================================
 ;; OPTIONS
