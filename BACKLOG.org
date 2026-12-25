@@ -1194,6 +1194,117 @@ Agreed with the owner; delivered in steps, each with tests:
   the project prompt (=my/writing--read-project=), useful once several
   projects have similar names.  The description itself: 2026-12-19b.
 
+* Wishes of 2026-12-25
+Nine wishes discussed point by point before any code; two were already
+there (words instead of pages, projects cloned on another laptop).
+Order: Journal tabs, Readwise, observation notes, tag occurrences,
+random glossary term, first start, PDF settings.  /Open/ marks what the
+owner has not decided yet.
+
+** TODO Journal tabs stay open
+The session trim closes nothing that is in the tab line of the Journal
+tab; only the x or =C-x k= does.
+
+** TODO Readwise in smaller portions
+The review shows one pool of everything, too large to work through.
+- Quotes of the last 24 hours, 7 days, 30 days, or all, grouped by title.
+  The API gives =highlighted_at=, =created_at= and =updated_at= for each
+  highlight; the module writes none of them, so the change needs one full
+  re-import (=S=).
+- Three random unprocessed quotes older than a year; the number and the
+  age are options.
+- /Reject/: a quote not worth a note leaves the list.  Making a note and
+  deleting it does not do that: the list is computed from the notes that
+  exist, so the quote comes back.
+- Open: where a rejection is kept.  Proposed: a list of highlight ids in
+  the settings folder, merged by lines (=my/git-merge-by-union=, as the
+  personal dictionary), so nothing is ever written to Readwise.  The
+  alternative, a tag added through the API, is visible in Readwise but
+  makes Emacs write to the account.
+
+** TODO Observation notes
+One note per subject observed (a habit, a diet), in the pks silo, written
+in one place and read in one place; the flow is the reverse of the hubs',
+from the observation to the journal.
+- A command offers the existing observation notes or a new one (title and
+  description), as the hub command does.
+- It adds a heading with the date, under it a link to that day's journal
+  note if there is one, and lets the text be written; headings follow one
+  another, no year/month tree.
+- A link to that heading goes into the journal on request only.
+- A second key adds to the heading =Wnioski= at the end of the note:
+  conclusions that hold beyond one day.  New dated headings go above it.
+- Built from what exists: =org-capture=, =my/org-capture-beside=, the hub
+  prompt, links to headings.
+- Open: the keyword =obserwacja= in the file name, by which the command
+  finds these notes; whether the question about the journal comes at
+  =C-c C-c=, as for Ideas.
+
+** TODO When a tag occurred
+To check whether something that seems to happen by chance returns at an
+even interval: too rare to notice the rhythm by memory.
+- Sources: file keywords of journal notes, and the metrics field
+  =#+illness:= with a choice of values (=mild= and =significant=, or
+  =significant= only).  A note without the field says nothing, which is
+  not =none=.
+- A list of occurrences with the interval since the previous one, the
+  mean, median, shortest and longest, and a strip of years by months.
+- Days in a row are one occurrence, counted from its first day: three
+  days every 43 days are otherwise intervals of 1, 1, 41, and the rhythm
+  disappears.  The allowed hole is an option, 0 days by default.
+- How even is even: the share of random draws of as many dates in the
+  same period that come out at least as even.  With 3 occurrences this
+  cannot tell; with 5 or more it can.  It misses a rhythm hidden among
+  unrelated occurrences, and one tag in twenty looks regular by chance
+  at the usual threshold.
+- No package does it: org-heatmap is about habits, denote-explore counts
+  notes per year.  Shape: =tabulated-list-mode=, as 835-journal-gaps.el.
+- Later, open: a tag against a known cycle or another tag, with all four
+  counts (both, only one, only the other, neither) -- the ones forgotten
+  are what misleads memory.
+
+** TODO Random glossary term
+A command showing a random term in the glossary window, concept notes
+included; one key for the next, one for an Ideas capture linked to it.
+
+** TODO First start asks for the notes folder
+One question before anything is made: =~/notes=, an existing folder, or a
+new one elsewhere.  It has to say that a folder without git becomes a
+repository with everything in it in the first commit.  The rest of
+/Welcome screen on first start/ stays later.
+
+** TODO PDF settings in a menu
+A =transient= menu at the right (=:display-action=, transient 0.13) to
+choose settings, generate and look: font (a short list and /other/), size,
+line spacing, margins, size and numbering of headings, page numbers,
+table of contents, outline.
+- /The outline is missing now/: the headings go out as =\section*=, which
+  LaTeX leaves out of the PDF outline, although the header of
+  716-org-export.el promises bookmarks.  Numbered sections with
+  =secnumdepth= 0 look the same and are in the outline (checked on a
+  sample export).  First step of this item.
+- The class =scrartcl= (KOMA-Script) in place of =article=, which knows
+  only 10, 11 and 12 pt; the same text takes the same number of pages.
+- Open: named presets with a description, shared by all machines, and one
+  machine's own changes on top of the preset; separately for the journal
+  and for other notes.
+
+* Comments in the code: audit
+Asked 2026-12-25.  Many comments tell when something was changed, by
+which review, and what was there before (about 170 lines with a date in
+52 of 66 modules).  To someone else using this configuration they say
+nothing; they belong in the change log and in git.
+- The rule, for new code from now on: a comment says why the code is there
+  or what is not visible in it -- a constraint, a trap, a reason for the
+  unusual -- not how it works line by line, nor its history.
+- The audit: module by module, comments only, no change of code in the
+  same patch.  Before a comment is cut, the reason it holds is checked to
+  be in =changelog/= and moved there if not: some of them are the only
+  record of why a fix must stay.
+- Docstrings and the module headers count as comments here.
+- A lint check for dates in comments, advisory, once the first modules are
+  done.
+
 * Small items
 - citeproc-el (2026-01) gives =and="text"= the first term named "and"
   whatever its form; with the en-US locale of 2026-01, which has a
