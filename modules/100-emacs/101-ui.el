@@ -362,10 +362,29 @@ the check generalises to anything else that adopts the convention."
         (string-match-p "/\\.git/" file))
       (local-variable-p 'kill-buffer-query-functions buffer)))
 
+(defvar my/desktop-protect-functions nil
+  "Functions returning buffers the trim must not kill.
+Each is called without arguments.  For modules that keep buffers open by
+a rule of their own, so that the rule stays in the module.")
+
+(defun my/desktop--protected-by-modules ()
+  "Buffers returned by `my/desktop-protect-functions'.
+An error in one of them is a message: the trim runs while the session is
+saved, and a signal would leave the session unsaved."
+  (delete-dups
+   (seq-mapcat (lambda (fn)
+                 (condition-case err
+                     (copy-sequence (funcall fn))
+                   (error (message "desktop trim: %S failed (%s)"
+                                   fn (error-message-string err))
+                          nil)))
+               my/desktop-protect-functions)))
+
 (defun my/desktop--protected-buffers ()
   "Buffers `my/desktop-trim-buffers' must never kill."
   (delete-dups
    (append (my/desktop--tab-buffers)
+           (my/desktop--protected-by-modules)
            (seq-filter (lambda (buf)
                          (buffer-local-value 'my/desktop-keep-buffer buf))
                        (buffer-list))
@@ -374,7 +393,7 @@ the check generalises to anything else that adopts the convention."
 (defun my/desktop--classify-buffers ()
   "Classify file buffers by what will happen to them at the next save.
 
-Returns a plist with :pinned, :tabs, :always (the three protected
+Returns a plist with :pinned, :tabs, :modules, :always (the protected
 groups, which may overlap), :survivors (kept because they are recent
 enough) and :doomed (to be killed).
 
@@ -399,6 +418,7 @@ than no report at all."
                                    (buffer-local-value 'my/desktop-keep-buffer b))
                                  (buffer-list))
           :tabs      (seq-filter #'buffer-file-name (my/desktop--tab-buffers))
+          :modules   (seq-filter #'buffer-file-name (my/desktop--protected-by-modules))
           :always    (seq-filter #'my/desktop--always-keep-p (buffer-list))
           :survivors (seq-take candidates my/desktop-max-buffers)
           :doomed    (nthcdr my/desktop-max-buffers candidates))))
@@ -422,6 +442,7 @@ in more than one protected group; any one of them is enough."
 Trim limit: %d most recently used, protected buffers excluded.\n\n\
 PINNED  (C-c d k, shown as a pin in the mode line)\n%s\n\n\
 OPEN IN A TAB  (top %d most recent per tab)\n%s\n\n\
+KEPT BY A MODULE  (my/desktop-protect-functions)\n%s\n\n\
 ALWAYS KEPT  (my/desktop-always-keep-regexps)\n%s\n\n\
 RECENT ENOUGH  (within the trim limit)\n%s\n\n\
 WILL BE KILLED AT THE NEXT SAVE\n%s\n"
@@ -429,6 +450,7 @@ WILL BE KILLED AT THE NEXT SAVE\n%s\n"
                      (funcall fmt (plist-get info :pinned))
                      my/desktop-tab-protect-depth
                      (funcall fmt (plist-get info :tabs))
+                     (funcall fmt (plist-get info :modules))
                      (funcall fmt (plist-get info :always))
                      (funcall fmt (plist-get info :survivors))
                      (funcall fmt (plist-get info :doomed)))))))
@@ -437,10 +459,11 @@ WILL BE KILLED AT THE NEXT SAVE\n%s\n"
   "Before saving desktop, kill buffers beyond `my/desktop-max-buffers'.
 Keeps the N most recently USED file-visiting buffers and kills the
 rest, so they are not written into the desktop file.  Buffers that are
-open in any tab, manually pinned via `my/desktop-keep-buffer', or
-matching `my/desktop-always-keep-regexps' are excluded from
-consideration entirely: they are never killed here and never count
-toward the N-buffer limit.
+open in any tab, manually pinned via `my/desktop-keep-buffer', kept by a
+module (`my/desktop-protect-functions') or matching
+`my/desktop-always-keep-regexps' are excluded from consideration
+entirely: they are never killed here and never count toward the N-buffer
+limit.
 
 Recency comes for free from `buffer-list', which returns buffers in
 most-recently-selected order (`seq-filter' preserves that order), so
@@ -534,6 +557,52 @@ Use \\[my/desktop-show-protected] to see the outcome before it happens."
   ;; `desktop-after-read-hook'.
 
   (desktop-save-mode 1))
+
+;; ============================================================
+;; WINDOWS GET BACK EVERY BUFFER THEY HAD
+;; ============================================================
+;; The buffers a window has shown are its tab line.  A saved session holds
+;; them by name, and `window-state-put' drops a name with no open buffer.
+;; Beyond `desktop-restore-eager' the buffers open only while Emacs is
+;; idle, so a window restored before that -- at start-up, or when its
+;; tab-bar tab is selected in the first seconds -- would lose those tabs
+;; for good.  The waiting buffers a window needs are therefore opened
+;; just before it is restored; all others still wait for idle time.
+
+(defun my/window-state-buffers (state)
+  "Buffers held by the window STATE: shown now, before and after.
+Names in a state saved to be written to a file, buffers otherwise.
+`window-state-buffers' returns only those shown now."
+  (append
+   (when-let* ((shown (cadr (assq 'buffer state)))) (list shown))
+   (mapcar #'car (cdr (assq 'prev-buffers state)))
+   (copy-sequence (cdr (assq 'next-buffers state)))
+   (seq-mapcat (lambda (item)
+                 (when (memq (car-safe item) '(leaf vc hc))
+                   (my/window-state-buffers item)))
+               (if (consp (car state)) (list (cdr state)) (cdr state)))))
+
+(defvar desktop-buffer-args-list)
+(declare-function desktop-lazy-create-buffer "desktop" ())
+(declare-function desktop-lazy-abort "desktop" ())
+
+(defun my/desktop--open-waiting-buffers (state &rest _)
+  "Open the lazily restored buffers that the window STATE holds.
+Before `window-state-put'.  Does nothing once the lazy restore is done."
+  (when (bound-and-true-p desktop-buffer-args-list)
+    (let* ((names (my/window-state-buffers state))
+           (wanted (lambda (args) (member (nth 2 args) names)))
+           (now (seq-filter wanted desktop-buffer-args-list)))
+      (when now
+        ;; `desktop-lazy-create-buffer' takes the first of the list.
+        (setq desktop-buffer-args-list
+              (append now (seq-remove wanted desktop-buffer-args-list)))
+        (dotimes (_ (length now))
+          (save-window-excursion (desktop-lazy-create-buffer)))
+        ;; With nothing left this only cancels the idle timer.
+        (unless desktop-buffer-args-list (desktop-lazy-abort))))))
+
+(advice-add 'window-state-put :before #'my/desktop--open-waiting-buffers)
 
 ;; ============================================================
 ;; LAZY RESTORE WITHOUT THE ECHO AREA JUMPING

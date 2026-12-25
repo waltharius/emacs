@@ -1,6 +1,6 @@
 ;;; test-window-tabs.el --- ERT tests for 103-window-tabs -*- lexical-binding: t; -*-
 
-;; Tests: 103-window-tabs
+;; Tests: 101-ui 103-window-tabs
 
 ;;; Commentary:
 
@@ -23,6 +23,10 @@
 ;;
 ;; or all tests at once: hooks/check-all.
 
+;; The buffers kept open: the trim of 101-ui.el is run over a tab with more
+;; journal notes than it keeps, seen from that tab, from another one, and
+;; from a tab as a restart leaves it (buffer names only).
+
 ;;; Code:
 
 (require 'ert)
@@ -30,7 +34,7 @@
 
 (load (expand-file-name "helper" (file-name-directory (or load-file-name buffer-file-name)))
       nil t)
-(my/test-load-modules "204-denote" "205-notes" "212-transient" "103-window-tabs")
+(my/test-load-modules "101-ui" "204-denote" "205-notes" "212-transient" "103-window-tabs")
 
 (defmacro my/wt-test--with-side-window (var &rest body)
   "Run BODY with VAR a side window on the right, deleted afterwards."
@@ -319,6 +323,74 @@ only leaves this tab line."
     (put 'tab-line-close-tab-function 'saved-value nil)
     (setq tab-line-close-tab-function 'bury-buffer)
     (my/window-tabs-mode 1)))
+
+;; ------------------------------------------------------------
+;; Tabs that keep their buffers open
+;; ------------------------------------------------------------
+
+(defun my/wt-test--trim-fixture (body)
+  "Call BODY with 16 journal notes and one other note shown in \"Journal\".
+BODY gets the journal buffers, oldest first, and the other buffer; the
+other one is the least recently used of all."
+  (let* ((dir (make-temp-file "mypks-keep-" t))
+         (make (lambda (name)
+                 (let ((file (expand-file-name name dir)))
+                   (with-temp-file file (insert "#+title: x\n"))
+                   (find-file-noselect file))))
+         (other (funcall make "20260101T000000--other__pks.org"))
+         (notes (mapcar (lambda (i)
+                          (funcall make (format "202601%02dT000000--day__journal.org" i)))
+                        (number-sequence 1 16))))
+    (unwind-protect
+        (my/wt-test--with-tab "Journal"
+          (switch-to-buffer other)
+          (mapc #'switch-to-buffer notes)
+          (funcall body notes other))
+      (mapc (lambda (b) (when (buffer-live-p b) (kill-buffer b))) (cons other notes))
+      (delete-directory dir t))))
+
+(ert-deftest my/wt-test-kept-in-current-tab ()
+  "In the Journal tab the trim closes no journal note; the note the
+filter leaves out of the line is not kept by it."
+  (my/wt-test--trim-fixture
+   (lambda (notes other)
+     (let ((kept (my/window-tabs-kept-buffers)))
+       (should-not (seq-difference notes kept))
+       (if (boundp 'tab-line-tabs-window-buffers-filter-function)
+           (should-not (memq other kept))
+         (should (memq other kept))))
+     (my/desktop-trim-buffers)
+     (should (seq-every-p #'buffer-live-p notes)))))
+
+(ert-deftest my/wt-test-kept-from-another-tab ()
+  "Seen from another tab, and with the Journal tab as a restart leaves
+it -- its window state only, buffers by name -- no journal note is closed."
+  (my/wt-test--trim-fixture
+   (lambda (notes _other)
+     (my/wt-test--with-tab "Elsewhere"
+       (switch-to-buffer (get-buffer-create "*scratch*"))
+       (let ((journal (seq-find (lambda (tab) (equal (alist-get 'name tab) "Journal"))
+                                (funcall tab-bar-tabs-function))))
+         (dolist (key '(wc wc-point wc-bl wc-bbl))
+           (setf (alist-get key (cdr journal) nil 'remove) nil))
+         (my/desktop-trim-buffers)
+         (should (seq-every-p #'buffer-live-p notes)))))))
+
+(ert-deftest my/wt-test-kept-only-in-named-tabs ()
+  "Without the tab's name in the option, or with the module off, the trim
+closes old notes as before."
+  (my/wt-test--trim-fixture
+   (lambda (notes _other)
+     (let ((my/window-tabs-keep-open nil))
+       (should-not (my/window-tabs-kept-buffers)))
+     (unwind-protect
+         (progn
+           (my/window-tabs-mode -1)
+           (should-not (memq #'my/window-tabs-kept-buffers my/desktop-protect-functions))
+           (my/desktop-trim-buffers)
+           (should-not (seq-every-p #'buffer-live-p notes)))
+       (my/window-tabs-mode 1))
+     (should (memq #'my/window-tabs-kept-buffers my/desktop-protect-functions)))))
 
 (provide 'test-window-tabs)
 ;;; test-window-tabs.el ends here

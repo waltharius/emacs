@@ -1,6 +1,6 @@
 ;;; 103-window-tabs.el --- Tabs of the buffers shown in a window (tab line) -*- lexical-binding: t; -*-
 
-;; MyPKS-Requires:
+;; MyPKS-Requires: 101-ui
 ;; MyPKS-Optional: yes
 ;; MyPKS-Switch: my/window-tabs-mode
 ;; Docs: ~/.emacs.d/function_helper.org::#window-tabs
@@ -93,6 +93,13 @@
 ;; except a buffer marked as above, which only leaves this tab line --
 ;; killing it would also empty the window of the other tab-bar tab.  Set
 ;; only while nothing was saved for that option in Customize.
+;;
+;; A TAB-BAR TAB MAY KEEP ITS BUFFERS OPEN
+;; ---------------------------------------
+;; The session trim of 101-ui.el closes file buffers not used lately.
+;; In the tab-bar tabs named by `my/window-tabs-keep-open' it leaves
+;; every buffer of the tab line alone: a tab there goes away only when
+;; its buffer is closed by hand.  Default: "Journal".
 ;;
 ;; Every other choice -- names, buttons, cycling, which buffers become
 ;; tabs outside the filtered tab-bar tabs -- is Emacs's own option, left
@@ -215,6 +222,56 @@ Nothing on Emacs 30, which has no filter option."
       (tab-line-force-update t))))
 
 ;; ============================================================
+;; PER TAB-BAR TAB: BUFFERS THAT STAY OPEN
+;; ============================================================
+
+(defvar my/desktop-protect-functions)
+(declare-function my/window-state-buffers "101-ui" (state))
+
+(defcustom my/window-tabs-keep-open '("Journal")
+  "Tab-bar tabs whose tab line loses a buffer only when it is closed by hand.
+The session trim (101-ui.el, \\[my/desktop-show-protected]) keeps every
+buffer in the tab lines of these tab-bar tabs, however many and however
+long ago they were used, and they come back after a restart.  Buffers
+the tab's filter leaves out of the line (`my/window-tabs-tab-filters')
+are trimmed as anywhere else: with no tab, they could not be closed
+from the line."
+  :type '(repeat (string :tag "Tab-bar tab name"))
+  :tag "Tabs that keep their buffers open"
+  :group 'my-window-tabs)
+
+(defun my/window-tabs--tab-line-buffers (tab frame)
+  "Live buffers in the tab lines of the tab-bar TAB of FRAME.
+The current tab is read from its windows, any other from its saved
+window state."
+  (let* ((held (if (eq (car tab) 'current-tab)
+                   (seq-mapcat (lambda (window)
+                                 (append (list (window-buffer window))
+                                         (mapcar #'car (window-prev-buffers window))
+                                         (copy-sequence (window-next-buffers window))))
+                               (window-list frame 'no-minibuf))
+                 (my/window-state-buffers (alist-get 'ws tab))))
+         (buffers (seq-filter #'buffer-live-p
+                              (mapcar (lambda (b) (if (stringp b) (get-buffer b) b))
+                                      held)))
+         (test (and (boundp 'tab-line-tabs-window-buffers-filter-function)
+                    (cdr (assoc (alist-get 'name tab) my/window-tabs-tab-filters)))))
+    (if (functionp test) (seq-filter test buffers) buffers)))
+
+(defun my/window-tabs-kept-buffers ()
+  "Buffers in the tab lines of the tabs of `my/window-tabs-keep-open'.
+All frames, so a tab detached to a frame of its own counts too.  One of
+`my/desktop-protect-functions'."
+  (delete-dups
+   (seq-mapcat
+    (lambda (frame)
+      (seq-mapcat (lambda (tab)
+                    (when (member (alist-get 'name tab) my/window-tabs-keep-open)
+                      (my/window-tabs--tab-line-buffers tab frame)))
+                  (funcall tab-bar-tabs-function frame)))
+    (frame-list))))
+
+;; ============================================================
 ;; A BUFFER THAT HAS ITS OWN TAB-BAR TAB
 ;; ============================================================
 
@@ -333,7 +390,8 @@ for it, and put back only when this module set it."
 ;; `my/window-tabs-mode' is this module's switch (module contract, rule
 ;; 12).  On: the tab line in every window but side windows, the
 ;; per-tab filter, the marking and click of buffers with their own
-;; tab-bar tab, the x that closes, C-c u l and l in the View menu.  Off: no tab line, no key, no entry.
+;; tab-bar tab, the x that closes, the buffers kept open, C-c u l and l
+;; in the View menu.  Off: no tab line, no key, no entry.
 ;; `global-tab-line-mode' itself, bound to C-c u l, switches the tab line
 ;; for this session only; the switch is what is saved (Customize, or
 ;; C-c n , m for the whole module).
@@ -363,12 +421,14 @@ saves the position in this machine's settings."
           (my/window-tabs--hide-in-side-windows frame))
         (my/window-tabs--filter-apply t)
         (my/window-tabs--elsewhere-apply t)
+        (add-hook 'my/desktop-protect-functions #'my/window-tabs-kept-buffers)
         (global-tab-line-mode 1))
     (remove-hook 'window-buffer-change-functions
                  #'my/window-tabs--hide-in-side-windows)
     (my/window-tabs--show-in-side-windows)
     (my/window-tabs--filter-apply nil)
     (my/window-tabs--elsewhere-apply nil)
+    (remove-hook 'my/desktop-protect-functions #'my/window-tabs-kept-buffers)
     (global-tab-line-mode -1))
   (my/module-keys my/window-tabs-mode my/window-tabs--keys)
   (with-eval-after-load '212-transient

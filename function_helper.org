@@ -6514,6 +6514,18 @@ consideration entirely — never killed, never counted toward the
   remembered; a regexp fixes it permanently. Matched against the full
   file name, so a whole silo can be covered with
   =(regexp-quote my-notes-journal)=.
+- Buffers named by a module through =my/desktop-protect-functions=, a
+  list of functions returning buffers. The tab line of the Journal tab
+  is kept this way ([[#window-tabs-keep-open][Tabs that keep their buffers open]]).
+
+*Windows get back every buffer they had.* A saved session holds the
+buffers of a window by name, and Emacs drops a name with no open
+buffer when it restores the window. Beyond the first 10 the buffers
+open only while Emacs is idle, so a tab selected in the first seconds
+after a start would lose the rest of its tab line.
+=my/desktop--open-waiting-buffers= (before =window-state-put=) opens the
+waiting buffers that window needs, just before it is restored; the
+others still wait for idle time.
 
 ** C-c d p — What survives the next save
 :PROPERTIES:
@@ -6521,8 +6533,8 @@ consideration entirely — never killed, never counted toward the
 :END:
 
 Opens =*Desktop Survival*=, listing every open note buffer grouped by
-why it does or does not survive: pinned, open in a tab, always-kept by
-regexp, recent enough to fall within the trim limit, and — last — the
+why it does or does not survive: pinned, open in a tab, kept by a
+module (the Journal tab line), always-kept by regexp, recent enough to fall within the trim limit, and — last — the
 ones that will be killed at the next save.
 
 Both this report and =my/desktop-trim-buffers= read the same
@@ -9005,7 +9017,7 @@ Optional (56):
 | =450-cite-preview= | The citation under point shown as it will export | =417-bibliography= |
 | =451-glossary= | Glossary of terms, looked up without leaving the text | -- |
 | =206-similar-names= | Warning before a name close to an existing one | -- |
-| =103-window-tabs= | Tabs of the buffers shown in a window (tab line) | -- |
+| =103-window-tabs= | Tabs of the buffers shown in a window (tab line) | =101-ui= |
 | =334-link-titles= | Link texts follow the titles of the notes they open | =227-denote-identifiers= |
 | =646-file-type-labels= | The type of each file in Denote's note prompts | -- |
 
@@ -9893,13 +9905,40 @@ A tab disappears when its buffer is closed. The session trim of
 and on quitting): it keeps the 10 most recently used
 (=my/desktop-max-buffers=), the 3 most recent of each tab
 (=my/desktop-tab-protect-depth=), pinned ones (=C-c d k=) and the files
-of =my/desktop-always-keep-regexps=. So after a day of browsing old
-journal notes the line holds the recent ones, not all of them -- by
-design of the trim, which the tab line does not change.
+of =my/desktop-always-keep-regexps=. In the Journal tab it closes
+nothing of the tab line (next section).
 =C-c d p= (=my/desktop-show-protected=) lists what the next save keeps.
 
-After a restart a window's tabs are those of its history restored with
-the session, not necessarily all it had.
+After a restart a window has the tabs its buffers survived the trim
+with, in the same order.
+
+** Tabs that keep their buffers open
+:PROPERTIES:
+:CUSTOM_ID: window-tabs-keep-open
+:END:
+
+=my/window-tabs-keep-open= lists tab-bar tabs whose tab line the
+session trim leaves alone; =Journal= by default. A day opened there
+stays, however many others are opened after it, and is back after a
+restart, until it is closed by hand: the x, or =C-x k=.
+
+- Only what the line shows is kept. In the Journal tab that is journal
+  notes ([[#window-tabs-filters][the filter]]); a PKS note reached there by a link is trimmed as
+  anywhere else, since without a tab it could not be closed from the
+  line.
+- There is no upper limit, so the notes are opened again at every start.
+  When the Journal tab is selected right after a start, all of them are
+  opened before it shows.
+- A tab detached to a frame of its own counts too.
+
+More tabs, or none: =C-c n , ,= → /Interface and appearance/ → /Window
+tabs/ → /Tabs that keep their buffers open/.
+
+| Function | Role |
+|----------+------|
+| =my/window-tabs-kept-buffers= | The buffers kept; in =my/desktop-protect-functions= (=101-ui.el=) while the module is on |
+| =my/window-tabs--tab-line-buffers= | Buffers in the tab lines of one tab-bar tab, from its windows or its saved state |
+| =my/window-state-buffers= | Buffers a window state holds, shown and in the history (=101-ui.el=) |
 
 ** Per tab-bar tab: only some buffers
 :PROPERTIES:

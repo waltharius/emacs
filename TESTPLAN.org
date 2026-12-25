@@ -645,6 +645,19 @@ first: on exit it still writes to the old places.
 - [ ] =M-x my/repo-docs-mode= off: the preview server stops and Export
       has no =r=; on again: =r= back.
 
+** R112. Journal tabs stay open [0/4]
+- [ ] In the Journal tab open more than 13 days, then leave Emacs idle
+      for a minute: every day still has its tab.  =C-c d p= lists them
+      under /KEPT BY A MODULE/, and none of them under /WILL BE KILLED/.
+- [ ] The x on one of them closes it; the others stay.
+- [ ] Quit from the Journal tab and start again; quit from the Dashboard
+      and start again, selecting Journal at once: both times all days
+      are in the line, in the order they had.  Note how long the first
+      display takes with the usual number of days.
+- [ ] Follow a link from a day to a pks note and go back: the pks note
+      is not in the line, and =C-c d p= does not list it as kept by a
+      module.
+
 ** R111. Settings taken from another machine, by group [0/5]
 - [ ] On a second machine: =C-c n , i=, the first machine.  A window
       lists the differing settings by group, here and there; below,

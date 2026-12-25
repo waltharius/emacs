@@ -76,6 +76,101 @@
     (should (window-live-p (selected-window)))))
 
 ;; ============================================================
+;; WINDOWS GET BACK EVERY BUFFER THEY HAD
+;; ============================================================
+
+(defun my/session-test--window-names ()
+  "Sorted names of the buffers the selected window has shown."
+  (sort (delete-dups (mapcar (lambda (b) (if (bufferp b) (buffer-name b) b))
+                             (my/window-state-buffers (window-state-get nil 'writable))))
+        #'string<))
+
+(ert-deftest my/session-test-window-state-buffers ()
+  "The buffers of a state are those shown now, before and after, in every
+window of it."
+  (delete-other-windows)
+  (let* ((buffers (mapcar (lambda (i) (get-buffer-create (format "ws-%d" i)))
+                          (number-sequence 1 4)))
+         (names (mapcar #'buffer-name buffers)))
+    (unwind-protect
+        (progn
+          (dolist (b (seq-take buffers 3)) (switch-to-buffer b))
+          (previous-buffer)
+          (set-window-buffer (split-window) (nth 3 buffers))
+          (dolist (writable '(nil writable))
+            (let ((held (mapcar (lambda (b) (if (bufferp b) (buffer-name b) b))
+                                (my/window-state-buffers
+                                 (window-state-get (frame-root-window) writable)))))
+              (dolist (name names) (should (member name held))))))
+      (delete-other-windows)
+      (mapc #'kill-buffer buffers))))
+
+(ert-deftest my/session-test-waiting-buffers-opened-for-window ()
+  "A window restored while buffers still wait for idle time gets all of
+its own back, and only its own are opened early."
+  (require 'desktop)
+  (delete-other-windows)
+  (let* ((dir (make-temp-file "mypks-desk-" t))
+         (files (mapcar (lambda (n)
+                          (let ((f (expand-file-name n dir)))
+                            (with-temp-file f (insert n))
+                            f))
+                        '("a1" "a2" "a3" "other")))
+         (desktop-buffer-args-list nil)
+         (desktop-lazy-timer nil)
+         (desktop-lazy-verbose nil)
+         names state)
+    (unwind-protect
+        (progn
+          (dolist (f (seq-take files 3)) (switch-to-buffer (find-file-noselect f)))
+          (setq names (my/session-test--window-names)
+                state (window-state-get nil 'writable))
+          (dolist (f files)
+            (push (list (string-to-number desktop-file-version) f (file-name-nondirectory f)
+                        'fundamental-mode nil 1 nil nil nil)
+                  desktop-buffer-args-list))
+          (dolist (f (seq-take files 3)) (kill-buffer (get-file-buffer f)))
+          (window-state-put state (selected-window) 'safe)
+          (should (get-file-buffer (nth 0 files)))
+          (dolist (n '("a1" "a2" "a3"))
+            (should (member n names))
+            (should (member n (my/session-test--window-names))))
+          (should-not (get-file-buffer (nth 3 files)))
+          (should (equal (mapcar (lambda (a) (nth 2 a)) desktop-buffer-args-list)
+                         '("other"))))
+      (dolist (f files)
+        (when (get-file-buffer f) (kill-buffer (get-file-buffer f))))
+      (delete-directory dir t))))
+
+;; ============================================================
+;; BUFFERS KEPT BY A MODULE
+;; ============================================================
+
+(ert-deftest my/session-test-modules-protect-buffers ()
+  "The trim kills the oldest buffers but none a module protects, and a
+failing function neither stops it nor signals."
+  (let* ((dir (make-temp-file "mypks-trim-" t))
+         (buffers (mapcar (lambda (i)
+                            (let ((f (expand-file-name (format "n%02d.txt" i) dir)))
+                              (with-temp-file f (insert "x"))
+                              (find-file-noselect f)))
+                          (number-sequence 1 (+ my/desktop-max-buffers 6))))
+         (kept (last buffers))
+         (my/desktop-protect-functions
+          (list (lambda () (error "broken")) (lambda () kept))))
+    (unwind-protect
+        (progn
+          ;; Oldest last: the protected one is the least recently used.
+          (mapc #'bury-buffer buffers)
+          (should-not (memq (car kept) (plist-get (my/desktop--classify-buffers) :doomed)))
+          (should (equal kept (plist-get (my/desktop--classify-buffers) :modules)))
+          (my/desktop-trim-buffers)
+          (should (buffer-live-p (car kept)))
+          (should (seq-some (lambda (b) (not (buffer-live-p b))) buffers)))
+      (mapc (lambda (b) (when (buffer-live-p b) (kill-buffer b))) buffers)
+      (delete-directory dir t))))
+
+;; ============================================================
 ;; SETTERS WHILE A THEME LOADS
 ;; ============================================================
 

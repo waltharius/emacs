@@ -1197,13 +1197,9 @@ Agreed with the owner; delivered in steps, each with tests:
 * Wishes of 2026-12-25
 Nine wishes discussed point by point before any code; two were already
 there (words instead of pages, projects cloned on another laptop).
-Order: Journal tabs, Readwise, observation notes, tag occurrences,
+Order: Journal tabs (done 2026-12-25b), Readwise, observation notes, tag occurrences,
 random glossary term, first start, PDF settings.  /Open/ marks what the
 owner has not decided yet.
-
-** TODO Journal tabs stay open
-The session trim closes nothing that is in the tab line of the Journal
-tab; only the x or =C-x k= does.
 
 ** TODO Readwise in smaller portions
 The review shows one pool of everything, too large to work through.
