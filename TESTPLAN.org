@@ -645,6 +645,22 @@ first: on exit it still writes to the old places.
 - [ ] =M-x my/repo-docs-mode= off: the preview server stops and Export
       has no =r=; on again: =r= back.
 
+** R114. Observation notes [0/6]
+- [ ] =C-c n c o=, =[Nowa obserwacja]=, title, description: a capture to
+      the right with the date and hour; text, =C-c C-c=, =n=.  The note is
+      in =pks/=, =obserwacja= in its name, /Wnioski/ last.
+- [ ] Again, the same note (it is first in the list), =y=: today's journal
+      has an entry with the hour and a link; the link opens the note at
+      that heading.
+- [ ] =C-c n c o=, some text, =C-c C-k=: nothing asked, both notes as
+      before.
+- [ ] =C-c n c O= in the observation note: a new item under /Wnioski/;
+      from a journal note: the note is asked for first.
+- [ ] =C-c n c O= while an observation is being written: the conclusions
+      open beside it, and the observation is finished afterwards.
+- [ ] =C-c n c= shows =o= and =O=; =M-x my/observations-mode= removes them,
+      again: back.
+
 ** R113. Readwise in smaller portions [0/6]
 - [ ] Before anything else =C-c r w=: "The imported files hold no dates
       yet".  =C-c n t r S= (once on every machine), then =C-c r w= again:

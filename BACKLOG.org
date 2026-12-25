@@ -1198,26 +1198,8 @@ Agreed with the owner; delivered in steps, each with tests:
 Nine wishes discussed point by point before any code; two were already
 there (words instead of pages, projects cloned on another laptop).
 Order: Journal tabs (done 2026-12-25b), Readwise (done 2026-12-25d),
-observation notes, tag occurrences, random glossary term, first start,
-PDF settings.  Everything below is decided unless marked /open/.
-
-** TODO Observation notes
-One note per subject observed (a habit, a diet), in the pks silo, written
-in one place and read in one place; the flow is the reverse of the hubs',
-from the observation to the journal.
-- A command offers the existing observation notes or a new one (title and
-  description), as the hub command does.
-- It adds a heading with the date, under it a link to that day's journal
-  note if there is one, and lets the text be written; headings follow one
-  another, no year/month tree.
-- A link to that heading goes into the journal on request only, asked at
-  =C-c C-c= as for Ideas: an entry given up leaves no dead link behind.
-- A second key adds to the heading =Wnioski= at the end of the note:
-  conclusions that hold beyond one day.  New dated headings go above it.
-- Built from what exists: =org-capture=, =my/org-capture-beside=, the hub
-  prompt, links to headings.
-- The keyword =obserwacja=, added when the note is made, is how the
-  command finds these notes, as =hub= is for the hubs.
+observation notes (done 2026-12-25e), tag occurrences, random glossary
+term, first start, PDF settings.  Everything below is decided.
 
 ** TODO When a tag occurred
 To check whether something that seems to happen by chance returns at an
@@ -1243,11 +1225,11 @@ for a year, and the interval is still four months".
   are too few to tell, and the intervals stay visible.
 - No package does it: org-heatmap is about habits, denote-explore counts
   notes per year.  Shape: =tabulated-list-mode=, as 835-journal-gaps.el.
-- Open: a date of change (a treatment, a new habit) that splits the list,
-  with the mean interval before and after it.
-- Open: a second tag or a list of dates beside the first (sleeplessness
-  and the full moon): for each occurrence the distance to the nearest
-  date of the other, to be compared by eye.
+- Declined by the owner: a date of change splitting the list into before
+  and after, and a second tag or the phases of the moon beside the first.
+  Each is a feature of its own, and applied carelessly it would confuse
+  more than it shows.  The list of dates is there to be compared by eye;
+  the full moon was only an example.
 
 ** TODO Random glossary term
 A command showing a random term in the glossary window, concept notes

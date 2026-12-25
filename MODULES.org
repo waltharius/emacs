@@ -139,6 +139,7 @@ decided by 2026-10-25 ("the rest OK", with the changes noted).  /Plan/:
 | 149-packages           |   100 | keep                    | decided  |                                                                      |
 | 450-cite-preview       |   400 | keep                    | decided  |                                                                      |
 | 451-glossary           |   400 | keep                    | decided  | 2026-12-12a: new; glossary of terms (keyword slownik, docu silo) and concept notes, looked up into a side window (C-c i) |
+| 452-observations       |   400 | keep                    | decided  | new; observations of one subject, dated, in one note (keyword obserwacja, pks silo), linked in the journal on request |
 
 * The move
 Done on 2026-10-26c, in one patch so that it can be reverted whole:

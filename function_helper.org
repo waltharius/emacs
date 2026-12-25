@@ -202,6 +202,10 @@ looks them up.  A new sense of a term: =C-u= inside the menu,
 =C-c n c C-u g= (a =C-u= typed before =C-c n= reaches the menu, not the
 entry).
 
+=o= (Observation) and =O= (Observation: conclusions) come from
+=452-observations.el=, appended after =L= too
+([[#observations][o, O — Observations]]).
+
 *** n — New note
 :PROPERTIES:
 :CUSTOM_ID: fn-my-denote-base
@@ -621,6 +625,80 @@ this entry and the hint of the capture's header line; off, they go and
 a shown entry is closed.
 
 Function: =my/glossary-lookup=, =my/glossary-add=, =my/glossary-add-sense=, =my/glossary-close=, =my/glossary-edit= | Module: =modules/400-notes-extensions/451-glossary.el= | Tests: =tests/test-glossary.el=
+
+*** o, O — Observations
+:PROPERTIES:
+:CUSTOM_ID: observations
+:END:
+
+For something watched over weeks -- a habit, a diet, sleep. Each subject
+has one note; every observation of it is written there, so that it can be
+read from top to bottom, and the journal gets a link only when asked for.
+The hubs ([[#fn-my-denote-add-to-hub][Add to HUB]]) work the other way round: there the text
+is in the journal and the hub links to it.
+
+#+begin_example
+,#+title:      Dieta
+,#+filetags:   :obserwacja:
+
+Description given when the note was made.
+
+,* 2026-01-05 pon 14:30
+[[denote:20260105T080000][2026-01-05]]
+
+What was observed.
+
+,* Wnioski
+- What holds beyond one day.
+#+end_example
+
+**** o — Add an observation
+
+1. The prompt offers =[Nowa obserwacja]=, then the observation notes: the
+   one in the current buffer first, then the one written last. A new one
+   is asked for its title and description. A title close to an existing
+   one offers that note instead (=206-similar-names.el=).
+2. A capture opens beside the text, under a heading with the date and
+   hour, above =Wnioski=. Under the heading is a link to that day's
+   journal note when there is one.
+3. =C-c C-c= saves it and asks about the journal: =y= adds an entry with
+   the hour and a link to this heading at the end of the day's note, any
+   other key adds nothing. With no journal note for today, =y= makes it.
+   =C-c C-k= gives the observation up and both notes stay as they were; an
+   observation note just made for it stays too, without the entry.
+
+The day is the one in the heading: an observation begun before midnight is
+linked in the journal of the day it was begun. The link in the journal is
+written after the observation is saved; when that fails, a warning shows
+the link to be pasted by hand.
+
+The heading gets a =CUSTOM_ID= only when it is linked.
+
+**** O — Conclusions
+
+Goes to a new list item at the end of =Wnioski=. In an observation note,
+or while an observation is being written, it is that note; anywhere else
+the note is asked for. A note without the heading gets it. The text is
+ordinary text of the note: save it with =C-x C-s= or leave it to the
+automatic commit.
+
+**** Which notes are offered, and settings
+
+Every Org note with the keyword =obserwacja= in its file name. A new note
+gets it by itself; adding it to an existing note (=C-c n d k=) makes that
+note one. Notes can be moved to any silo.
+
+| Option (=C-c n , ,= → Notes and silos → Observations) | Default |
+|-------------------------------------------------------+---------|
+| =my/observations-keyword=             | =obserwacja= |
+| =my/observations-directory=           | the pks silo |
+| =my/observations-conclusions-heading= | =Wnioski=    |
+| =my/observations-journal-label=       | =Obserwacja= |
+
+The switch =my/observations-mode= (on by default) adds the two menu
+entries and the question about the journal.
+
+Functions: =my/observation-add=, =my/observation-conclude= | Module: =modules/400-notes-extensions/452-observations.el= | Tests: =tests/test-observations.el=
 
 *** i — Ideas capture
 :PROPERTIES:
@@ -8887,6 +8965,7 @@ module's loading together.
 | =my/repo-docs-mode=       | =747-repo-docs.el=       | regeneration on save while the preview runs, Export → =r=; off also stops the preview server |
 | =my/packages-mode=        | =149-packages.el=        | Maintenance → the Emacs packages column (=U=, =B=, =L=) |
 | =my/cite-preview-mode=    | =450-cite-preview.el=    | the citation under point in the echo area, in every Org buffer (ElDoc) |
+| =my/observations-mode=    | =452-observations.el=    | Create → =o=, =O=, the question about the journal at =C-c C-c= |
 | =my/glossary-mode=        | =451-glossary.el=        | =C-c i=, Find → =p=; off also closes a shown entry |
 | =my/link-titles-mode=     | =334-link-titles.el=     | Document → the column Link titles (=t=, =p=, =T=) |
 | =my/standard-pages-mode=  | =645-standard-pages.el=  | the prose count and its growth in the mode line (off: every word, no growth), Document → the column Length (=w=, =W=) |
@@ -9095,6 +9174,7 @@ Optional (56):
 | =149-packages= | Upgrade the installed packages, with a copy to go back to | -- |
 | =450-cite-preview= | The citation under point shown as it will export | =417-bibliography= |
 | =451-glossary= | Glossary of terms, looked up without leaving the text | -- |
+| =452-observations= | Dated observations of one subject in one note | =205-notes= |
 | =206-similar-names= | Warning before a name close to an existing one | -- |
 | =103-window-tabs= | Tabs of the buffers shown in a window (tab line) | =101-ui= |
 | =334-link-titles= | Link texts follow the titles of the notes they open | =227-denote-identifiers= |

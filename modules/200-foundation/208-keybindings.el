@@ -220,6 +220,10 @@ Glossary:
             side window; q closes, e edits)  (also C-c n c g)
             C-u C-c i adds a sense to the term chosen
 
+Observations (in the Create menu, C-c n c):
+  o       - Add a dated observation to the note of its subject
+  O       - Go to the conclusions of an observation note
+
 Git / Magit:
   C-x g   - Magit status
   C-x M-g - Magit dispatch
