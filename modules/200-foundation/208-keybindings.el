@@ -133,6 +133,8 @@
 ;; ============================================================
 ;; C-c r s = sync highlights from Readwise (incremental)
 ;; C-c r r = review books with unprocessed quotes
+;; C-c r d / w / m = quotes of the last 24 hours / 7 days / 30 days
+;; C-c r y = a few random old quotes
 ;; C-c r o = open the import folder (~/Downloads/readwise) in Dired
 ;; Also under the notes menu: C-c n t r
 
@@ -261,6 +263,8 @@ Bibliography:
 Readwise:
   C-c r s - Sync highlights (incremental; C-u for everything)
   C-c r r - Review books with unprocessed quotes
+  C-c r d - Quotes of the last 24 hours (w: 7 days, m: 30 days)
+  C-c r y - A few random old quotes
   C-c r o - Open import folder in Dired
   (menu: C-c n t r)
 

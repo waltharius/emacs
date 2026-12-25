@@ -15,8 +15,9 @@
 ;; (TESTING.org, rule 13), with a stand-in server that records each
 ;; request -- its address and headers -- and answers from the test.
 ;; The token comes from a temporary authinfo file named in
-;; `auth-sources'.  Files are real, in a temporary folder; the review
-;; lists (tabs, windows) are not opened.
+;; `auth-sources'.  Files are real, in a temporary folder.  The reviews
+;; by date and at random are opened and their lists read; dates are given
+;; as an age, counted from now.
 ;;
 ;;   emacs -Q --batch --eval '(package-initialize)' -l ert \
 ;;     -l tests/test-readwise.el -f ert-run-tests-batch-and-exit
@@ -57,6 +58,7 @@ category books is imported."
           (pks (file-name-as-directory (expand-file-name "pks" notes)))
           (authinfo (expand-file-name "authinfo" root))
           (my/readwise-directory readwise)
+          (my/readwise-rejected-file (expand-file-name "settings/rejected.txt" root))
           (my/readwise-categories '("books"))
           (my/readwise-file-keywords '("readwise"))
           (my-notes-dir notes)
@@ -460,6 +462,203 @@ whatever its title holds -- slashes and dots included."
                                          (author . "A/B")))))
       (should (equal (file-name-directory file) readwise))
       (should (string-match-p "\\`rw7--[[:alnum:]-]+\\.org\\'" (file-name-nondirectory file))))))
+
+;; ============================================================
+;; REVIEW BY DATE, AT RANDOM, AND REJECTING
+;; ============================================================
+
+(defun my/rw-test--ago (days)
+  "Return the time DAYS ago as Readwise writes it."
+  (format-time-string "%Y-%m-%dT%H:%M:%S.%3NZ" (time-subtract nil (* days 86400)) t))
+
+(defun my/rw-test--dated (id highlighted updated)
+  "Return a highlight ID dated HIGHLIGHTED and UPDATED days ago."
+  (my/rw-test--highlight id (format "Cytat %d." id)
+                         :highlighted_at (my/rw-test--ago highlighted)
+                         :created_at (my/rw-test--ago highlighted)
+                         :updated_at (my/rw-test--ago updated)))
+
+(defun my/rw-test--write-book (id &rest highlights)
+  "Write a book file with ID holding HIGHLIGHTS."
+  (make-directory my/readwise-directory t)
+  (let ((book (apply #'my/rw-test--book id "books" highlights)))
+    (with-temp-file (my/readwise--file-for book)
+      (insert (my/readwise--render-book book)))))
+
+(defun my/rw-test--listed ()
+  "Return the identifiers in the quote list, in order."
+  (with-current-buffer my/readwise--quotes-buffer
+    (save-excursion
+      (goto-char (point-min))
+      (cl-loop while (re-search-forward "^  \\[\\([0-9]+\\)\\]" nil t)
+               collect (match-string 1)))))
+
+(defmacro my/rw-test--with-lists (&rest body)
+  "Run BODY, then close the review's buffers and its tab."
+  (declare (indent 0))
+  `(unwind-protect
+       (progn ,@body)
+     (dolist (name (list my/readwise--quotes-buffer my/readwise--books-buffer))
+       (when (get-buffer name) (kill-buffer name)))
+     (when (cdr (tab-bar-tabs))
+       (ignore-errors (tab-bar-close-tab-by-name my/readwise-tab-name)))))
+
+(ert-deftest my/rw-test-dates-round-trip ()
+  "The dates of a highlight are read back as sent; without them, the day
+it was created stands in, and without that there is none."
+  (my/rw-test--with-tree
+    (my/rw-test--write-book
+     1
+     (my/rw-test--highlight 1 "a" :highlighted_at "2022-09-13T16:41:53.186Z"
+                            :created_at "2022-09-14T00:00:00Z"
+                            :updated_at "2022-09-15T18:50:30.564Z")
+     (my/rw-test--highlight 2 "b" :highlighted_at nil :created_at "2022-09-14T00:00:00Z")
+     (my/rw-test--highlight 3 "c"))
+    (should (equal (mapcar (lambda (r) (list (plist-get r :highlighted) (plist-get r :updated)
+                                             (plist-get r :quote)))
+                           (my/readwise--parse-records (my/rw-test--file-of 1)))
+                   '(("2022-09-13T16:41:53.186Z" "2022-09-15T18:50:30.564Z" "a")
+                     ("2022-09-14T00:00:00Z" "2022-09-14T00:00:00Z" "b")
+                     (nil nil "c"))))))
+
+(ert-deftest my/rw-test-review-by-period ()
+  "Each period lists the quotes changed within it and no others, a quote
+read long ago and changed today included; the rebuild keeps the period."
+  (my/rw-test--with-tree
+    (my/rw-test--write-book 1 (my/rw-test--dated 11 0.9 0.9) (my/rw-test--dated 12 1.1 1.1)
+                            (my/rw-test--dated 13 900 0.5))
+    (my/rw-test--write-book 2 (my/rw-test--dated 21 6.9 6.9) (my/rw-test--dated 22 7.1 7.1)
+                            (my/rw-test--dated 23 29 29) (my/rw-test--dated 24 31 31))
+    (my/rw-test--with-lists
+      (my/readwise-review-day)
+      (should (equal (my/rw-test--listed) '("11" "13")))
+      (my/readwise-review-week)
+      (should (equal (my/rw-test--listed) '("11" "12" "13" "21")))
+      (with-current-buffer my/readwise--quotes-buffer
+        (should (string-search "Emil Cioran - Book 1" (buffer-string)))
+        (should (string-search "Emil Cioran - Book 2" (buffer-string)))
+        (my/readwise-refresh-quotes))
+      (should (equal (my/rw-test--listed) '("11" "12" "13" "21")))
+      (my/readwise-review-month)
+      (should (equal (my/rw-test--listed) '("11" "12" "13" "21" "22" "23"))))))
+
+(ert-deftest my/rw-test-review-without-dates-says-so ()
+  "Files imported before the dates were written: the review says to
+import again instead of showing an empty period."
+  (my/rw-test--with-tree
+    (my/rw-test--write-book 1 (my/rw-test--highlight 1 "a"))
+    (dolist (command '(my/readwise-review-week my/readwise-review-random))
+      (let ((err (should-error (funcall command) :type 'user-error)))
+        (should (string-match-p "Sync everything" (error-message-string err)))))
+    (my/rw-test--write-book 2 (my/rw-test--dated 21 1 1))
+    (should (string-match-p "\\`1 quote" (my/readwise--undated-note (my/readwise--collect))))))
+
+(ert-deftest my/rw-test-review-random ()
+  "The draw takes the set number of quotes, only old ones, none twice; a
+rebuild keeps them; with fewer old quotes than asked for, all are shown."
+  (my/rw-test--with-tree
+    (my/rw-test--write-book 1 (my/rw-test--dated 1 10 10) (my/rw-test--dated 2 364 364))
+    (apply #'my/rw-test--write-book 2
+           (mapcar (lambda (i) (my/rw-test--dated i 400 2)) (number-sequence 20 39)))
+    (my/rw-test--with-lists
+      (let ((my/readwise-random-count 3) (my/readwise-random-age-days 365) draws)
+        (dotimes (_ 12)
+          (my/readwise-review-random)
+          (let ((ids (my/rw-test--listed)))
+            (should (= 3 (length (delete-dups (copy-sequence ids)))))
+            (should (seq-every-p (lambda (id) (<= 20 (string-to-number id) 39)) ids))
+            (with-current-buffer my/readwise--quotes-buffer (my/readwise-refresh-quotes))
+            (should (equal ids (my/rw-test--listed)))
+            (push ids draws)))
+        (should (cdr (delete-dups draws)))
+        (setq my/readwise-random-count 50)
+        (my/readwise-review-random)
+        (should (= 20 (length (my/rw-test--listed))))))))
+
+(ert-deftest my/rw-test-reject-and-undo ()
+  "A rejected quote leaves every review and is written, with its text, to
+the shared file, which git merges by lines; nothing is sent to
+Readwise.  x again, or deleting the line, brings it back."
+  (my/rw-test--with-tree
+    (my/rw-test--write-book 1 (my/rw-test--dated 11 0.5 0.5) (my/rw-test--dated 12 0.5 0.5)
+                            (my/rw-test--dated 112 0.5 0.5))
+    (my/rw-test--with-server (lambda (_q) (my/rw-test--page nil))
+      (my/rw-test--with-lists
+        (my/readwise-review-day)
+        (with-current-buffer my/readwise--quotes-buffer
+          (goto-char (point-min))
+          (search-forward "[12]")
+          (let ((before (buffer-string)))
+            (my/readwise-reject-at-point)
+            (should (string-match-p "^  \\[12\\].*\\[ODRZUCONY\\]$" (buffer-string)))
+            (should (string-match-p "^rw-12  .*Book 1: Cytat 12\\."
+                                    (my/rw-test--read my/readwise-rejected-file)))
+            (should (string-match-p "^rejected\\.txt merge=union$"
+                                    (my/rw-test--read (expand-file-name
+                                                       ".gitattributes"
+                                                       (file-name-directory my/readwise-rejected-file)))))
+            (my/readwise-reject-at-point)
+            (should (equal before (buffer-string)))
+            (should-not (string-match-p "^rw-12\\_>" (my/rw-test--read my/readwise-rejected-file))))
+          ;; From the row of buttons under the quote as well.
+          (search-forward "[reject]")
+          (backward-char 2)
+          (my/readwise-reject-at-point)
+          (my/readwise-refresh-quotes))
+        (should (equal (my/rw-test--listed) '("11" "112")))
+        (should (equal (mapcar (lambda (r) (plist-get r :id))
+                               (plist-get (car (my/readwise--collect)) :pending))
+                       '("11" "112")))
+        (with-temp-file my/readwise-rejected-file (insert "# only a comment\n\nrw-\nnonsense\n"))
+        (with-current-buffer my/readwise--quotes-buffer (my/readwise-refresh-quotes))
+        (should (equal (my/rw-test--listed) '("11" "12" "112"))))
+      (should-not my/rw-test--requests))))
+
+(ert-deftest my/rw-test-used-quote-marked-in-list ()
+  "RET in the list makes the note from the quote's own book, marks the
+quote and disarms it: a second RET makes no second note, and x does not
+reject it."
+  (skip-unless (require 'denote nil t))
+  (my/rw-test--with-tree
+    (my/rw-test--write-book 1 (my/rw-test--dated 11 0.5 0.5))
+    (my/rw-test--write-book 2 (my/rw-test--dated 21 0.5 0.5))
+    (my/rw-test--with-lists
+      (my/readwise-review-day)
+      (with-current-buffer my/readwise--quotes-buffer
+        (goto-char (point-min))
+        (search-forward "[21]")
+        (my/rw-test--answering "Cytat"
+          (my/readwise-promote-at-point)
+          (my/readwise-promote-at-point))
+        (should (string-match-p "^  \\[21\\].*\\[GOTOWE\\]$" (buffer-string)))
+        (my/readwise-reject-at-point)
+        (should-not (file-exists-p my/readwise-rejected-file)))
+      (let ((notes (directory-files pks t "\\.org\\'")))
+        (should (= 1 (length notes)))
+        (should (string-match-p "^:SOURCE_TITLE: .*Book 2$" (my/rw-test--read (car notes))))))))
+
+(ert-deftest my/rw-test-reject-keeps-other-lines ()
+  "Rejecting adds a line and keeps the others as they are, those of
+another machine included; with unsaved changes in the open file it is
+refused and nothing is written."
+  (my/rw-test--with-tree
+    (my/rw-test--write-book 1 (my/rw-test--highlight 11 "Nowy\ncytat."))
+    (make-directory (file-name-directory my/readwise-rejected-file) t)
+    (let ((old "# mine\nrw-5  2026-01-01  Zażółć\nrw-6 own words\n")
+          (record (car (my/readwise--parse-records (my/rw-test--file-of 1)))))
+      (with-temp-file my/readwise-rejected-file (insert old))
+      (let ((buffer (find-file-noselect my/readwise-rejected-file)))
+        (with-current-buffer buffer (insert "x"))
+        (should-error (my/readwise--reject record nil) :type 'user-error)
+        (should (equal old (my/rw-test--read my/readwise-rejected-file)))
+        (with-current-buffer buffer (revert-buffer t t t))
+        (my/readwise--reject record '(:title "T"))
+        (my/readwise--reject record '(:title "T"))
+        (let ((text (my/rw-test--read my/readwise-rejected-file)))
+          (should (string-prefix-p old text))
+          (should (= 4 (my/rw-test--count "\n" text)))
+          (should (string-suffix-p "T: Nowy cytat.\n" text))
+          (should (equal text (with-current-buffer buffer (buffer-string)))))))))
 
 ;; ============================================================
 ;; PROMOTED QUOTES AND PROMOTION (the pks silo)

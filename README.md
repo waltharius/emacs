@@ -456,7 +456,7 @@ is why they disappear cleanly when a module is removed.
 | `C-c t` | tabs: `n` new, `c` close, `o` switch, `r` rename |
 | `C-c w` | workspace: `d` dashboard, `x` tag stats, `r` random note, `s` statistics |
 | `C-c u` | appearance: `w` text width, `f` font size, `p` padding, `+`/`-`/`0` scale, `s` save scale to note |
-| `C-c r` | Readwise: `s` sync, `r` review, `o` open folder |
+| `C-c r` | Readwise: `s` sync, `r` review books, `d` `w` `m` quotes of the last day, week, month, `y` random old quotes, `o` open folder |
 | `C-c y` | typing analytics: `k` command frequency, `s` keylog status, `t`/`T` keylog off/on for the session |
 | `C-c m` | `c` create submenu, `w` writing mode, `k` keywords |
 | `C-c e` | `b` eval buffer, `r` eval region |

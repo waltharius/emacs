@@ -645,6 +645,21 @@ first: on exit it still writes to the old places.
 - [ ] =M-x my/repo-docs-mode= off: the preview server stops and Export
       has no =r=; on again: =r= back.
 
+** R113. Readwise in smaller portions [0/6]
+- [ ] Before anything else =C-c r w=: "The imported files hold no dates
+      yet".  =C-c n t r S= (once on every machine), then =C-c r w= again:
+      quotes of the week under their books, "last sync ..." below.
+- [ ] =C-c r d= and =C-c r m=: a shorter and a longer list; a quote
+      highlighted today on the phone is in all three after =C-c r s=.
+- [ ] =C-c r y=: three quotes more than a year old; again: others.  =g=
+      in the list keeps them.
+- [ ] =x= on a quote: dimmed, =[ODRZUCONY]=; =x= again: as before.  =x=
+      once more and =g=: gone.  In Readwise the highlight is unchanged.
+- [ ] =C-c n t r x=: the file with that quote; delete its line, save, =g=
+      in the list: the quote is back.
+- [ ] =RET= on a quote: the note is made, the quote dimmed with
+      =[GOTOWE]=, no "Buffer is read-only".
+
 ** R112. Journal tabs stay open [0/4]
 - [ ] In the Journal tab open more than 13 days, then leave Emacs idle
       for a minute: every day still has its tab.  =C-c d p= lists them

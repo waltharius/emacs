@@ -4,6 +4,7 @@
 ;; MyPKS-Optional: yes
 ;; MyPKS-Default: off
 ;; MyPKS-Switch: my/readwise-mode
+;; MyPKS-Writes: readwise/rejected.txt, readwise/.gitattributes of the settings folder
 ;; Docs: ~/.emacs.d/function_helper.org::#menu-readwise
 
 ;;; Commentary:
@@ -22,7 +23,9 @@
 ;; What makes that safe is that no local knowledge lives here.  Your
 ;; own commentary on a highlight is stored by Readwise in the
 ;; highlight's `note' field and comes back on every sync, so a book
-;; file can always be regenerated exactly.
+;; file can always be regenerated exactly.  The one decision Readwise
+;; does not hold, that a quote is not worth a note, is kept in the
+;; settings folder (`my/readwise-rejected-file').
 ;;
 ;; Once a highlight has been promoted into ~/notes/pks/, the promoted
 ;; note carries the highlight's RW_ID.  "Have I processed this quote
@@ -83,6 +86,30 @@ which is the reason this is a list rather than a hardcoded test."
 The book's own category is appended automatically, so a book gets
 `:readwise:books:'."
   :type '(repeat string)
+  :group 'my/readwise)
+
+(defcustom my/readwise-rejected-file
+  (expand-file-name "readwise/rejected.txt" my/settings-directory)
+  "File listing the quotes rejected in the review, one per line.
+A line starts with the quote's identifier (rw-123); what follows says
+which quote it is and is not read.  Deleting a line brings the quote
+back to the review.  In the settings folder, so that every machine
+shares it."
+  :type 'file
+  :tag "Rejected quotes (file)"
+  :group 'my/readwise)
+
+(defcustom my/readwise-random-count 3
+  "How many old quotes `my/readwise-review-random' draws."
+  :type 'natnum
+  :tag "Random old quotes: how many"
+  :group 'my/readwise)
+
+(defcustom my/readwise-random-age-days 365
+  "Age in days from which a quote counts as old for the random draw.
+Counted from the day it was highlighted."
+  :type 'natnum
+  :tag "Random old quotes: older than (days)"
   :group 'my/readwise)
 
 (defun my/readwise--state-file ()
@@ -242,10 +269,15 @@ concerned even though it still renders acceptably."
          (text (my/readwise--sanitize (alist-get 'text highlight)))
          (note (alist-get 'note highlight))
          (location (my/readwise--location-string highlight))
-         (url (alist-get 'readwise_url highlight)))
+         (url (alist-get 'readwise_url highlight))
+         (created (alist-get 'created_at highlight))
+         (highlighted (or (alist-get 'highlighted_at highlight) created))
+         (updated (or (alist-get 'updated_at highlight) created)))
     (concat
      (format "#+name: rw-%s\n" id)
      (when location (format "#+rw_location: %s\n" location))
+     (when (stringp highlighted) (format "#+rw_highlighted: %s\n" highlighted))
+     (when (stringp updated) (format "#+rw_updated: %s\n" updated))
      (when (and url (stringp url)) (format "#+rw_url: %s\n" url))
      "#+begin_quote\n" text "\n#+end_quote\n"
      (when (and note (stringp note) (not (string-empty-p (string-trim note))))
@@ -431,9 +463,11 @@ transient help show something meaningful."
 (defun my/readwise--parse-records (file)
   "Return the highlight records in FILE as a list of plists.
 
-Each record carries :id, :location, :url, :quote and :note.  The note
-is whatever follows the quote block before the next record, which is
-where `my/readwise--render-highlight' puts it."
+Each record carries :id, :location, :url, :highlighted, :updated,
+:quote and :note.  The two dates are strings as Readwise sent them, nil
+in a file imported before they were written.  The note is whatever
+follows the quote block before the next record, which is where
+`my/readwise--render-highlight' puts it."
   (with-temp-buffer
     (insert-file-contents file)
     (goto-char (point-min))
@@ -450,6 +484,12 @@ where `my/readwise--render-highlight' puts it."
                            (string-trim (match-string 1 chunk))))
                (url (when (string-match "^#\\+rw_url:[ \t]*\\(.*\\)$" chunk)
                       (string-trim (match-string 1 chunk))))
+               (highlighted
+                (when (string-match "^#\\+rw_highlighted:[ \t]*\\(.*\\)$" chunk)
+                  (string-trim (match-string 1 chunk))))
+               (updated
+                (when (string-match "^#\\+rw_updated:[ \t]*\\(.*\\)$" chunk)
+                  (string-trim (match-string 1 chunk))))
                (quote-text (when (string-match
                                   "#\\+begin_quote\n\\(\\(?:.\\|\n\\)*?\\)\n#\\+end_quote"
                                   chunk)
@@ -461,6 +501,7 @@ where `my/readwise--render-highlight' puts it."
                        (let ((tail (string-trim (match-string 1 chunk))))
                          (unless (string-empty-p tail) tail)))))
           (push (list :id id :location location :url url
+                      :highlighted highlighted :updated updated
                       :quote quote-text :note note)
                 records)))
       (nreverse records))))
@@ -498,6 +539,87 @@ and grepping per quote would be quadratic."
           (unless (eq (gethash (match-string 1) table) 'own)
             (puthash (match-string 1) 'cited table)))))
     table))
+
+;; ============================================================
+;; REJECTED QUOTES
+;; ============================================================
+;; A plain list rather than a tag set through the Readwise API: nothing
+;; in this module can then change anything in the Readwise account, a
+;; rejection works offline, and it is undone by deleting a line.
+
+(defconst my/readwise--rejected-header
+  "# Readwise quotes rejected in the review (424-readwise.el), one per line.
+# Delete a line to bring the quote back; only the identifier is read.
+"
+  "Start of a new file of rejected quotes.")
+
+(defun my/readwise--rejected-lines ()
+  "Return the lines of `my/readwise-rejected-file', header included, or nil."
+  (when (file-readable-p my/readwise-rejected-file)
+    (with-temp-buffer
+      (let ((coding-system-for-read 'utf-8))
+        (insert-file-contents my/readwise-rejected-file))
+      (split-string (buffer-string) "\n" t))))
+
+(defun my/readwise--rejected-line-id (line)
+  "Return the quote identifier LINE starts with, without rw-, or nil."
+  (when (string-match "\\`[ \t]*rw-\\([0-9]+\\)\\_>" line)
+    (match-string 1 line)))
+
+(defun my/readwise--rejected-ids ()
+  "Return a hash with the identifier of every rejected quote."
+  (let ((table (make-hash-table :test #'equal)))
+    (dolist (line (my/readwise--rejected-lines))
+      (when-let* ((id (my/readwise--rejected-line-id line)))
+        (puthash id t table)))
+    table))
+
+(defun my/readwise--write-rejected (lines)
+  "Write LINES as the file of rejected quotes.
+Refused while the file is open with unsaved changes: saving that buffer
+afterwards would undo this write, or the other way round."
+  (let* ((file (expand-file-name my/readwise-rejected-file))
+         (buffer (find-buffer-visiting file)))
+    (when (and buffer (buffer-modified-p buffer))
+      (user-error "Save or revert %s first: it has unsaved changes" (buffer-name buffer)))
+    (make-directory (file-name-directory file) t)
+    (with-temp-buffer
+      (insert (mapconcat (lambda (line) (concat line "\n")) lines ""))
+      (let ((coding-system-for-write 'utf-8-unix))
+        (my/write-region-atomically file)))
+    (when buffer
+      (with-current-buffer buffer (revert-buffer t t t)))
+    (my/git-merge-by-union file "424-readwise.el")))
+
+(defun my/readwise--reject (record book)
+  "Add RECORD of BOOK to the rejected quotes."
+  (let ((id (plist-get record :id)))
+    (unless (gethash id (my/readwise--rejected-ids))
+      (my/readwise--write-rejected
+       (append (or (my/readwise--rejected-lines)
+                   (split-string my/readwise--rejected-header "\n" t))
+               (list (format "rw-%s  %s  %s: %s" id
+                             (format-time-string "%Y-%m-%d")
+                             (or (plist-get book :title) "")
+                             (truncate-string-to-width
+                              (string-join (split-string (or (plist-get record :quote) ""))
+                                           " ")
+                              80 nil nil "..."))))))))
+
+(defun my/readwise--unreject (record)
+  "Take RECORD out of the rejected quotes."
+  (let ((id (plist-get record :id)))
+    (my/readwise--write-rejected
+     (seq-remove (lambda (line) (equal id (my/readwise--rejected-line-id line)))
+                 (my/readwise--rejected-lines)))))
+
+(defun my/readwise-open-rejected ()
+  "Open the list of rejected quotes.
+A line deleted there brings its quote back."
+  (interactive)
+  (unless (file-exists-p my/readwise-rejected-file)
+    (user-error "No quote has been rejected yet"))
+  (find-file my/readwise-rejected-file))
 
 ;; ============================================================
 ;; PROMOTION
@@ -620,8 +742,10 @@ before anything is written, and the list offers no zettel button."
 (defvar my/readwise--books-buffer "*Readwise Books*")
 (defvar my/readwise--quotes-buffer "*Readwise Quotes*")
 
-(defvar-local my/readwise--book nil
-  "Book plist the current quote list was built from.")
+(defvar-local my/readwise--view nil
+  "What the quote list shows, as (LABEL . SELECT).
+SELECT gets the entries of `my/readwise--collect' and returns those to
+show, so that a rebuild shows the same selection from fresh data.")
 
 (defvar my/readwise--note-window nil
   "Window used to display notes created from the review list.
@@ -654,12 +778,15 @@ perfectly normal thing to do.")
 (defun my/readwise--collect ()
   "Return one entry per book that still has unprocessed quotes."
   (let ((promoted (my/readwise--promoted-ids))
+        (rejected (my/readwise--rejected-ids))
         (entries nil))
     (dolist (file (my/readwise--files))
       (let* ((book (my/readwise--file-book-meta file))
              (records (my/readwise--parse-records file))
              (pending (seq-remove
-                       (lambda (r) (eq (gethash (plist-get r :id) promoted) 'own))
+                       (lambda (r)
+                         (or (eq (gethash (plist-get r :id) promoted) 'own)
+                             (gethash (plist-get r :id) rejected)))
                        records)))
         (when pending
           (push (list :book book :pending pending :promoted promoted
@@ -667,6 +794,137 @@ perfectly normal thing to do.")
                               (file-attributes file)))
                 entries))))
     (nreverse entries)))
+
+;; --- Smaller portions ----------------------------------------------
+
+(defconst my/readwise--periods
+  '((day 1 "Last 24 hours") (week 7 "Last 7 days") (month 30 "Last 30 days"))
+  "Periods of the review by date: (NAME DAYS LABEL).")
+
+(defun my/readwise--age-days (record key)
+  "Return how many days ago the date KEY of RECORD was, or nil without one.
+A length of elapsed time, not a number of calendar days: the last 24
+hours reach into yesterday."
+  (when-let* ((text (plist-get record key))
+              ;; `iso8601-parse' refuses the fraction of a second that
+              ;; Readwise sends with a final Z; `date-to-time' reads it.
+              (time (ignore-errors (date-to-time text))))
+    (/ (float-time (time-subtract nil time)) 86400)))
+
+(defun my/readwise--select-records (entries predicate)
+  "Return ENTRIES with only the pending records PREDICATE accepts.
+Entries left with none are dropped."
+  (delq nil
+        (mapcar (lambda (entry)
+                  (when-let* ((kept (seq-filter predicate (plist-get entry :pending))))
+                    (plist-put (copy-sequence entry) :pending kept)))
+                entries)))
+
+(defun my/readwise--count-records (entries)
+  "Return how many pending records ENTRIES hold."
+  (apply #'+ (mapcar (lambda (entry) (length (plist-get entry :pending))) entries)))
+
+(defun my/readwise--require-dates (entries)
+  "Signal when no pending record of ENTRIES has a date.
+An empty list would otherwise look like a period with nothing new."
+  (when (and entries
+             (null (my/readwise--select-records
+                    entries (lambda (r) (plist-get r :updated)))))
+    (user-error "The imported files hold no dates yet: run Sync everything once (C-c n t r S)")))
+
+(defun my/readwise--undated-note (entries)
+  "Return a warning when some pending records of ENTRIES have no date, or nil.
+Books not synced since the dates are written lack them, and a review by
+date leaves their quotes out."
+  (let ((undated (my/readwise--count-records
+                  (my/readwise--select-records
+                   entries (lambda (r) (not (plist-get r :updated)))))))
+    (when (> undated 0)
+      (format "%d quote(s) without a date left out: Sync everything (C-c n t r S)"
+              undated))))
+
+(defun my/readwise--last-sync-label ()
+  "Return when the last sync was, for the messages of the review."
+  (if-let* ((time (ignore-errors (date-to-time (my/readwise--last-sync)))))
+      (format-time-string "last sync %Y-%m-%d %H:%M" time)
+    "never synced"))
+
+(defun my/readwise--review-period (name)
+  "Show the unprocessed quotes added or changed in the period NAME."
+  (pcase-let* ((`(,days ,label) (alist-get name my/readwise--periods))
+               (select (lambda (entries)
+                         (my/readwise--select-records
+                          entries
+                          (lambda (r)
+                            (when-let* ((age (my/readwise--age-days r :updated)))
+                              (<= age days))))))
+               (entries (my/readwise--collect)))
+    (my/readwise--require-dates entries)
+    (let ((shown (funcall select entries)))
+      (when shown
+        (my/readwise--show-view (cons label select) shown))
+      (message "%s%s" (if shown "" (format "%s: nothing to review.  " label))
+               (or (my/readwise--undated-note entries) (my/readwise--last-sync-label))))))
+
+(defun my/readwise-review-day ()
+  "Review the quotes added or changed in the last 24 hours, by book."
+  (interactive)
+  (my/readwise--review-period 'day))
+
+(defun my/readwise-review-week ()
+  "Review the quotes added or changed in the last 7 days, by book."
+  (interactive)
+  (my/readwise--review-period 'week))
+
+(defun my/readwise-review-month ()
+  "Review the quotes added or changed in the last 30 days, by book."
+  (interactive)
+  (my/readwise--review-period 'month))
+
+(defun my/readwise--draw (list count)
+  "Return COUNT random elements of LIST, or all of it when it has fewer."
+  (let ((rest (copy-sequence list))
+        (drawn nil))
+    (while (and rest (< (length drawn) count))
+      (let ((element (seq-random-elt rest)))
+        (push element drawn)
+        (setq rest (delq element rest))))
+    drawn))
+
+(defun my/readwise-review-random ()
+  "Review a few random unprocessed quotes highlighted long ago.
+How many and how long ago: `my/readwise-random-count' and
+`my/readwise-random-age-days'.  Each call draws anew."
+  (interactive)
+  (let* ((entries (my/readwise--collect))
+         (old (my/readwise--select-records
+               entries
+               (lambda (r)
+                 (when-let* ((age (my/readwise--age-days r :highlighted)))
+                   (> age my/readwise-random-age-days)))))
+         (ids (mapcar (lambda (r) (plist-get r :id))
+                      (my/readwise--draw
+                       (seq-mapcat (lambda (entry) (plist-get entry :pending)) old)
+                       my/readwise-random-count)))
+         ;; By identifier, so that a rebuild keeps this draw.
+         (select (lambda (entries)
+                   (my/readwise--select-records
+                    entries (lambda (r) (member (plist-get r :id) ids))))))
+    (my/readwise--require-dates entries)
+    (if ids
+        (progn
+          (my/readwise--show-view
+           (cons (format "Random, older than %d days" my/readwise-random-age-days) select)
+           (funcall select entries))
+          (when-let* ((note (my/readwise--undated-note entries)))
+            (message "%s" note)))
+      (message "No unprocessed quote older than %d days" my/readwise-random-age-days))))
+
+(defun my/readwise--show-view (view entries)
+  "Show the quotes of ENTRIES, selected by VIEW, in the Readwise tab."
+  (my/fixed-tab-goto my/readwise-tab-name)
+  (my/readwise--show-quotes view entries)
+  (delete-other-windows))
 
 ;; --- Book list -----------------------------------------------------
 ;; `tabulated-list-mode' rather than plain text: it provides column
@@ -849,19 +1107,24 @@ RET keeps the filter, C-g restores whatever was in effect before."
   (interactive)
   (my/readwise--remember-sort)
   (if-let* ((entry (tabulated-list-get-id)))
-      (my/readwise--show-quotes (plist-get entry :book)
-                                (plist-get entry :pending)
-                                (plist-get entry :promoted))
+      (let ((file (plist-get (plist-get entry :book) :file)))
+        (my/readwise--show-quotes
+         (cons (or (plist-get (plist-get entry :book) :title) "(untitled)")
+               (lambda (entries)
+                 (seq-filter (lambda (e)
+                               (equal file (plist-get (plist-get e :book) :file)))
+                             entries)))
+         (list entry)))
     (message "No book on this line")))
 
 ;; --- Quote list ----------------------------------------------------
 
 (defun my/readwise--insert-action-buttons (anchor)
-  "Insert the four action buttons for the quote whose button starts at ANCHOR.
+  "Insert the action buttons for the quote whose button starts at ANCHOR.
 
 ANCHOR is a marker rather than a record, so every button resolves back
 to the one quote button that carries the done state.  Marking that
-single button therefore disarms all five entry points at once, instead
+single button therefore disarms every entry point at once, instead
 of each needing its own bookkeeping."
   (insert "      ")
   (dolist (spec (seq-remove
@@ -871,7 +1134,8 @@ of each needing its own bookkeeping."
                  '(("note" . stay)
                    ("note+open" . open)
                    ("zettel" . zettel)
-                   ("add to existing" . append))))
+                   ("add to existing" . append)
+                   ("reject" . reject))))
     (insert-text-button
      (concat "[" (car spec) "]")
      'follow-link t
@@ -880,79 +1144,99 @@ of each needing its own bookkeeping."
      'face 'link
      'action (lambda (b)
                (if-let* ((quote-button (button-at (button-get b 'my-anchor))))
-                   (my/readwise--promote-button quote-button
-                                                (button-get b 'my-action))
+                   (if (eq (button-get b 'my-action) 'reject)
+                       (my/readwise--toggle-reject quote-button)
+                     (my/readwise--promote-button quote-button
+                                                  (button-get b 'my-action)))
                  (message "Quote no longer available"))))
     (insert " "))
   (insert "\n"))
 
-(defun my/readwise--show-quotes (book pending promoted)
-  "List PENDING quotes of BOOK.  PROMOTED classifies already-used ids."
+(defun my/readwise--insert-quote-entry (record book cited)
+  "Insert RECORD of BOOK with its buttons.  CITED marks one a note quotes."
+  (insert (format "  [%s]" (plist-get record :id)))
+  (when-let* ((location (plist-get record :location)))
+    (insert "  " location))
+  (when-let* ((date (plist-get record :highlighted)))
+    (insert "  " (substring date 0 (min 10 (length date)))))
+  (when-let* ((u (plist-get record :url)))
+    (insert "  ")
+    (insert-text-button
+     u
+     'follow-link t
+     'help-echo "Open this highlight in Readwise"
+     'face 'link
+     'action (lambda (_b) (browse-url u))))
+  (when cited (insert "   [CYTOWANY]"))
+  (insert "\n")
+  (let ((start (point))
+        (face (if cited 'font-lock-comment-face 'default)))
+    (insert "  " (or (plist-get record :quote) "") "\n")
+    (fill-region start (point))
+    (make-text-button start (point)
+                      'follow-link t
+                      'my-record record
+                      'my-book book
+                      'my-done nil
+                      'my-face face
+                      'face face
+                      'mouse-face 'highlight
+                      'action (lambda (b)
+                                (my/readwise--promote-button b 'stay)))
+    (when (plist-get record :note)
+      (insert "      > " (plist-get record :note) "\n"))
+    (my/readwise--insert-action-buttons (copy-marker start)))
+  (insert "\n"))
+
+(defun my/readwise--show-quotes (view entries)
+  "List the pending quotes of ENTRIES, under the title of each book.
+VIEW, as in `my/readwise--view', names the list and rebuilds it."
   (let ((buffer (get-buffer-create my/readwise--quotes-buffer)))
     (with-current-buffer buffer
       (let ((inhibit-read-only t))
         (erase-buffer)
         (my/readwise-quotes-mode)
-        (setq my/readwise--book book)
-        (insert (or (plist-get book :title) "") "\n"
-                (format "%d unprocessed | RET note | o note+open | %sa add to existing | q back\n\n"
-                        (length pending)
+        (setq my/readwise--view view)
+        (insert (car view) "\n"
+                (format "%d unprocessed | RET note | o note+open | %sa add to existing | x reject/undo | q back\n\n"
+                        (my/readwise--count-records entries)
                         (if (fboundp 'my/zettel-adopt) "z zettel | " "")))
-        (dolist (record pending)
-          (let ((cited (eq (gethash (plist-get record :id) promoted) 'cited)))
-            (insert (format "  [%s]%s"
-                            (plist-get record :id)
-                            (if-let* ((l (plist-get record :location)))
-                                (concat "  " l) "")))
-            (when-let* ((u (plist-get record :url)))
-              (insert "  ")
-              (insert-text-button
-               u
-               'follow-link t
-               'help-echo "Open this highlight in Readwise"
-               'face 'link
-               'action (let ((target u)) (lambda (_b) (browse-url target)))))
-            (when cited (insert "   [CYTOWANY]"))
-            (insert "\n")
-            (let ((start (point)))
-              (insert "  " (or (plist-get record :quote) "") "\n")
-              (fill-region start (point))
-              (make-text-button start (point)
-                                'follow-link t
-                                'my-record record
-                                'my-done nil
-                                'face (if cited 'font-lock-comment-face 'default)
-                                'mouse-face 'highlight
-                                'action (lambda (b)
-                                          (my/readwise--promote-button b 'stay)))
-              (when (plist-get record :note)
-                (insert "      > " (plist-get record :note) "\n"))
-              (my/readwise--insert-action-buttons (copy-marker start)))
-            (insert "\n")))
+        (dolist (entry entries)
+          (let ((book (plist-get entry :book))
+                (promoted (plist-get entry :promoted)))
+            (unless (equal (plist-get book :title) (car view))
+              (insert (propertize (or (plist-get book :title) "(untitled)") 'face 'bold)
+                      "\n\n"))
+            (dolist (record (plist-get entry :pending))
+              (my/readwise--insert-quote-entry
+               record book
+               (eq (gethash (plist-get record :id) promoted) 'cited)))))
         (goto-char (point-min))
         (forward-line 3)))
     (switch-to-buffer buffer)))
 
 (defun my/readwise-refresh-quotes ()
-  "Rebuild the quote list for the current book from disk and pks."
+  "Rebuild the quote list, with the same selection, from disk and pks."
   (interactive)
-  (unless my/readwise--book
+  (unless my/readwise--view
     (user-error "Not in a Readwise quote list"))
-  (let* ((book my/readwise--book)
-         (file (plist-get book :file))
-         (promoted (my/readwise--promoted-ids))
-         (pending (seq-remove
-                   (lambda (r) (eq (gethash (plist-get r :id) promoted) 'own))
-                   (my/readwise--parse-records file))))
-    (my/readwise--show-quotes book pending promoted)))
+  (my/readwise--show-quotes my/readwise--view
+                            (funcall (cdr my/readwise--view) (my/readwise--collect))))
 
 (defun my/readwise--button-at-point ()
   "Return the quote button on or just below point, or nil.
 The id line sits above its quote button, so a bare `button-at' fails
-there -- which is exactly where point lands when moving line by line."
-  (or (button-at (point))
-      (save-excursion (forward-line 0) (button-at (point)))
-      (save-excursion (forward-line 1) (button-at (point)))))
+there -- which is exactly where point lands when moving line by line.
+On one of the action buttons it is the quote they belong to; the
+address on the id line is a button too, and not a quote."
+  (let ((quote-of (lambda ()
+                    (when-let* ((button (button-at (point))))
+                      (cond ((button-get button 'my-record) button)
+                            ((button-get button 'my-anchor)
+                             (button-at (button-get button 'my-anchor))))))))
+    (or (funcall quote-of)
+        (save-excursion (forward-line 0) (funcall quote-of))
+        (save-excursion (forward-line 1) (funcall quote-of)))))
 
 (defun my/readwise--mark-button-done (button label)
   "Dim BUTTON, disarm it and prefix its id line with LABEL.
@@ -973,6 +1257,33 @@ an unused one and is easy to process twice."
         (goto-char (line-end-position))
         (insert "   " label)))))
 
+(defun my/readwise--toggle-reject (button)
+  "Reject BUTTON's quote, or take back a rejection made in this list."
+  (pcase (button-get button 'my-done)
+    ('nil
+     (my/readwise--reject (button-get button 'my-record) (button-get button 'my-book))
+     (my/readwise--mark-button-done button "[ODRZUCONY]")
+     (let ((inhibit-read-only t))
+       (button-put button 'my-done 'rejected))
+     (message "Rejected; x again takes it back"))
+    ('rejected
+     (my/readwise--unreject (button-get button 'my-record))
+     (my/readwise--unmark-button button "[ODRZUCONY]")
+     (message "Back on the list"))
+    (_ (message "Already handled in this session"))))
+
+(defun my/readwise--unmark-button (button label)
+  "Undo `my/readwise--mark-button-done' of BUTTON with LABEL."
+  (let ((inhibit-read-only t))
+    (button-put button 'my-done nil)
+    (button-put button 'face (button-get button 'my-face))
+    (button-put button 'mouse-face 'highlight)
+    (save-excursion
+      (goto-char (button-start button))
+      (forward-line -1)
+      (when (search-forward (concat "   " label) (line-end-position) t)
+        (replace-match "")))))
+
 (defun my/readwise--promote-button (button action)
   "Run ACTION on BUTTON's quote, then update the list.
 
@@ -987,7 +1298,7 @@ anyway, so there is no position left to preserve."
   (if (button-get button 'my-done)
       (message "Already handled in this session")
     (let ((note-buffer (my/readwise--promote (button-get button 'my-record)
-                                             my/readwise--book action)))
+                                             (button-get button 'my-book) action)))
       (if (memq action '(open zettel))
           (save-selected-window
             (when-let* ((window (get-buffer-window my/readwise--quotes-buffer)))
@@ -1027,12 +1338,22 @@ use it up."
       (my/readwise--promote-button b 'append)
     (message "No quote on this line")))
 
+(defun my/readwise-reject-at-point ()
+  "Reject the quote at point, or take back a rejection made in this list.
+A rejected quote is offered no more, by any review, on any machine that
+shares the settings folder.  Nothing changes in Readwise."
+  (interactive)
+  (if-let* ((b (my/readwise--button-at-point)))
+      (my/readwise--toggle-reject b)
+    (message "No quote on this line")))
+
 (defvar my/readwise-quotes-mode-map
   (let ((map (make-sparse-keymap)))
     (define-key map (kbd "RET") #'my/readwise-promote-at-point)
     (define-key map (kbd "o")   #'my/readwise-promote-and-open)
     (define-key map (kbd "z")   #'my/readwise-promote-as-zettel)
     (define-key map (kbd "a")   #'my/readwise-add-to-existing)
+    (define-key map (kbd "x")   #'my/readwise-reject-at-point)
     (define-key map (kbd "g")   #'my/readwise-refresh-quotes)
     (define-key map (kbd "q")   #'my/readwise-review)
     map)
@@ -1054,9 +1375,7 @@ use it up."
 ;; same guard as every `my/transient-append' against stacking a
 ;; duplicate entry on re-evaluation.
 ;;
-;; The review and promotion commands will join this submenu once they
-;; exist; the direct C-c r bindings stay as a fast path for the one
-;; command used often enough to deserve it.
+;; The direct C-c r bindings are a fast path for the commands used often.
 
 (transient-define-prefix my/readwise-menu ()
   "Readwise import and review."
@@ -1064,9 +1383,14 @@ use it up."
     ("s" "Sync (incremental)" my/readwise-sync)
     ("S" "Sync everything"    my/readwise-sync-all)]
    ["Review"
-    ("r" "Review books"       my/readwise-review)]
+    ("r" "Review books"       my/readwise-review)
+    ("d" "Last 24 hours"      my/readwise-review-day)
+    ("w" "Last 7 days"        my/readwise-review-week)
+    ("m" "Last 30 days"       my/readwise-review-month)
+    ("y" "Random old quotes"  my/readwise-review-random)]
    ["Files"
-    ("o" "Open import folder" my/readwise-open-directory)]
+    ("o" "Open import folder" my/readwise-open-directory)
+    ("x" "Rejected quotes"    my/readwise-open-rejected)]
    [("q" "Quit" transient-quit-one)]])
 
 ;; `my/transient-append' degrades on a missing prefix or anchor, but
@@ -1078,7 +1402,7 @@ use it up."
 ;; ============================================================
 ;; `my/readwise-mode' is this module's switch (module contract, rule 12):
 ;; on, the Tools menu has its entry (C-c n t r) and
-;; the keys C-c r s, C-c r o, C-c r r work; off, neither.  The commands stay
+;; the keys under C-c r work; off, neither.  The commands stay
 ;; defined either way and work from M-x.  The switch is an option, so
 ;; Customize saves its position in this machine's settings
 ;; (M-x customize-option RET my/readwise-mode); turned off there, the module
@@ -1092,7 +1416,11 @@ use it up."
 (defconst my/readwise--keys
   '(("C-c r s" . my/readwise-sync)
     ("C-c r o" . my/readwise-open-directory)
-    ("C-c r r" . my/readwise-review))
+    ("C-c r r" . my/readwise-review)
+    ("C-c r d" . my/readwise-review-day)
+    ("C-c r w" . my/readwise-review-week)
+    ("C-c r m" . my/readwise-review-month)
+    ("C-c r y" . my/readwise-review-random))
   "Global keys of this module, for `my/module-keys'.")
 
 (define-minor-mode my/readwise-mode

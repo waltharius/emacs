@@ -3481,9 +3481,16 @@ Imports Readwise highlights into one Org file per book, kept in
 |-----------+-----------------------------+---------------------------------|
 | =C-c r s= | =my/readwise-sync=          | Incremental sync (=C-u= = full) |
 | =C-c r r= | =my/readwise-review=         | Books with unprocessed quotes  |
+| =C-c r d= | =my/readwise-review-day=    | Quotes of the last 24 hours    |
+| =C-c r w= | =my/readwise-review-week=   | Quotes of the last 7 days      |
+| =C-c r m= | =my/readwise-review-month=  | Quotes of the last 30 days     |
+| =C-c r y= | =my/readwise-review-random= | A few random old quotes        |
 | =C-c r o= | =my/readwise-open-directory= | Import folder in Dired         |
 | =s=       | =my/readwise-sync=          | Incremental sync, from the menu |
 | =S=       | =my/readwise-sync-all=      | Full re-import, from the menu   |
+| =x=       | =my/readwise-open-rejected= | The list of rejected quotes, from the menu |
+
+The menu has =r=, =d=, =w=, =m=, =y= and =o= as well.
 
 =my/readwise-sync-all= re-imports every book from scratch, ignoring the
 stored sync state. Use it after an import that went wrong, or after
@@ -3547,6 +3554,8 @@ of =tests/test-readwise.el= answers with bytes, as =url= does.
 #+begin_example
 ,#+name: rw-710138927
 ,#+rw_location: s. 57
+,#+rw_highlighted: 2022-09-13T16:41:53.186Z
+,#+rw_updated: 2022-09-14T18:50:30.564Z
 ,#+rw_url: https://readwise.io/open/710138927
 ,#+begin_quote
 The principle of GTD is to collect everything...
@@ -3554,6 +3563,11 @@ The principle of GTD is to collect everything...
 
 Personal commentary, when there is any.
 #+end_example
+
+The two dates are kept as Readwise sends them; where one is missing, the
+day the highlight was created stands in. Files imported before the dates
+were written get them at the next sync of that book, or all at once with
+=S=.
 
 The Readwise id sits on a =#+name:= affiliated keyword rather than in a
 heading with a property drawer. These quotes have no natural title; one
@@ -3569,6 +3583,66 @@ of this material did.
 
 =C-c r r= (or =r= in the menu) lists imported books that still have
 unprocessed quotes. Selecting one lists that book's quotes.
+
+*** Smaller portions: by date, or a few at random
+:PROPERTIES:
+:CUSTOM_ID: readwise-portions
+:END:
+
+The whole pool is too large to work through, so four commands show a part
+of it, in one list under the title of each book:
+
+| Key       | Shows                                                      |
+|-----------+------------------------------------------------------------|
+| =C-c r d= | added or changed in the last 24 hours                      |
+| =C-c r w= | added or changed in the last 7 days                        |
+| =C-c r m= | added or changed in the last 30 days                       |
+| =C-c r y= | three random quotes highlighted more than a year ago       |
+
+- The period is elapsed time, not calendar days, and is measured by
+  =updated_at=: a quote read long ago and changed today is in today's
+  list. A quote is shown as Readwise knew it at the last sync; the time
+  of that sync is in the message under the list.
+- The random draw goes by the day of highlighting. Each =C-c r y= draws
+  anew; =g= in the list keeps the draw. How many and how old:
+  =my/readwise-random-count= and =my/readwise-random-age-days=.
+- Quotes without a date are left out, and the message says how many.
+  When no quote has one, the command stops and names =S=.
+
+Functions: =my/readwise-review-day=, =my/readwise-review-week=,
+=my/readwise-review-month=, =my/readwise-review-random=
+
+*** Rejecting a quote
+:PROPERTIES:
+:CUSTOM_ID: readwise-rejected
+:END:
+
+=x= on a quote, or its =[reject]= button, takes it out of every review.
+Pressed again in the same list it takes the rejection back.
+
+Deleting the note made from a quote does not do this: "already
+processed" is read from the notes that exist, so the quote returns to the
+list.
+
+Rejected quotes are lines of =readwise/rejected.txt= in the settings
+folder (=my/readwise-rejected-file=), so every machine sharing that
+folder has them:
+
+#+begin_example
+rw-710138927  2026-12-25  Sönke Ahrens - How to Take Smart Notes: The principle of...
+#+end_example
+
+Only the identifier is read. Deleting a line brings the quote back at the
+next review; =x= in the menu opens the file. Git keeps the lines added on
+two machines (=merge=union=); for the same reason a line deleted on one
+machine can return when another machine added lines beside it at the same
+time.
+
+Nothing is sent to Readwise. A tag set through its API was considered:
+it would show in Readwise as well, but the module would then write to the
+account, which it otherwise only reads.
+
+Functions: =my/readwise-reject-at-point=, =my/readwise-open-rejected=
 
 *** Book list
 
@@ -3604,8 +3678,7 @@ would make a partial list look complete.
 
 *** Quote list
 
-Four actions, available from the keyboard or from the per-quote
-buttons beneath each quote:
+Actions on a quote, from the keyboard or from the buttons beneath it:
 
 | Key   | Effect                                                  |
 |-------+---------------------------------------------------------|
@@ -3613,10 +3686,12 @@ buttons beneath each quote:
 | =o=   | Create a note and show it beside the list               |
 | =z=   | Create a note, then run the Folgezettel commands on it  |
 | =a=   | Add the quote to an *existing* note as cited evidence   |
-| =g=   | Rebuild the list                                        |
+| =x=   | Reject the quote; again: take it back                   |
+| =g=   | Rebuild the list, with the same selection               |
 | =q=   | Back to the book list                                   |
 
-Each quote line shows its id, location and a clickable Readwise URL.
+Each quote line shows its id, location, the day it was highlighted and a
+clickable Readwise URL.
 
 =z= needs =422-zettelkasten.el=.  Without it the key refuses before
 anything is written, the list offers no =[zettel]= button, and the
@@ -3625,7 +3700,7 @@ Zettelkasten module.
 
 The action buttons carry a marker pointing at the quote button rather
 than their own copy of the record, so the done state lives in one
-place and marking it disarms all five entry points at once.
+place and marking it disarms every entry point at once.
 
 *** Consumed versus cited
 
@@ -3635,6 +3710,7 @@ A quote can reach =pks= two ways, and they mean different things:
 |-----------------------+----------------------------+--------------------|
 | =:RW_ID: rw-N=        | the note IS that quote     | disappears         |
 | =#+name: rw-N=        | the note QUOTES it         | stays, =[CYTOWANY]= |
+| nothing; the id is in =rejected.txt= | not worth a note ([[#readwise-rejected][Rejecting a quote]]) | disappears |
 
 The second case is the book-note workflow: a note analysing a book
 cites passages as evidence, and that must not use them up — each
@@ -3678,8 +3754,8 @@ hundreds of highlights, so per-quote scanning would be quadratic.
 
 *** When the list is marked and when it is rebuilt
 
-=RET= and =a= only mark the used quote (dimmed, labelled, disarmed),
-because both are for working down the list and a rebuild would lose
+=RET=, =a= and =x= only mark the used quote (dimmed, labelled, disarmed),
+because they are for working down the list and a rebuild would lose
 the position.
 
 =o= and =z= rebuild instead, so the consumed quote disappears rather
@@ -3705,6 +3781,9 @@ instead of duplicating an unreliable string.
 | =my/readwise-directory=     | Where book files are written             |
 | =my/readwise-categories=    | Which Readwise categories to keep        |
 | =my/readwise-file-keywords= | Denote keywords added to every file      |
+| =my/readwise-random-count=  | Random old quotes: how many (3)          |
+| =my/readwise-random-age-days= | Random old quotes: older than, in days (365) |
+| =my/readwise-rejected-file= | The rejected quotes, in the settings folder |
 | =my/readwise--state-file=   | Last-sync timestamp (=last-sync.txt= in the directory, computed on use) |
 
 =my/readwise-categories= defaults to =("books")=; adding =articles= is
@@ -8787,7 +8866,7 @@ module's loading together.
 
 | Switch                    | Module                  | On: adds                                       |
 |---------------------------+-------------------------+------------------------------------------------|
-| =my/readwise-mode=        | =424-readwise.el=        | =C-c r s=, =C-c r o=, =C-c r r=, Tools → =r=   |
+| =my/readwise-mode=        | =424-readwise.el=        | =C-c r= =s r d w m y o=, Tools → =r=   |
 | =my/obsidian-import-mode= | =442-obsidian-import.el= | Tools → =o=                                    |
 | =my/drill-mode=           | =443-drill.el=           | =C-c n r=, the deck keyword in keyword prompts |
 | =my/typing-analytics-mode= | =114-typing-analytics.el= | command counts (keyfreq), the keystroke log if =my/keylog-enabled=, =C-c y k/s/t/T= |
@@ -10100,6 +10179,10 @@ hand-editing either from memory.
 | C-c b c   | =my/cite-check-keys=            | =417-bibliography.el=                       |
 | C-c r s   | =my/readwise-sync=              | =424-readwise.el=                           |
 | C-c r r   | =my/readwise-review=            | =424-readwise.el=                           |
+| C-c r d   | =my/readwise-review-day=        | =424-readwise.el=                           |
+| C-c r w   | =my/readwise-review-week=       | =424-readwise.el=                           |
+| C-c r m   | =my/readwise-review-month=      | =424-readwise.el=                           |
+| C-c r y   | =my/readwise-review-random=     | =424-readwise.el=                           |
 | C-c r o   | =my/readwise-open-directory=    | =424-readwise.el=                           |
 | C-c X     | =my/inbox-extract=              | =425-inbox-review.el= (inbox notes only)    |
 | C-c p     | =my/org-export-to-pdf=          | =716-org-export.el=                         |

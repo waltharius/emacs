@@ -1197,26 +1197,9 @@ Agreed with the owner; delivered in steps, each with tests:
 * Wishes of 2026-12-25
 Nine wishes discussed point by point before any code; two were already
 there (words instead of pages, projects cloned on another laptop).
-Order: Journal tabs (done 2026-12-25b), Readwise, observation notes, tag occurrences,
-random glossary term, first start, PDF settings.  /Open/ marks what the
-owner has not decided yet.
-
-** TODO Readwise in smaller portions
-The review shows one pool of everything, too large to work through.
-- Quotes of the last 24 hours, 7 days, 30 days, or all, grouped by title.
-  The API gives =highlighted_at=, =created_at= and =updated_at= for each
-  highlight; the module writes none of them, so the change needs one full
-  re-import (=S=).
-- Three random unprocessed quotes older than a year; the number and the
-  age are options.
-- /Reject/: a quote not worth a note leaves the list.  Making a note and
-  deleting it does not do that: the list is computed from the notes that
-  exist, so the quote comes back.
-- Open: where a rejection is kept.  Proposed: a list of highlight ids in
-  the settings folder, merged by lines (=my/git-merge-by-union=, as the
-  personal dictionary), so nothing is ever written to Readwise.  The
-  alternative, a tag added through the API, is visible in Readwise but
-  makes Emacs write to the account.
+Order: Journal tabs (done 2026-12-25b), Readwise (done 2026-12-25d),
+observation notes, tag occurrences, random glossary term, first start,
+PDF settings.  Everything below is decided unless marked /open/.
 
 ** TODO Observation notes
 One note per subject observed (a habit, a diet), in the pks silo, written
@@ -1227,18 +1210,22 @@ from the observation to the journal.
 - It adds a heading with the date, under it a link to that day's journal
   note if there is one, and lets the text be written; headings follow one
   another, no year/month tree.
-- A link to that heading goes into the journal on request only.
+- A link to that heading goes into the journal on request only, asked at
+  =C-c C-c= as for Ideas: an entry given up leaves no dead link behind.
 - A second key adds to the heading =Wnioski= at the end of the note:
   conclusions that hold beyond one day.  New dated headings go above it.
 - Built from what exists: =org-capture=, =my/org-capture-beside=, the hub
   prompt, links to headings.
-- Open: the keyword =obserwacja= in the file name, by which the command
-  finds these notes; whether the question about the journal comes at
-  =C-c C-c=, as for Ideas.
+- The keyword =obserwacja=, added when the note is made, is how the
+  command finds these notes, as =hub= is for the hubs.
 
 ** TODO When a tag occurred
 To check whether something that seems to happen by chance returns at an
-even interval: too rare to notice the rhythm by memory.
+even interval: too rare to notice the rhythm by memory.  A look at
+patterns in a life, not a laboratory: the report shows what there is,
+from two occurrences on, and leaves the judgement to the reader.  Uses
+named by the owner: "about every 40 days", "always in winter", "vitamins
+for a year, and the interval is still four months".
 - Sources: file keywords of journal notes, and the metrics field
   =#+illness:= with a choice of values (=mild= and =significant=, or
   =significant= only).  A note without the field says nothing, which is
@@ -1247,17 +1234,20 @@ even interval: too rare to notice the rhythm by memory.
   mean, median, shortest and longest, and a strip of years by months.
 - Days in a row are one occurrence, counted from its first day: three
   days every 43 days are otherwise intervals of 1, 1, 41, and the rhythm
-  disappears.  The allowed hole is an option, 0 days by default.
+  disappears.  Events of a single day, with the next one days later, are
+  each an occurrence of their own; nothing has to be set for them.  The
+  allowed hole is an option, 0 days by default.
 - How even is even: the share of random draws of as many dates in the
-  same period that come out at least as even.  With 3 occurrences this
-  cannot tell; with 5 or more it can.  It misses a rhythm hidden among
-  unrelated occurrences, and one tag in twenty looks regular by chance
-  at the usual threshold.
+  same period that come out at least as even.  One line under the list,
+  a hint and no more; with fewer than 5 occurrences it says that there
+  are too few to tell, and the intervals stay visible.
 - No package does it: org-heatmap is about habits, denote-explore counts
   notes per year.  Shape: =tabulated-list-mode=, as 835-journal-gaps.el.
-- Later, open: a tag against a known cycle or another tag, with all four
-  counts (both, only one, only the other, neither) -- the ones forgotten
-  are what misleads memory.
+- Open: a date of change (a treatment, a new habit) that splits the list,
+  with the mean interval before and after it.
+- Open: a second tag or a list of dates beside the first (sleeplessness
+  and the full moon): for each occurrence the distance to the nearest
+  date of the other, to be compared by eye.
 
 ** TODO Random glossary term
 A command showing a random term in the glossary window, concept notes
@@ -1281,9 +1271,9 @@ table of contents, outline.
   sample export).  First step of this item.
 - The class =scrartcl= (KOMA-Script) in place of =article=, which knows
   only 10, 11 and 12 pt; the same text takes the same number of pages.
-- Open: named presets with a description, shared by all machines, and one
-  machine's own changes on top of the preset; separately for the journal
-  and for other notes.
+- Named presets with a description, shared by all machines, and one
+  machine's own changes on top of the preset, with /back to the preset/
+  and /save as new/; separately for the journal and for other notes.
 
 * Comments in the code: audit
 Asked 2026-12-25.  Many comments tell when something was changed, by
