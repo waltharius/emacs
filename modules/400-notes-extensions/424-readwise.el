@@ -960,10 +960,12 @@ there -- which is exactly where point lands when moving line by line."
 The list is not rebuilt after a promotion -- that would lose the review
 position mid-run -- so without marking, a used quote looks identical to
 an unused one and is easy to process twice."
-  (button-put button 'my-done t)
-  (button-put button 'face 'shadow)
-  (button-put button 'mouse-face nil)
+  ;; `button-put' changes text properties, which a read-only buffer
+  ;; refuses like any other change.
   (let ((inhibit-read-only t))
+    (button-put button 'my-done t)
+    (button-put button 'face 'shadow)
+    (button-put button 'mouse-face nil)
     (save-excursion
       (goto-char (button-start button))
       (forward-line -1)

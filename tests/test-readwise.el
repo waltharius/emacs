@@ -640,5 +640,18 @@ is asked or written."
       (should-not asked)
       (should-not (directory-files pks nil "\\.org\\'")))))
 
+(ert-deftest my/rw-test-mark-done-in-read-only-list ()
+  "Marking a used quote works in the read-only list: the button is
+disarmed and its id line labelled."
+  (with-temp-buffer
+    (insert "  [11]  s. 1\n  Cytat.\n")
+    (make-text-button 14 23 'my-done nil)
+    (special-mode)
+    (my/readwise--mark-button-done (button-at 15) "[GOTOWE]")
+    (should (equal (buffer-string) "  [11]  s. 1   [GOTOWE]\n  Cytat.\n"))
+    (goto-char (point-min))
+    (search-forward "Cytat")
+    (should (button-get (button-at (1- (point))) 'my-done))))
+
 (provide 'test-readwise)
 ;;; test-readwise.el ends here
