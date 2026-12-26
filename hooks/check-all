@@ -110,14 +110,14 @@ for file in tests/test-*.el; do
   skipped_total=$((skipped_total + skipped))
   # A test ended by `quit' (C-g, or a function signalling it) is neither
   # expected nor unexpected to ERT, which then exits 0; its line says so.
-  quit="$(grep -E '^ *(QUIT|ABORTED) +[0-9]+/[0-9]+ ' <<<"$output")"
+  quit='^ *(QUIT|ABORTED) +[0-9]+/[0-9]+ '
   if [ "$code" -eq 0 ] && [ "${ran:-0}" -eq 0 ]; then
     status=1
     printf '  FAILED   %-28s %s\n' "$name" "no test ran: the file defines none, or none loaded"
-  elif [ "$code" -eq 0 ] && [ -n "$quit" ]; then
+  elif [ "$code" -eq 0 ] && grep -qE "$quit" <<<"$output"; then
     status=1
     printf '  FAILED   %-28s %s\n' "$name" "$summary -- a test was quit (C-g):"
-    sed 's/^ */           /' <<<"$quit"
+    grep -E "$quit" <<<"$output" | sed 's/^ */           /'
   elif [ "$code" -eq 0 ] && [ -n "$strict" ] && [ "$skipped" -gt 0 ]; then
     status=1
     printf '  FAILED   %-28s %s\n' "$name" "$summary -- skipped in a strict run:"

@@ -80,17 +80,21 @@ is its target.  No link to a note reaches the document.  (Until
 
 (ert-deftest my/export-test-headings-in-the-outline ()
   "A heading without a number is added to the table of contents, which the
-PDF outline is made from, under its title without the footnote; one
-marked `notoc' is not.  Org before 9.8 has no option for it and exports
-the headings as before."
+PDF outline is made from; one marked `notoc' is not.  Org before 9.8 has
+no option for it and exports the headings as before."
   (let ((latex (my/export-test--as
-                'latex (concat "* Żółć[fn:1]\n\n* Bez\n:PROPERTIES:\n:UNNUMBERED: notoc\n"
-                               ":END:\n\n[fn:1] Przypis.\n"))))
-    (should (string-search "\\section*{Żółć" latex))
+                'latex "* Żółć\n\n* Bez\n:PROPERTIES:\n:UNNUMBERED: notoc\n:END:\n")))
+    (should (string-search "\\section*{Żółć}" latex))
     (should (string-search "\\section*{Bez}" latex))
     (should (eq (and (string-search "\\addcontentsline{toc}{section}{Żółć}" latex) t)
                 (and (custom-variable-p 'org-latex-toc-include-unnumbered) t)))
-    (should-not (string-search "{toc}{section}{Bez}" latex))))
+    (should-not (string-search "{toc}{section}{Bez}" latex)))
+  ;; Org 9.7 writes a heading with a footnote as \section*[...]{...}, which
+  ;; LaTeX does not know; only what 9.8 makes of it is checked.
+  (when (custom-variable-p 'org-latex-toc-include-unnumbered)
+    (let ((latex (my/export-test--as 'latex "* Żółć[fn:1]\n\n[fn:1] Przypis.\n")))
+      (should (string-search "\\section*{Żółć\\footnote{" latex))
+      (should (string-search "\\addcontentsline{toc}{section}{Żółć}" latex)))))
 
 (ert-deftest my/export-test-keywords-are-whole-keywords ()
   "The batch export by keyword compares whole Denote keywords of the file

@@ -2603,7 +2603,9 @@ Build files isolated in =/tmp=, deleted after export.
 *The outline*: a PDF reader shows the headings beside the text, and a click
 goes to one. It needs Org 9.8, which comes with Emacs 31
 (=org-latex-toc-include-unnumbered=); with an older Org the PDF has none. A
-heading with the property =:UNNUMBERED: notoc= is left out. The page itself
+heading with the property =:UNNUMBERED: notoc= is left out. (Org 9.7, in
+Emacs 30, also prints the title of a heading with a footnote twice, the
+first time in brackets; Org 9.8 does not.) The page itself
 does not change; a printed table of contents still needs =#+options: toc:t=
 in the note.
 
