@@ -645,6 +645,11 @@ first: on exit it still writes to the old places.
 - [ ] =M-x my/repo-docs-mode= off: the preview server stops and Export
       has no =r=; on again: =r= back.
 
+** R118. Outline in the PDF [0/2]
+- [ ] =C-c p= in a note with several headings: the PDF reader shows them in
+      its outline, nested as in the note, and a click goes to the heading.
+- [ ] The same note exported before: the pages look the same.
+
 ** R117. The first start asks for the notes folder [0/4]
 In a home folder of its own, so that nothing real is touched.  In a
 terminal:

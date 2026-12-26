@@ -1216,11 +1216,7 @@ A =transient= menu at the right (=:display-action=, transient 0.13) to
 choose settings, generate and look: font (a short list and /other/), size,
 line spacing, margins, size and numbering of headings, page numbers,
 table of contents, outline.
-- /The outline is missing now/: the headings go out as =\section*=, which
-  LaTeX leaves out of the PDF outline, although the header of
-  716-org-export.el promises bookmarks.  Numbered sections with
-  =secnumdepth= 0 look the same and are in the outline (checked on a
-  sample export).  First step of this item.
+- The outline, the first step, is done (2026-12-26e): an option of Org 9.8.
 - The class =scrartcl= (KOMA-Script) in place of =article=, which knows
   only 10, 11 and 12 pt; the same text takes the same number of pages.
 - Named presets with a description, shared by all machines, and one

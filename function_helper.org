@@ -2600,6 +2600,13 @@ Exports current buffer to PDF. Language auto-detected from
 Prompts on overwrite: =o= overwrite, =r= rename with index, =q= cancel.
 Build files isolated in =/tmp=, deleted after export.
 
+*The outline*: a PDF reader shows the headings beside the text, and a click
+goes to one. It needs Org 9.8, which comes with Emacs 31
+(=org-latex-toc-include-unnumbered=); with an older Org the PDF has none. A
+heading with the property =:UNNUMBERED: notoc= is left out. The page itself
+does not change; a printed table of contents still needs =#+options: toc:t=
+in the note.
+
 Images linked in the note are included: =graphicx= places each at
 =.9\linewidth=; the files are read from their absolute paths, so
 attachments anywhere under the notes work.

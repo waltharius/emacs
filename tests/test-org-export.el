@@ -78,6 +78,20 @@ is its target.  No link to a note reaches the document.  (Until
   (should (string-match-p "\\\\href{https://example.org}{Example}"
                           (my/export-test--as 'latex "[[https://example.org][Example]]\n"))))
 
+(ert-deftest my/export-test-headings-in-the-outline ()
+  "A heading without a number is added to the table of contents, which the
+PDF outline is made from, under its title without the footnote; one
+marked `notoc' is not.  Org before 9.8 has no option for it and exports
+the headings as before."
+  (let ((latex (my/export-test--as
+                'latex (concat "* Żółć[fn:1]\n\n* Bez\n:PROPERTIES:\n:UNNUMBERED: notoc\n"
+                               ":END:\n\n[fn:1] Przypis.\n"))))
+    (should (string-search "\\section*{Żółć" latex))
+    (should (string-search "\\section*{Bez}" latex))
+    (should (eq (and (string-search "\\addcontentsline{toc}{section}{Żółć}" latex) t)
+                (and (custom-variable-p 'org-latex-toc-include-unnumbered) t)))
+    (should-not (string-search "{toc}{section}{Bez}" latex))))
+
 (ert-deftest my/export-test-keywords-are-whole-keywords ()
   "The batch export by keyword compares whole Denote keywords of the file
 name, never a part of the title: \"ai\" is not in \"mail\" or

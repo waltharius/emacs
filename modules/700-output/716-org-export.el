@@ -10,7 +10,7 @@
 ;; Features:
 ;; - 2.5cm margins via geometry package
 ;; - No author, no date, no section numbers, no inline ToC in document body
-;; - PDF bookmarks/ToC visible in PDF reader (via hyperref template)
+;; - Outline of the headings in the PDF reader (Org 9.8, Emacs 31)
 ;; - Links and footnote numbers print as plain black text, no boxes
 ;; - Output structure mirrors notes: ~/notes/pdf/pks/, ~/notes/pdf/journal/ etc.
 ;; - PDF filename taken from #+title: as-is (spaces preserved, safe chars only)
@@ -48,6 +48,14 @@
 (setq org-export-with-date            nil)
 (setq org-export-with-toc             nil)
 (setq org-export-with-section-numbers nil)
+
+;; Headings without numbers are left out of the table of contents by
+;; LaTeX, and the outline a PDF reader shows beside the text is made
+;; from that table.  Here no heading has a number, so the outline would
+;; be empty.  The option is new in Org 9.8 (Emacs 31); an older Org
+;; ignores it and makes a PDF without an outline.
+(defvar org-latex-toc-include-unnumbered)
+(setq org-latex-toc-include-unnumbered t)
 
 ;; hyperref via Org's own template - avoids double-\usepackage clash.
 ;;
