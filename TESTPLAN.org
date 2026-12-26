@@ -645,6 +645,19 @@ first: on exit it still writes to the old places.
 - [ ] =M-x my/repo-docs-mode= off: the preview server stops and Export
       has no =r=; on again: =r= back.
 
+** R115. Occurrences of a tag [0/6]
+- [ ] =C-c n f o=: the tags of the journal are offered with the number of
+      their notes, =#+illness:= among them.
+- [ ] A tag known well: the dates are right, days in a row are one row, the
+      intervals agree with a calendar.
+- [ ] =#+illness: significant=: /No data/ counts the days from before the
+      field was used; those months are empty in the years by months.
+- [ ] =SPC= on a few rows: the notes appear in one window beside the list;
+      =RET= goes there.
+- [ ] =t=, another tag: a list of its own, the first is still there.
+- [ ] =M-x my/tag-occurrences-mode=: =o= is gone from =C-c n f=, again:
+      back.
+
 ** R114. Observation notes [0/6]
 - [ ] =C-c n c o=, =[Nowa obserwacja]=, title, description: a capture to
       the right with the date and hour; text, =C-c C-c=, =n=.  The note is

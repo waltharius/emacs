@@ -374,6 +374,7 @@ startup. Optional ones can be removed.
 | `821-dashboards.el` | required | "This day in history" and "this day, every month". |
 | `835-journal-gaps.el` | optional | Days with no entry, or an entry with no metrics or no place. |
 | `836-notes-stats.el` | optional | Collection statistics, two tiers: cheap from file names, expensive on demand. |
+| `837-tag-occurrences.el` | optional | When a tag of the journal occurred, the intervals between, the years by months. |
 
 ### Tasks
 
@@ -427,7 +428,8 @@ things used most often.
 c  Create      new note / journal today / journal for a date / essay /
                linked note / metrics / captures
 f  Find        find file / grep / backlinks / dashboard / tag stats /
-               random / history / journal gaps / statistics
+               random / history / journal gaps / statistics /
+               occurrences of a tag
 i  Insert      link / linked note / time / date / week's days /
                transclusion / image / attachments / web link / hub
 d  Document    rename / keywords / change silo / delete

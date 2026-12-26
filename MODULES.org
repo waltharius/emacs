@@ -122,6 +122,7 @@ decided by 2026-10-25 ("the rest OK", with the changes noted).  /Plan/:
 | 534-appearance         |   500 | keep                    | decided  |                                                                      |
 | 835-journal-gaps       |   800 | keep                    | decided  |                                                                      |
 | 836-notes-stats        |   800 | keep                    | decided  |                                                                      |
+| 837-tag-occurrences    |   800 | keep                    | decided  | new; when a tag of the journal (or #+illness:) occurred, the intervals and the years by months; a report, beside 835 |
 | 437-tasks              |   400 | keep                    | decided  | 2026-10-25: an extension of the system, like habits |
 | 438-habits             |   400 | keep                    | decided  | 2026-10-25                                                           |
 | 439-project-git        |   400 | keep                    | decided  |                                                                      |

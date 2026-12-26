@@ -329,7 +329,7 @@ C-c n -- NOTES TRANSIENT MENU TREE
             date:2014, date:2012-01..2015-05, date:<2015, from:/to:
        d  Dashboard         t  Tag stats         r  Random note
        h  History ->  (t/j = this-day-in-history, m/M = same-day-every-month)
-       j  Journal gaps      s  Statistics
+       j  Journal gaps      s  Statistics        o  Occurrences of a tag
   i  Insert ->
        ll Insert link       lL Linked note       lu Web link (auto title)
        lh Link to heading   ls Link from search  H  Add to HUB

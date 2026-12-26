@@ -788,6 +788,7 @@ modules insert their entries before it, in load order (since
 | =h= History → | =821-dashboards.el= |
 | =j= Journal gaps | =835-journal-gaps.el= |
 | =s= Statistics | =836-notes-stats.el= |
+| =o= Occurrences of a tag | =837-tag-occurrences.el= |
 
 Until then =d t r= were declared in =212-transient.el=, =h= and =s= were
 anchored on =r= and =t=, and =j= on =h=: Journal gaps disappeared
@@ -8035,6 +8036,94 @@ been written rather than to how many days are covered.
 | =821-dashboards.el= | the menu entry is skipped |
 | =323-fixed-tabs.el= | the report opens in the current window instead of the tab named by =my/journal-gaps-tab-name= (default =Stats=) |
 
+* Occurrences of a tag (C-c n f o)
+:PROPERTIES:
+:CUSTOM_ID: tag-occurrences
+:END:
+
+Shows when a tag of the journal occurred and how far apart, for things
+too rare for memory to notice a rhythm: "every eight months", "always in
+winter". The report shows what there is and leaves the judgement to the
+reader.
+
+#+begin_example
+From         To             Days  Interval  No data
+2026-10-02   2026-10-05        4       212       11
+2026-03-04                     1       198
+2025-08-18   2025-08-20        3
+
+choroba: 3 occurrences, 8 days in all
+Interval in days: mean 205, median 205, shortest 198, longest 212
+Last began on 2026-10-02, 85 days ago
+
+      I    II   III  IV   V    VI   VII  VIII IX   X    XI   XII
+2025                                     ■    ·    ·    ·    ·
+2026  ·    ·    ■    ·    ·    ·    ·    ·    ·    ■    ·    ·
+all   ·    ·    1    ·    ·    ·    ·    1    ·    1    ·    ·
+■ began in this month (a number: that many)   · none   empty: no data
+
+Chance: too few to tell (at least 5 occurrences are needed)
+#+end_example
+
+** What can be asked for
+
+The prompt offers, each with the number of its notes:
+
+- every tag of the journal notes, from =#+filetags:=; for a note without
+  that line, from its file name. Only =journal= is left out.
+- the fields of =my/tag-occurrences-fields=: by default
+  =#+illness:= as /mild or significant/ and as /significant/ alone. Another
+  front matter field is added in the settings, with the values that count.
+
+Files are read, not buffers: a tag typed a moment ago counts after the note
+is saved.
+
+** What the columns mean
+
+- *Days in a row are one occurrence*, and an interval runs from first day
+  to first day. Three days every 43 days would otherwise be intervals of 1,
+  1, 41. An event of a single day needs nothing special: it is an
+  occurrence of one day.
+- *No data* counts the days of the interval without a journal note, or, for
+  a field, without that field. Such a day is unknown, not a day on which
+  nothing happened: a long interval with many of them may hide an
+  occurrence. The same holds for empty places in the years by months.
+- =my/tag-occurrences-allowed-hole= (0) is how many days without the tag may
+  lie inside one occurrence. With 1, an illness noted on Monday and
+  Wednesday only is one illness.
+
+** The line about chance
+
+Even intervals also come up by accident. The line says how often: the first
+and the last occurrence stay where they are, the others are placed at random
+between them a thousand times, and the share of placements at least as even
+as the real one is shown. 50% is what chance gives; 1% is rare.
+
+It is a hint. With fewer than 5 occurrences it is not given. Out of twenty
+tags looked at, one is expected to come out at 5% by chance alone, so a low
+figure found by going through all the tags says little; a low figure for a
+rhythm suspected beforehand says more. The figure is about even intervals
+only: "always in winter" is seen in the years by months, not here.
+
+** Keys in the list
+
+| Key | Effect |
+|-----+--------|
+| =RET= | go to the note of the first day |
+| =SPC= | show that note in the other window, staying in the list |
+| =t= | another tag, in a list of its own |
+| =g= | read the journal again |
+| =>= | to the end: the figures under a long list |
+| =q= | close |
+
+Two lists can stand side by side and be compared by eye. The list opens in
+the tab =Stats=, with [[#journal-gaps][Journal gaps]] and [[#notes-stats][Statistics]]
+(=my/tag-occurrences-tab-name=; nil: the current window).
+
+The switch =my/tag-occurrences-mode= (on by default) adds the menu entry.
+
+Function: =my/tag-occurrences= | Module: =modules/800-overview/837-tag-occurrences.el= | Tests: =tests/test-tag-occurrences.el=
+
 * Dates: calendar days in one place
 :PROPERTIES:
 :CUSTOM_ID: dates
@@ -8960,6 +9049,7 @@ module's loading together.
 | =my/capture-mode=         | =306-capture.el=         | the Ideas template (=i=), =C-c c=, Create → Capture column, the right-hand window and the questions at =C-c C-c= |
 | =my/journal-gaps-module-mode= | =835-journal-gaps.el= | Find → =j= |
 | =my/notes-stats-module-mode= | =836-notes-stats.el=  | Find → =s=, =C-c w s= |
+| =my/tag-occurrences-mode= | =837-tag-occurrences.el= | Find → =o= |
 | =my/image-display-mode=   | =644-image-display.el=   | View → =m=, =C-c u i= |
 | =my/blog-mode=            | =746-blog.el=            | export on save, the autostart sites (after start-up, or at once when turned on later), Export → =b=, Settings → =b=; off also cancels pending exports and stops its Hugo servers |
 | =my/repo-docs-mode=       | =747-repo-docs.el=       | regeneration on save while the preview runs, Export → =r=; off also stops the preview server |
@@ -9159,6 +9249,7 @@ Optional (56):
 | =534-appearance= | Visual layer: padding, faces, motion cues | =503b-fonts= =509-theme= =510-visual-fill= |
 | =835-journal-gaps= | Days without a journal entry, or without metrics | -- |
 | =836-notes-stats= | Summary statistics for the collection | =204-denote= =205-notes= =826-maintenance= =227-denote-identifiers= |
+| =837-tag-occurrences= | When a tag of the journal occurred, and at what intervals | =205-notes= |
 | =437-tasks= | Tasks: background capture, project routing, agenda files | -- |
 | =438-habits= | Habits: define, log without leaving the buffer, derive | -- |
 | =439-project-git= | Project repositories: remote, fetch, staleness | -- |
@@ -10329,6 +10420,7 @@ hand-editing either from memory.
 | C-c n f j | =my/journal-gaps=               | =835-journal-gaps.el=                       |
 | C-c n f s | =my/notes-stats=                | =836-notes-stats.el=                        |
 | C-c w s   | =my/notes-stats=                | =836-notes-stats.el=                        |
+| C-c n f o | =my/tag-occurrences=            | =837-tag-occurrences.el=                    |
 | C-c u p   | =my/toggle-spacious-padding=    | =534-appearance.el=                         |
 | C-c u f   | =my/font-size-adjust=           | =503b-fonts.el= (all frames)                |
 | C-c u s   | =my/text-scale-save-to-note=    | =503b-fonts.el=                             |

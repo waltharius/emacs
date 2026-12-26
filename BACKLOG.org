@@ -1198,38 +1198,15 @@ Agreed with the owner; delivered in steps, each with tests:
 Nine wishes discussed point by point before any code; two were already
 there (words instead of pages, projects cloned on another laptop).
 Order: Journal tabs (done 2026-12-25b), Readwise (done 2026-12-25d),
-observation notes (done 2026-12-25e), tag occurrences, random glossary
-term, first start, PDF settings.  Everything below is decided.
+observation notes (done 2026-12-25e), tag occurrences (done 2026-12-26a),
+random glossary term, first start, PDF settings.  Everything below is
+decided.
 
-** TODO When a tag occurred
-To check whether something that seems to happen by chance returns at an
-even interval: too rare to notice the rhythm by memory.  A look at
-patterns in a life, not a laboratory: the report shows what there is,
-from two occurrences on, and leaves the judgement to the reader.  Uses
-named by the owner: "about every 40 days", "always in winter", "vitamins
-for a year, and the interval is still four months".
-- Sources: file keywords of journal notes, and the metrics field
-  =#+illness:= with a choice of values (=mild= and =significant=, or
-  =significant= only).  A note without the field says nothing, which is
-  not =none=.
-- A list of occurrences with the interval since the previous one, the
-  mean, median, shortest and longest, and a strip of years by months.
-- Days in a row are one occurrence, counted from its first day: three
-  days every 43 days are otherwise intervals of 1, 1, 41, and the rhythm
-  disappears.  Events of a single day, with the next one days later, are
-  each an occurrence of their own; nothing has to be set for them.  The
-  allowed hole is an option, 0 days by default.
-- How even is even: the share of random draws of as many dates in the
-  same period that come out at least as even.  One line under the list,
-  a hint and no more; with fewer than 5 occurrences it says that there
-  are too few to tell, and the intervals stay visible.
-- No package does it: org-heatmap is about habits, denote-explore counts
-  notes per year.  Shape: =tabulated-list-mode=, as 835-journal-gaps.el.
-- Declined by the owner: a date of change splitting the list into before
-  and after, and a second tag or the phases of the moon beside the first.
-  Each is a feature of its own, and applied carelessly it would confuse
-  more than it shows.  The list of dates is there to be compared by eye;
-  the full moon was only an example.
+Declined by the owner for the tag occurrences: a date of change splitting
+the list into before and after, and a second tag or the phases of the
+moon beside the first.  Each is a feature of its own, and applied
+carelessly it would confuse more than it shows.  The list of dates is
+there to be compared by eye; the full moon was only an example.
 
 ** TODO Random glossary term
 A command showing a random term in the glossary window, concept notes

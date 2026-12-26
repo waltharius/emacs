@@ -135,6 +135,9 @@
    ;; helpers from 26 and 27 and signals a readable error if either is
    ;; missing, rather than measuring nothing and reporting zero.
    "836-notes-stats"          ; Statistics (C-c n f s)
+   ;; Optional: when a tag of the journal occurred, the intervals, and the
+   ;; years by months.
+   "837-tag-occurrences"      ; Occurrences of a tag (C-c n f o)
    ;; Optional: task capture, project routing, agenda files.
    ;; Loaded after 428-writing-projects.el on purpose: it takes over
    ;; `org-agenda-files' from that module, and taking over requires
