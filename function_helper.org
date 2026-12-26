@@ -2657,8 +2657,9 @@ settings too, but not the table of contents and the numbers of headings,
 which are Org's own options there. A note with a =#+LATEX_CLASS:= of its own
 gets the look of that class, its margins included.
 
-A build that fails says so in the echo area, with the name of the font when
-that is what is missing; the whole log is in =*org-pdf-build-log*=.
+A build that fails says why in the echo area: the font that is not
+installed, or the first error of LaTeX. The whole log is in
+=*org-pdf-build-log*=.
 
 **** How links and footnote numbers look
 
@@ -2754,7 +2755,7 @@ machine's changes are in its =ui-state.el=.
 | TeX Gyre Termes | Times |
 | Libertinus Serif | a book face, a little narrower |
 | EB Garamond | Garamond, light and small |
-| Source Sans Pro | a sans-serif |
+| Source Sans Pro | a sans-serif; Source Sans 3 where TeX Live has that instead |
 | Journal font | [[#latex-journal-font][=my/latex-journal-font=]] |
 
 All but the last come with a full TeX Live. The list is an option,

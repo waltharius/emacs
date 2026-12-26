@@ -645,6 +645,11 @@ first: on exit it still writes to the old places.
 - [ ] =M-x my/repo-docs-mode= off: the preview server stops and Export
       has no =r=; on again: =r= back.
 
+** R120. PDF export with TeX Live 2025 [0/2]
+- [ ] =C-c p= in a note: the PDF is made, without an error in
+      =*org-pdf-build-log*= (a line starting with =!=).
+- [ ] A journal note with /Table of contents/ on, =v=: the same.
+
 ** R119. PDF settings [0/7]
 - [ ] =C-c p= in a note exported before: the pages look as they did (the
       title is a little larger).

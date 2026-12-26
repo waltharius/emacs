@@ -148,8 +148,9 @@ the options."
      . "\\setmainfont{LibertinusSerif}[Extension=.otf, UprightFont=*-Regular, BoldFont=*-Bold, ItalicFont=*-Italic, BoldItalicFont=*-BoldItalic]")
     ("EB Garamond"
      . "\\setmainfont{EBGaramond}[Extension=.otf, UprightFont=*-Regular, BoldFont=*-Bold, ItalicFont=*-Italic, BoldItalicFont=*-BoldItalic]")
+    ;; Newer releases of TeX Live have it as Source Sans 3.
     ("Source Sans Pro"
-     . "\\setmainfont{SourceSansPro}[Extension=.otf, UprightFont=*-Regular, BoldFont=*-Bold, ItalicFont=*-RegularIt, BoldItalicFont=*-BoldIt]"))
+     . "\\IfFontExistsTF{SourceSansPro-Regular.otf}{\\setmainfont{SourceSansPro}}{\\setmainfont{SourceSans3}}[Extension=.otf, UprightFont=*-Regular, BoldFont=*-Bold, ItalicFont=*-RegularIt, BoldItalicFont=*-BoldIt]"))
   "Fonts offered for a PDF, each with the LaTeX command that sets it.
 All of them come with a full TeX Live.  The commands name files rather
 than families: a family is looked up in the font database of LuaTeX,
@@ -218,6 +219,9 @@ SETTINGS a plist as `my/org-export-settings' returns."
     (concat
      (format "\\documentclass[fontsize=%spt,a4paper,headings=%s,numbers=noenddot]{scrartcl}\n"
              (plist-get settings :size) (plist-get settings :headings))
+     ;; Org loads capt-of into every document for \\captionof.  KOMA-Script
+     ;; has a \\captionof of its own, and since 3.49 the two stop the build.
+     "\\PreventPackageFromLoading{capt-of}\n"
      "\\addtokomafont{disposition}{\\rmfamily}\n"
      "\\setkomafont{title}{\\normalfont}\n"
      (unless (plist-get settings :page-numbers)
@@ -439,16 +443,23 @@ Decision matrix:
 (defconst my/org-export--log-buffer "*org-pdf-build-log*"
   "Buffer with the output of every build of a PDF.")
 
-(defun my/org-export--font-missing-p (start)
-  "Non-nil when the build log after START says that the font is not there."
+(defun my/org-export--build-error (start font)
+  "Return what the build log after START says went wrong, or nil.
+FONT is the name of the font asked for, given when it is not installed;
+otherwise the first error of LaTeX."
   (with-current-buffer my/org-export--log-buffer
     (save-excursion
       (goto-char start)
-      ;; fontspec breaks its message into lines, each with its name first.
-      (re-search-forward (concat "font \"[^\"]+\"" (mapconcat #'identity
-                                                             '("" "cannot" "be" "found")
-                                                             "[ \n]+\\(?:(fontspec)[ \n]+\\)?"))
-                         nil t))))
+      (cond
+       ;; fontspec breaks its message into lines, each with its name first.
+       ((save-excursion
+          (re-search-forward (concat "font \"[^\"]+\""
+                                     (mapconcat #'identity '("" "cannot" "be" "found")
+                                                "[ \n]+\\(?:(fontspec)[ \n]+\\)?"))
+                             nil t))
+        (format "the font \"%s\" is not installed" font))
+       ((re-search-forward "^! *\\(.+\\)$" nil t)
+        (match-string-no-properties 1))))))
 
 (defun my/org-export-build-pdf (org-file pdf-dest)
   "Export ORG-FILE to the file PDF-DEST, replacing it; return PDF-DEST.
@@ -488,10 +499,9 @@ build files go to a temporary folder and are deleted."
                   pdf-dest)
               (message "Build failed for %s: %s - see %s"
                        (file-name-nondirectory org-file)
-                       (if (my/org-export--font-missing-p log-start)
-                           (format "the font \"%s\" is not installed"
-                                   (plist-get settings :font))
-                         (format "exit %s" exit-code))
+                       (or (my/org-export--build-error log-start
+                                                       (plist-get settings :font))
+                           (format "exit %s" exit-code))
                        my/org-export--log-buffer)
               nil)))
       (when (file-exists-p build-dir)

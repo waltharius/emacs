@@ -172,16 +172,36 @@ export, they are not left behind."
       (my/org-export-build-pdf note pdf)
       (should (string-search "fontsize=14pt" tex)))))
 
-(ert-deftest my/export-test-missing-font-named ()
-  "A build stopped by a missing font names the font; another failure does
-not, not even after one with a missing font in the same log."
+(ert-deftest my/export-test-capt-of-kept-out ()
+  "Org's own list loads capt-of into every document; the class keeps it
+out before that line, since KOMA-Script has the same command."
+  (let ((my/org-export-settings-function nil) tex)
+    (my/export-test--build
+        (lambda (file)
+          (setq tex (with-temp-buffer (insert-file-contents file) (buffer-string)))
+          12)
+      (with-temp-file note (insert "#+title: A\n\nTekst.\n"))
+      (my/org-export-build-pdf note pdf)
+      (let ((kept-out (string-search "\\PreventPackageFromLoading{capt-of}" tex))
+            (loaded (string-search "\\usepackage{capt-of}" tex)))
+        (should kept-out)
+        (should loaded)
+        (should (< kept-out loaded))))))
+
+(ert-deftest my/export-test-failure-says-why ()
+  "A build stopped by a missing font names the font; another failure gives
+the first error of LaTeX, also after one with a missing font in the same
+log, and the exit status when there is no error in it."
   (let ((my/org-export-settings-function (lambda (_) '(:font "Nie Ma")))
         (output "Package fontspec Error: The font \"NieMa\" cannot be\n(fontspec)      found."))
     (my/export-test--build (lambda (_) (insert output) 12)
       (with-temp-file note (insert "#+title: A\n\nTekst.\n"))
       (should-not (my/org-export-build-pdf note pdf))
       (should (string-search "the font \"Nie Ma\" is not installed" said))
-      (setq output "! Undefined control sequence.")
+      (setq output "\n(a.sty\n! LaTeX Error: Command \\x already defined.\n\n! Second.\n")
+      (should-not (my/org-export-build-pdf note pdf))
+      (should (string-search ": LaTeX Error: Command \\x already defined. - see" said))
+      (setq output "latexmk: nothing to say\n")
       (should-not (my/org-export-build-pdf note pdf))
       (should (string-search "exit 12" said))
       (should-not (file-exists-p pdf)))))
