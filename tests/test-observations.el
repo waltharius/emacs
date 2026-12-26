@@ -297,6 +297,227 @@ warning holds the link."
       (should-not my/observations--journal-link))))
 
 ;; ============================================================
+;; THE ORDER BY DATE
+;; ============================================================
+
+(defmacro my/ob-test--on-day (answer &rest body)
+  "Run BODY, the question for the day being answered with ANSWER.
+Org reads the answer itself; only the typing is replaced."
+  (declare (indent 1))
+  `(let ((org-read-date-popup-calendar nil)
+         (read (symbol-function 'org-read-date))
+         (decode (symbol-function 'decode-time)))
+     (cl-letf (((symbol-function 'decode-time)
+                ;; Org counts -2 from the clock of `decode-time'.
+                (lambda (&optional time &rest args)
+                  (apply decode (or time my/ob-test--now) args)))
+               ((symbol-function 'org-read-date)
+                (lambda (&optional with-time to-time _from prompt &rest _)
+                  (should (stringp prompt))
+                  (funcall read with-time to-time ,answer))))
+       ,@body)))
+
+(defun my/ob-test--observe-on (day text)
+  "Finish an observation of DAY, as typed at the question, with TEXT."
+  (my/ob-test--on-day day
+    (my/observation-add-dated)
+    (insert text)
+    (org-capture-finalize)))
+
+(defun my/ob-test--headings (file)
+  "Return the top-level headings of FILE on disk, without the weekdays."
+  (let (headings)
+    (with-temp-buffer
+      (insert-file-contents file)
+      (while (re-search-forward "^\\* \\(.*\\)$" nil t)
+        (push (replace-regexp-in-string
+               "\\`\\([0-9-]\\{10\\}\\) [^ 0-9]+" "\\1" (match-string 1))
+              headings)))
+    (nreverse headings)))
+
+(defconst my/ob-test--three
+  "Opis.
+
+* 2026-01-01 czw 08:00
+
+Pierwsza.
+
+** 2025-12-01 podrzędny
+Pod spodem.
+
+* 2026-01-03 sob 09:00
+
+Trzecia.
+
+* Wnioski
+- Stary wniosek.
+"
+  "Body of a note with two observations and a conclusion.")
+
+(ert-deftest my/ob-test-earlier-day-goes-between ()
+  "An observation of an earlier day goes before the later ones, with its
+text; what was there keeps its text, and the conclusions stay last."
+  (my/ob-test--with-notes
+    (let ((file (my/ob-test--note pks "20260101T100000" "Sen" my/ob-test--three)))
+      (my/ob-test--answering "Sen" nil ?n
+        (my/ob-test--observe-on "2026-01-02 7:15" "Druga."))
+      (should (string-suffix-p
+               (concat "Opis.\n\n* 2026-01-01 czw 08:00\n\nPierwsza.\n\n"
+                       "** 2025-12-01 podrzędny\nPod spodem.\n\n"
+                       (format-time-string "* 2026-01-02 %a 07:15\n\nDruga.\n\n"
+                                           (my/date-to-time "2026-01-02"))
+                       "* 2026-01-03 sob 09:00\n\nTrzecia.\n\n"
+                       "* Wnioski\n- Stary wniosek.\n")
+               (my/ob-test--read file)))
+      (should-not (buffer-modified-p (find-file-noselect file)))
+      ;; Before all, and the same day in the order of the hours.
+      (my/ob-test--answering "Sen" nil ?n
+        (my/ob-test--observe-on "2025-12-30 10:00" "Przed.")
+        (my/ob-test--observe-on "2026-01-03 8:00" "Rano.")
+        (my/ob-test--observe "Dziś."))
+      (should (equal (my/ob-test--headings file)
+                     '("2025-12-30 10:00" "2026-01-01 08:00" "2026-01-02 07:15"
+                       "2026-01-03 08:00" "2026-01-03 09:00" "2026-01-05 14:30"
+                       "Wnioski"))))))
+
+(ert-deftest my/ob-test-day-without-hour ()
+  "Without an hour the heading has the day only, before the others of that
+day; a day counted back and a bare day number are in the past."
+  (my/ob-test--with-notes
+    (let ((file (my/ob-test--note pks "20260101T100000" "Sen" my/ob-test--three)))
+      (my/ob-test--answering "Sen" nil ?n
+        (my/ob-test--observe-on "-2" "Bez godziny.")
+        (my/ob-test--observe-on "4" "Czwartego."))
+      (should (equal (my/ob-test--headings file)
+                     (list "2026-01-01 08:00" "2026-01-03" "2026-01-03 09:00"
+                           "2026-01-04" "Wnioski"))))))
+
+(ert-deftest my/ob-test-jumbled-note-put-in-order ()
+  "A note out of order is sorted by the next observation; headings of one
+time keep their order, one without a date stays below the one above it,
+the conclusions go to the end from anywhere."
+  (my/ob-test--with-notes
+    (let ((file (my/ob-test--note
+                 pks "20260101T100000" "Sen"
+                 (concat "Opis.\n\n* Wstęp\nW\n\n* 2026-01-03 sob 09:00\nA\n\n* Dygresja\nD\n\n"
+                         "* Wnioski\n- W.\n\n* 2026-01-02 pt 9:00\nB\n* 2026-01-02 pt 10:00\nC\n"
+                         "* 2026-01-02 pt 09:00 druga\nE"))))
+      (my/ob-test--answering "Sen" nil ?n (my/ob-test--observe "Dziś."))
+      (should (equal (my/ob-test--headings file)
+                     '("Wstęp" "2026-01-02 9:00" "2026-01-02 09:00 druga" "2026-01-02 10:00"
+                       "2026-01-03 09:00" "Dygresja" "2026-01-05 14:30" "Wnioski")))
+      (should (string-match-p "Opis\\.\n\n\\* Wstęp\nW\n" (my/ob-test--read file)))
+      ;; The last one, moved up, is set off by an empty line.
+      (should (string-match-p "druga\nE\n\n\\* 2026-01-02" (my/ob-test--read file)))
+      (should (string-suffix-p "\n\n* Wnioski\n- W.\n" (my/ob-test--read file))))))
+
+(ert-deftest my/ob-test-date-typed-over ()
+  "With another date typed over the heading, the entry goes to its place,
+and the weekday, the link to the journal and the journal follow."
+  (my/ob-test--with-notes
+    (let ((today (my/ob-test--journal journal))
+          (then (my/ob-test--write
+                 (expand-file-name "20260102T080000--2026-01-02__journal.org" journal)
+                 "#+title:      2026-01-02\n#+filetags:   :journal:\n#+identifier: 20260102T080000\n\n* 08:00\nRano.\n"))
+          (file (my/ob-test--note pks "20260101T100000" "Sen" my/ob-test--three)))
+      (my/ob-test--answering "Sen" nil ?y
+        (my/observation-add)
+        (insert "Wczoraj.")
+        (goto-char (point-min))
+        (re-search-forward "2026-01-05")
+        (replace-match "2026-01-02")
+        (org-capture-finalize))
+      (should (equal (my/ob-test--headings file)
+                     '("2026-01-01 08:00" "2026-01-02 14:30" "2026-01-03 09:00" "Wnioski")))
+      (let ((text (my/ob-test--read file)))
+        (should (string-search (format-time-string "* 2026-01-02 %a 14:30\n"
+                                                   (my/date-to-time "2026-01-02"))
+                               text))
+        (should (string-search "[[denote:20260102T080000][2026-01-02]]\n" text))
+        (should-not (string-search "20260105T080000" text)))
+      (should (string-search "* 14:30\nObserwacja: [[" (my/ob-test--read then)))
+      (should-not (string-search "Obserwacja" (my/ob-test--read today)))
+      ;; A day without a journal: the link goes away, nothing is asked.
+      (setq my/ob-test--asked nil)
+      (my/ob-test--answering "Sen" nil ?y
+        (my/observation-add)
+        (insert "Dawno.")
+        (goto-char (point-min))
+        (re-search-forward "2026-01-05 [^ ]+")
+        (replace-match "2025-12-20 Wyjazd")
+        (org-capture-finalize))
+      (should-not my/ob-test--asked)
+      (should (string-search "* 2025-12-20 Wyjazd 14:30\n\nDawno." (my/ob-test--read file))))))
+
+(ert-deftest my/ob-test-earlier-day-in-its-journal ()
+  "The journal of the earlier day gets the link, under the hour, or under
+the heading of a later addition without one; a day with no journal note
+is not asked about."
+  (my/ob-test--with-notes
+    (let ((day (my/ob-test--journal journal))
+          (file (my/ob-test--note pks "20260101T100000" "Sen"))
+          (my/ob-test--now (time-add my/ob-test--now (* 3 86400))))
+      (my/ob-test--answering "Sen" nil ?y
+        (my/ob-test--observe-on "-3 8:30" "Z godziną.")
+        (my/ob-test--observe-on "-3" "Bez."))
+      (should (= 2 (length my/ob-test--asked)))
+      (should (string-match-p
+               (concat "Rano\\.\n\n\\* 08:30\nObserwacja: \\[\\[denote:20260101T100000::#[^\n]+\n\n"
+                       "\\* Uzupełnienie\nObserwacja: \\[\\[denote:20260101T100000::#[^\n]+\n\\'")
+               (my/ob-test--read day)))
+      (should (string-match-p "^\\[\\[denote:20260105T080000\\]" (my/ob-test--read file)))
+      (setq my/ob-test--asked nil)
+      (my/ob-test--answering "Sen" nil ?y (my/ob-test--observe-on "-2" "Inna."))
+      (should-not my/ob-test--asked)
+      (should (equal (list day) (directory-files journal t "\\.org\\'"))))))
+
+(ert-deftest my/ob-test-two-at-once ()
+  "With another observation still being written the note waits; finishing
+that one sorts it, and both keep their text."
+  (my/ob-test--with-notes
+    (let ((file (my/ob-test--note pks "20260101T100000" "Sen" my/ob-test--three)))
+      (my/ob-test--answering "Sen" nil ?n
+        (my/observation-add)
+        (insert "Dzisiejsza.")
+        (let ((first (current-buffer)))
+          (my/ob-test--observe-on "2026-01-02" "Wcześniejsza.")
+          (should (equal (car (last (my/ob-test--headings file))) "Wnioski"))
+          (with-current-buffer first
+            (goto-char (point-max))
+            (insert "Dalej.")
+            (org-capture-finalize))))
+      (should (equal (my/ob-test--headings file)
+                     '("2026-01-01 08:00" "2026-01-02" "2026-01-03 09:00"
+                       "2026-01-05 14:30" "Wnioski")))
+      (should (string-match-p "14:30\n\nDzisiejsza\\.\n*Dalej\\.\n+\\* Wnioski"
+                              (my/ob-test--read file))))))
+
+(ert-deftest my/ob-test-given-up-is-not-sorted ()
+  "An observation given up leaves a note out of order as it was."
+  (my/ob-test--with-notes
+    (let* ((file (my/ob-test--note pks "20260101T100000" "Sen"
+                                   "* 2026-01-03 a\nA\n\n* 2026-01-02 b\nB\n\n* Wnioski\n"))
+           (before (my/ob-test--read file)))
+      (my/ob-test--answering "Sen" nil ?n
+        (my/observation-add)
+        (org-capture-kill))
+      (should (equal before (my/ob-test--read file))))))
+
+(ert-deftest my/ob-test-sort-failure-keeps-the-rest ()
+  "When the note cannot be sorted a warning says so, and the journal gets
+its link all the same."
+  (my/ob-test--with-notes
+    (let ((day (my/ob-test--journal journal)) warned)
+      (my/ob-test--note pks "20260101T100000" "Sen")
+      (cl-letf (((symbol-function 'my/observations--sort)
+                 (lambda (&rest _) (error "No order")))
+                ((symbol-function 'display-warning)
+                 (lambda (_type text &rest _) (setq warned text))))
+        (my/ob-test--answering "Sen" nil ?y (my/ob-test--observe "Źle.")))
+      (should (string-search "No order" warned))
+      (should (string-search "Obserwacja: [[" (my/ob-test--read day))))))
+
+;; ============================================================
 ;; CONCLUSIONS
 ;; ============================================================
 
@@ -346,17 +567,18 @@ nothing asked, and the observation can still be finished."
   (skip-unless (require 'transient nil t))
   (let ((commands (lambda ()
                     (list (ignore-errors (transient-get-suffix 'my/notes-create-menu "o"))
+                          (ignore-errors (transient-get-suffix 'my/notes-create-menu "D"))
                           (ignore-errors (transient-get-suffix 'my/notes-create-menu "O"))))))
     (unwind-protect
         (progn
           (should (seq-every-p #'identity (funcall commands)))
           (my/observations-mode -1)
           (should-not (seq-some #'identity (funcall commands)))
-          (should-not (memq #'my/observations--ask-journal org-capture-prepare-finalize-hook))
-          (should-not (memq #'my/observations--link-in-journal org-capture-after-finalize-hook)))
+          (should-not (memq #'my/observations--finish org-capture-prepare-finalize-hook))
+          (should-not (memq #'my/observations--finished org-capture-after-finalize-hook)))
       (my/observations-mode 1))
     (should (seq-every-p #'identity (funcall commands)))
-    (should (memq #'my/observations--ask-journal org-capture-prepare-finalize-hook))))
+    (should (memq #'my/observations--finish org-capture-prepare-finalize-hook))))
 
 (provide 'test-observations)
 ;;; test-observations.el ends here

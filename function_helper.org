@@ -202,9 +202,9 @@ looks them up.  A new sense of a term: =C-u= inside the menu,
 =C-c n c C-u g= (a =C-u= typed before =C-c n= reaches the menu, not the
 entry).
 
-=o= (Observation) and =O= (Observation: conclusions) come from
-=452-observations.el=, appended after =L= too
-([[#observations][o, O — Observations]]).
+=o= (Observation), =D= (Observation: another day) and =O= (Observation:
+conclusions) come from =452-observations.el=, appended after =L= too
+([[#observations][o, D, O — Observations]]).
 
 *** n — New note
 :PROPERTIES:
@@ -636,7 +636,7 @@ line; off, they go and a shown entry is closed.
 
 Function: =my/glossary-lookup=, =my/glossary-random=, =my/glossary-idea=, =my/glossary-add=, =my/glossary-add-sense=, =my/glossary-close=, =my/glossary-edit= | Module: =modules/400-notes-extensions/451-glossary.el= | Tests: =tests/test-glossary.el=
 
-*** o, O — Observations
+*** o, D, O — Observations
 :PROPERTIES:
 :CUSTOM_ID: observations
 :END:
@@ -669,8 +669,8 @@ What was observed.
    is asked for its title and description. A title close to an existing
    one offers that note instead (=206-similar-names.el=).
 2. A capture opens beside the text, under a heading with the date and
-   hour, above =Wnioski=. Under the heading is a link to that day's
-   journal note when there is one.
+   hour. Under the heading is a link to that day's journal note when there
+   is one.
 3. =C-c C-c= saves it and asks about the journal: =y= adds an entry with
    the hour and a link to this heading at the end of the day's note, any
    other key adds nothing. With no journal note for today, =y= makes it.
@@ -683,6 +683,34 @@ written after the observation is saved; when that fails, a warning shows
 the link to be pasted by hand.
 
 The heading gets a =CUSTOM_ID= only when it is linked.
+
+**** D — Add an observation of another day
+
+The day is asked for first, as everywhere in Org: =-2= is the day before
+yesterday, =20= the 20th of this month, =12-20= a month and a day, and a day
+can be clicked in the calendar. An hour can follow: =-2 8:30=. Without one
+the heading has the day only. The rest goes as with =o=, except that:
+
+- the link in the journal is offered only when that day has a journal note;
+  =C-c n c J= makes one;
+- without an hour the entry in the journal stands under =Uzupełnienie=.
+
+The date can also be typed over in the heading before =C-c C-c=: the
+weekday, the link under the heading and the question about the journal
+follow the date found there.
+
+**** Order
+
+After =C-c C-c= the note is in the order of the dates and hours in its
+top-level headings, the oldest first, and =Wnioski= last, wherever it was.
+Each heading moves with everything under it.
+
+- An observation without an hour comes before the others of its day; two of
+  one hour keep their order.
+- A heading that does not begin with a date stays below the one above it.
+- A date changed in the note later counts from the next observation on.
+- While another observation of the same note is being written the note is
+  not sorted; finishing that one sorts it.
 
 **** O — Conclusions
 
@@ -705,10 +733,10 @@ note one. Notes can be moved to any silo.
 | =my/observations-conclusions-heading= | =Wnioski=    |
 | =my/observations-journal-label=       | =Obserwacja= |
 
-The switch =my/observations-mode= (on by default) adds the two menu
-entries and the question about the journal.
+The switch =my/observations-mode= (on by default) adds the three menu
+entries, the question about the journal and the order by date.
 
-Functions: =my/observation-add=, =my/observation-conclude= | Module: =modules/400-notes-extensions/452-observations.el= | Tests: =tests/test-observations.el=
+Functions: =my/observation-add=, =my/observation-add-dated=, =my/observation-conclude= | Module: =modules/400-notes-extensions/452-observations.el= | Tests: =tests/test-observations.el=
 
 *** i — Ideas capture
 :PROPERTIES:

@@ -645,6 +645,17 @@ first: on exit it still writes to the old places.
 - [ ] =M-x my/repo-docs-mode= off: the preview server stops and Export
       has no =r=; on again: =r= back.
 
+** R121. Observations in the order of their dates [0/5]
+- [ ] =C-c n c D=, =-2=, an observation note, some text, =C-c C-c=: the entry
+      stands before the later ones, /Wnioski/ last, the day without an hour.
+- [ ] =C-c n c D=, =-2 8:30=: the heading has the hour.
+- [ ] =C-c n c o=, the date typed over with an earlier one, =C-c C-c=: the
+      entry is in its place, the weekday and the link fit the date.
+- [ ] =C-c n c D= for a day with a journal note, =y=: the link is in the
+      journal of that day.  For a day without one: no question.
+- [ ] =C-c n c o= as before: the entry of now is the last one above
+      /Wnioski/.
+
 ** R120. PDF export with TeX Live 2025 [0/2]
 - [ ] =C-c p= in a note: the PDF is made, without an error in
       =*org-pdf-build-log*= (a line starting with =!=).

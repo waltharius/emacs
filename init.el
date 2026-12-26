@@ -235,7 +235,7 @@
    ;; Optional: dated observations of one subject in one note, with
    ;; conclusions below and a link in the journal on request.  Loaded
    ;; after 212-transient.el, whose Create menu it appends to.
-   "452-observations"         ; Observations (C-c n c o, C-c n c O)
+   "452-observations"         ; Observations (C-c n c o, D, O)
    ;; Optional: the built-in tab line -- a row of tabs at the top of
    ;; each window, one per buffer the window has shown -- on at every
    ;; start, hidden in side windows.  Loaded after 212-transient.el,
