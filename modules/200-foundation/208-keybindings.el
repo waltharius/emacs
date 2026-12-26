@@ -219,6 +219,7 @@ Glossary:
   C-c i   - Look up a term, or add it (glossary and concept notes,
             side window; q closes, e edits)  (also C-c n c g)
             C-u C-c i adds a sense to the term chosen
+            In the window: n another term at random, i an idea about it
 
 Observations (in the Create menu, C-c n c):
   o       - Add a dated observation to the note of its subject
@@ -320,16 +321,17 @@ C-c n -- NOTES TRANSIENT MENU TREE
        n  New note        j  Journal today     J  Journal (date)
        e  Essay            L  Linked note       M  Markdown note
        i  Ideas capture    c  Capture menu      m  Promote to note
+       g  Glossary  (term at point, or add it; C-u: a sense; also C-c i)
   f  Find ->
        f  Find file        g  Grep notes (silos)  b  Backlinks
        G  Grep whole notes folder (inbox too)
        n  Find by title/tag  (title:kant tag:filozofia, C-u = Dired)
-       p  Glossary  (term at point, or add it; C-u: a sense; also C-c i)
           g and G take a query: \"quoted phrase\", plain words (AND),
             date:2014, date:2012-01..2015-05, date:<2015, from:/to:
        d  Dashboard         t  Tag stats         r  Random note
        h  History ->  (t/j = this-day-in-history, m/M = same-day-every-month)
        j  Journal gaps      s  Statistics        o  Occurrences of a tag
+       R  Random glossary term
   i  Insert ->
        ll Insert link       lL Linked note       lu Web link (auto title)
        lh Link to heading   ls Link from search  H  Add to HUB

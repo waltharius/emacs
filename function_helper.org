@@ -482,6 +482,7 @@ adds a term that is not there, or a new sense of one that is.  Also
 | look up a term                           | =C-c i= (or =C-c n c g=), type part of its name or an alias, =RET=                                                                                                                              |
 | look up the word under the cursor        | =C-c i= on it: the prompt starts from the word, two last letters dropped ("komunizmu" → "komuniz"); a word that is exactly a term or an alias opens at once                                     |
 | search tags and definitions              | in the same prompt, a word starting with =&=: =&polityka= (a tag), =&bezklasowe= (a word of the first sentence); =kom &polityka= both                                                           |
+| be reminded of one                       | =C-c n f R=: a term at random; =n= the next one, =i= an idea linked to it, =q= closes |
 | read it                                  | it opens on the right; =SPC= scrolls, =q= closes it and the cursor is back in the text                                                                                                          |
 | change it                                | =e= in that window on the right; edit; =C-x C-s= saves into the glossary                                                                                                                        |
 | add a new term                           | =C-c i=, type its name, =RET= -- or =M-RET= when a term is still highlighted on the list; answer aliases (=;= between them) and tags; write the definition; =C-c C-c= saves, =C-c C-k= drops it |
@@ -566,8 +567,17 @@ whole.  The header line names the source: "Słownik — Alienacja",
 | Key in the window | Effect                                                         |
 |-------------------+----------------------------------------------------------------|
 | =q=               | closes the window and its buffer; point returns to the text    |
+| =n=               | another term, drawn at random                                  |
+| =i=               | an Ideas capture linked to the entry shown                     |
 | =e=               | makes the entry editable; =C-x C-s= saves it into the note, =C-x 0= closes |
 | =SPC=, =DEL=      | scroll (Emacs's own, in a read-only buffer)                    |
+
+*A term at random*: =C-c n f R=, and =n= in the window for the next one.
+Terms and concept notes are drawn alike, each once per session before any
+comes back. =i= opens an [[#fn-my-capture-idea][Ideas capture]] beside the
+text, the entry still on the right; the link asked about at =C-c C-c=
+opens the term itself, or the concept note. It works for a term looked up
+with =C-c i= too.
 
 *Adding a term.*  Text that is no term -- typed, or the word at point
 when nothing matches -- becomes a new one.  With Vertico, =RET= takes
@@ -621,10 +631,10 @@ Options (=C-c n , ,=, /Notes/ → /Glossary/):
 | =my/glossary-label-note=        | =Notatka=                | one note's header, before its silo              |
 
 The switch =my/glossary-mode= (on by default; =C-c n , m=) adds =C-c i=,
-this entry and the hint of the capture's header line; off, they go and
-a shown entry is closed.
+this entry, =R= in the Find menu and the hint of the capture's header
+line; off, they go and a shown entry is closed.
 
-Function: =my/glossary-lookup=, =my/glossary-add=, =my/glossary-add-sense=, =my/glossary-close=, =my/glossary-edit= | Module: =modules/400-notes-extensions/451-glossary.el= | Tests: =tests/test-glossary.el=
+Function: =my/glossary-lookup=, =my/glossary-random=, =my/glossary-idea=, =my/glossary-add=, =my/glossary-add-sense=, =my/glossary-close=, =my/glossary-edit= | Module: =modules/400-notes-extensions/451-glossary.el= | Tests: =tests/test-glossary.el=
 
 *** o, O — Observations
 :PROPERTIES:
@@ -789,6 +799,7 @@ modules insert their entries before it, in load order (since
 | =j= Journal gaps | =835-journal-gaps.el= |
 | =s= Statistics | =836-notes-stats.el= |
 | =o= Occurrences of a tag | =837-tag-occurrences.el= |
+| =R= Random glossary term | =451-glossary.el= |
 
 Until then =d t r= were declared in =212-transient.el=, =h= and =s= were
 anchored on =r= and =t=, and =j= on =h=: Journal gaps disappeared
@@ -9056,7 +9067,7 @@ module's loading together.
 | =my/packages-mode=        | =149-packages.el=        | Maintenance → the Emacs packages column (=U=, =B=, =L=) |
 | =my/cite-preview-mode=    | =450-cite-preview.el=    | the citation under point in the echo area, in every Org buffer (ElDoc) |
 | =my/observations-mode=    | =452-observations.el=    | Create → =o=, =O=, the question about the journal at =C-c C-c= |
-| =my/glossary-mode=        | =451-glossary.el=        | =C-c i=, Find → =p=; off also closes a shown entry |
+| =my/glossary-mode=        | =451-glossary.el=        | =C-c i=, Create → =g=, Find → =R=; off also closes a shown entry |
 | =my/link-titles-mode=     | =334-link-titles.el=     | Document → the column Link titles (=t=, =p=, =T=) |
 | =my/standard-pages-mode=  | =645-standard-pages.el=  | the prose count and its growth in the mode line (off: every word, no growth), Document → the column Length (=w=, =W=) |
 | =my/file-type-labels-mode= | =646-file-type-labels.el= | the file type (ORG, PDF ...) after the date in Denote's note prompts |
@@ -10346,6 +10357,7 @@ hand-editing either from memory.
 | C-c n z   | =my/zettelkasten-menu=          | =422-zettelkasten.el= (appended)            |
 | C-c c     | =org-capture=                   | =306-capture.el=                            |
 | C-c i     | =my/glossary-lookup=            | =451-glossary.el=                           |
+| C-c n f R | =my/glossary-random=            | =451-glossary.el=                           |
 | C-c x     | =my/bibliography-menu=          | =417-bibliography.el=                       |
 | C-c b c   | =my/cite-check-keys=            | =417-bibliography.el=                       |
 | C-c r s   | =my/readwise-sync=              | =424-readwise.el=                           |

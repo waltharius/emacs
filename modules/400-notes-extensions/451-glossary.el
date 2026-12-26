@@ -73,6 +73,11 @@
 ;; it and e makes it editable; an edit is an edit of the note, saved
 ;; with C-x C-s (an indirect buffer saves through its base buffer).
 ;;
+;; A TERM AT RANDOM.  `my/glossary-random' (C-c n f R) shows an entry not
+;; chosen by the reader, to be recalled or written about: n in the
+;; window draws the next one, i opens an Ideas capture linked to the
+;; entry shown (306-capture.el, when loaded).
+;;
 ;; ADDING.  The same key adds what is not there.  Text typed that is
 ;; no term -- with Vertico, M-RET submits it when some candidates still
 ;; match -- is first compared with the terms and aliases by
@@ -114,6 +119,7 @@
 (declare-function org-fold-show-subtree "org-fold" ())
 (declare-function org-capture-get "org-capture" (prop &optional local))
 (declare-function my/similar-names-ask "206-similar-names" (name candidates &optional what))
+(declare-function my/capture-idea "306-capture" ())
 
 ;; `denote-directory' is bound with `let' when the first glossary is
 ;; made; declared here so that the binding is dynamic (test-declarations).
@@ -476,12 +482,15 @@ otherwise the word at point, SELECTED nil."
   (let ((map (make-sparse-keymap)))
     (define-key map (kbd "q") #'my/glossary-close)
     (define-key map (kbd "e") #'my/glossary-edit)
+    (define-key map (kbd "n") #'my/glossary-random)
+    (define-key map (kbd "i") #'my/glossary-idea)
     map)
   "Keys of the window showing a glossary entry.")
 
 (define-minor-mode my/glossary-view-mode
-  "Read-only view of a glossary entry: q closes it, e makes it editable.
-Turned on by `my/glossary-show' in the buffer it makes."
+  "Read-only view of a glossary entry.
+q closes it, e makes it editable, n shows another at random, i captures
+an idea about it.  Turned on by `my/glossary-show' in the buffer it makes."
   :lighter " Gloss"
   :keymap my/glossary-view-mode-map
   (setq buffer-read-only my/glossary-view-mode))
@@ -532,7 +541,7 @@ shown whole.  A buffer of an earlier entry is killed first."
             (with-no-warnings (org-show-subtree)))))
       (goto-char (point-min))
       (setq my/glossary--entry entry)
-      (my/glossary--set-header entry "q close · e edit")
+      (my/glossary--set-header entry "q close · e edit · n next · i idea")
       (my/glossary-view-mode 1))
     buffer))
 
@@ -568,6 +577,66 @@ Point returns to the window that was selected before."
   (when my/glossary--entry
     (my/glossary--set-header my/glossary--entry
                              "editing · C-x C-s save · C-x 0 close")))
+
+;; ============================================================
+;; A TERM AT RANDOM
+;; ============================================================
+
+(defvar my/glossary--drawn nil
+  "Entries drawn in this session, as (FILE . TITLE).
+Left out of the next draw, so that a small glossary does not show the
+same few terms again and again; emptied when every entry has been drawn.")
+
+(defun my/glossary--identity (entry)
+  "Return what identifies ENTRY from one reading of the notes to the next."
+  (cons (plist-get entry :file) (plist-get entry :title)))
+
+(defun my/glossary--draw (entries)
+  "Return a random one of ENTRIES that has not been drawn yet.
+When all have been, start again, but not with the one drawn last."
+  (let* ((fresh (lambda ()
+                  (seq-remove (lambda (entry)
+                                (member (my/glossary--identity entry) my/glossary--drawn))
+                              entries)))
+         (left (or (funcall fresh)
+                   (progn
+                     (setq my/glossary--drawn (seq-take my/glossary--drawn 1))
+                     (funcall fresh))
+                   entries))
+         (entry (seq-random-elt left)))
+    (push (my/glossary--identity entry) my/glossary--drawn)
+    entry))
+
+(defun my/glossary-random ()
+  "Show a random term of the glossary, or a random concept note.
+In its window n shows the next one, i captures an idea about it, q
+closes it."
+  (interactive)
+  (let ((entries (my/glossary-entries))
+        ;; Asked for from the window itself, the next one is shown there
+        ;; with point in it, whatever the option says.
+        (my/glossary-select-window
+         (or my/glossary-select-window
+             (equal (buffer-name (window-buffer)) my/glossary--buffer-name))))
+    (unless entries
+      (user-error "The glossary has no term yet: add one with C-c i first"))
+    (my/glossary-show (my/glossary--draw entries))))
+
+(defun my/glossary-idea ()
+  "Capture an idea about the entry shown, linked to it.
+The Ideas capture of 306-capture.el, started from the entry's place in
+its note: the buffer shown here visits no file, so a capture from it
+would carry no link."
+  (interactive)
+  (unless (fboundp 'my/capture-idea)
+    (user-error "Ideas capture is not available (306-capture.el)"))
+  (unless my/glossary--entry
+    (user-error "No glossary entry is shown here"))
+  (let ((start (point-min)))
+    (with-current-buffer (buffer-base-buffer)
+      (org-with-wide-buffer
+       (goto-char start)
+       (my/capture-idea)))))
 
 ;; ============================================================
 ;; THE PROMPT
@@ -788,8 +857,8 @@ there ever becomes a new term."
 ;; ON AND OFF
 ;; ============================================================
 ;; `my/glossary-mode' is this module's switch (module contract, rule
-;; 12).  On: C-c i, the Create menu's g, and the hint in the header line
-;; of a glossary capture.  Off: none of them, and an entry still shown
+;; 12).  On: C-c i, the Create menu's g, the Find menu's R, and the hint
+;; in the header line of a glossary capture.  Off: none of them, and an entry still shown
 ;; is closed; the commands remain for M-x and the glossary note stays as
 ;; it is.  The entry is appended after L of the Create column, a key of
 ;; 212-transient.el itself, so it does not depend on another optional
@@ -803,7 +872,8 @@ there ever becomes a new term."
 ;; entry.
 
 (defconst my/glossary--menu-entries
-  '((append my/notes-create-menu "L" ("g" "Glossary (add / look up)" my/glossary-lookup)))
+  '((append my/notes-create-menu "L" ("g" "Glossary (add / look up)" my/glossary-lookup))
+    (insert my/notes-find-menu "q" ("R" "Random glossary term" my/glossary-random)))
   "Menu entries of this module, for `my/transient-entries'.")
 
 (defconst my/glossary--keys
@@ -812,10 +882,10 @@ there ever becomes a new term."
 
 (define-minor-mode my/glossary-mode
   "The glossary as a module, switched on and off.
-On: C-c i and g in the Create menu (C-c n c), and the hint in the
-header line of a glossary capture.  Off: none of them, and an entry
-still shown is closed; the commands remain for M-x.  Customize
-saves the position in this machine's settings."
+On: C-c i, g in the Create menu (C-c n c), R in the Find menu (C-c n f),
+and the hint in the header line of a glossary capture.  Off: none of
+them, and an entry still shown is closed; the commands remain for M-x.
+Customize saves the position in this machine's settings."
   :global t
   :init-value t
   :group 'my/glossary

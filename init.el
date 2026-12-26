@@ -229,7 +229,7 @@
    ;; Optional: glossary of terms and concept notes, looked up from any
    ;; buffer into a side window.  Loaded after 212-transient.el, whose
    ;; Create menu it appends to (it waits for it otherwise).
-   "451-glossary"             ; Glossary (C-c i, C-c n c g)
+   "451-glossary"             ; Glossary (C-c i, C-c n c g, C-c n f R)
    ;; Optional: dated observations of one subject in one note, with
    ;; conclusions below and a link in the journal on request.  Loaded
    ;; after 212-transient.el, whose Create menu it appends to.

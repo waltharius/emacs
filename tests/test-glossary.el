@@ -14,7 +14,8 @@
 ;; shortening, an exact term or alias shown with no prompt, the window
 ;; (narrowed to the entry, read only, the source in its header, closed
 ;; with its buffer), editing through it, and the switch with its key and
-;; menu entry; adding: a new term filed at the end with its aliases and
+;; menu entry; a term drawn at random and the idea captured from it;
+;; adding: a new term filed at the end with its aliases and
 ;; tags, after a last heading with no final newline too, a `%' kept
 ;; literally, the hint in the capture's header line, a close name
 ;; offered instead (206-similar-names.el), the first term making the
@@ -552,6 +553,102 @@ term in the glossary, C-u says so."
                       :type 'user-error)))))
 
 ;; ============================================================
+;; A TERM AT RANDOM
+;; ============================================================
+
+(defun my/gl-test--shown ()
+  "Return (SOURCE . TITLE) of the entry in the glossary's window."
+  (with-current-buffer my/glossary--buffer-name
+    (cons (plist-get my/glossary--entry :source) (plist-get my/glossary--entry :title))))
+
+(ert-deftest my/gl-test-random-goes-round ()
+  "Five entries drawn five times are five different ones, notes among
+them; the sixth starts again, never with the one just shown."
+  (my/gl-test--with-notes
+    (save-window-excursion
+      (dotimes (_ 5)
+        (let ((my/glossary--drawn nil) seen)
+          (dotimes (_ 5)
+            (my/glossary-random)
+            (push (my/gl-test--shown) seen))
+          (should (= (length (seq-uniq seen)) 5))
+          (should (seq-find (lambda (s) (eq (car s) 'note)) seen))
+          (my/glossary-random)
+          (should-not (equal (my/gl-test--shown) (car seen))))))))
+
+(ert-deftest my/gl-test-random-single-entry ()
+  "A glossary of one term shows it each time."
+  (let ((my/glossary--drawn nil)
+        (entry '(:source glossary :title "Jedyny" :file "/x.org")))
+    (should (eq (my/glossary--draw (list entry)) entry))
+    (should (eq (my/glossary--draw (list entry)) entry))))
+
+(ert-deftest my/gl-test-random-empty ()
+  "Without any term it says so."
+  (cl-letf (((symbol-function 'my/glossary-entries) #'ignore))
+    (should-error (my/glossary-random) :type 'user-error)))
+
+(ert-deftest my/gl-test-random-next-from-the-window ()
+  "n in the window shows another entry in the only glossary window, point
+in it even when showing a term leaves point in the text; q goes back to
+the text."
+  (my/gl-test--with-notes
+    (save-window-excursion
+      (delete-other-windows)
+      (let ((my/glossary-select-window nil)
+            (my/glossary--drawn nil)
+            (origin (selected-window)))
+        (my/glossary-random)
+        (should (eq (selected-window) origin))
+        (let ((before (my/gl-test--shown)))
+          (select-window (my/gl-test--window))
+          (set-buffer (window-buffer))
+          (should (eq (key-binding "n") 'my/glossary-random))
+          (call-interactively (key-binding "n"))
+          (should-not (equal (my/gl-test--shown) before)))
+        (should (eq (selected-window) (my/gl-test--window)))
+        (should (= (count-windows) 2))
+        (my/glossary-close)
+        (should (eq (selected-window) origin))))))
+
+(ert-deftest my/gl-test-idea-linked-to-the-entry ()
+  "i captures an idea whose link is to the term, by its CUSTOM_ID once
+kept, or to the concept note; the entry stays shown."
+  (my/test-load-modules "205-notes" "306-capture")
+  (my/gl-test--with-notes
+    (let ((my-journal-captures (expand-file-name "journal/captures.org" notes))
+          (org-capture-templates nil))
+      (my/capture--register-template)
+      (dolist (case '(("Wartość dodatkowa" glossary
+                       "denote:20260101T100000::#[^]]+\\]\\[Słownik pojęć::Wartość dodatkowa\\]")
+                      ("Reifikacja" note
+                       "denote:20260103T100000\\]\\[Reifikacja\\]")))
+        (save-window-excursion
+          (my/glossary-show (my/gl-test--entry (car case) (nth 1 case)))
+          (should (eq (key-binding "i") 'my/glossary-idea))
+          (cl-letf (((symbol-function 'my/capture--read-keep-source) #'always)
+                    ((symbol-function 'my/capture--ask-target) #'ignore))
+            (call-interactively (key-binding "i"))
+            ;; As the command loop does after a command.
+            (set-buffer (window-buffer))
+            (should (bound-and-true-p org-capture-mode))
+            (insert "Myśl.")
+            (should (get-buffer my/glossary--buffer-name))
+            (org-capture-finalize))
+          (my/glossary-close))
+        (with-temp-buffer
+          (insert-file-contents my-journal-captures)
+          (goto-char (point-max))
+          (should (re-search-backward "^:SOURCE: +\\(.+\\)$" nil t))
+          (should (string-match-p (nth 2 case) (match-string 1)))
+          (should (search-forward "Myśl." nil t)))))))
+
+(ert-deftest my/gl-test-idea-without-capture ()
+  "Without 306-capture.el i says that there is no Ideas capture."
+  (cl-letf (((symbol-function 'my/capture-idea) nil))
+    (should-error (my/glossary-idea) :type 'user-error)))
+
+;; ============================================================
 ;; SWITCH, KEY AND MENU
 ;; ============================================================
 
@@ -582,10 +679,13 @@ menu no longer has it (moved 2026-12-14g)."
             (should-not (get-buffer my/glossary--buffer-name))
             (should-not (eq (global-key-binding (kbd "C-c i")) 'my/glossary-lookup))
             (should-not (ignore-errors (transient-get-suffix 'my/notes-create-menu "g")))
+            (should-not (ignore-errors (transient-get-suffix 'my/notes-find-menu "R")))
             (my/glossary-mode 1)
             (should (eq (global-key-binding (kbd "C-c i")) 'my/glossary-lookup))
             (should (eq (my/gl-test--suffix-command 'my/notes-create-menu "g")
-                        'my/glossary-lookup)))
+                        'my/glossary-lookup))
+            (should (eq (my/gl-test--suffix-command 'my/notes-find-menu "R")
+                        'my/glossary-random)))
         (my/glossary-mode 1)))))
 
 (defvar my/gl-test--calls nil

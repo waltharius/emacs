@@ -645,6 +645,14 @@ first: on exit it still writes to the old places.
 - [ ] =M-x my/repo-docs-mode= off: the preview server stops and Export
       has no =r=; on again: =r= back.
 
+** R116. Random glossary term [0/4]
+- [ ] =C-c n f R=: a term on the right; =n= a few times: others, concept
+      notes among them, none twice.
+- [ ] =i= on a term, a sentence, =C-c C-c=, =y=: the idea is saved, and its
+      link opens the glossary at that term.
+- [ ] =q= after several =n=: the cursor is back in the text.
+- [ ] =C-c i=, a term: =n= and =i= work there too.
+
 ** R115. Occurrences of a tag [0/6]
 - [ ] =C-c n f o=: the tags of the journal are offered with the number of
       their notes, =#+illness:= among them.

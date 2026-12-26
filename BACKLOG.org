@@ -1199,18 +1199,14 @@ Nine wishes discussed point by point before any code; two were already
 there (words instead of pages, projects cloned on another laptop).
 Order: Journal tabs (done 2026-12-25b), Readwise (done 2026-12-25d),
 observation notes (done 2026-12-25e), tag occurrences (done 2026-12-26a),
-random glossary term, first start, PDF settings.  Everything below is
-decided.
+random glossary term (done 2026-12-26b), first start, PDF settings.
+Everything below is decided.
 
 Declined by the owner for the tag occurrences: a date of change splitting
 the list into before and after, and a second tag or the phases of the
 moon beside the first.  Each is a feature of its own, and applied
 carelessly it would confuse more than it shows.  The list of dates is
 there to be compared by eye; the full moon was only an example.
-
-** TODO Random glossary term
-A command showing a random term in the glossary window, concept notes
-included; one key for the next, one for an Ideas capture linked to it.
 
 ** TODO First start asks for the notes folder
 One question before anything is made: =~/notes=, an existing folder, or a
