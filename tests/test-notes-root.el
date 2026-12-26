@@ -218,6 +218,190 @@ new folder left empty (no silo folders created), the old untouched."
       (should (equal (my/root-test--state) (list new old))))))
 
 ;; ============================================================
+;; THE FIRST START (SAFETY.org 2.9)
+;; ============================================================
+
+(defvar my/root-test--questions nil
+  "Titles of the questions asked on a first start, newest first.")
+
+(defmacro my/root-test--first-start (answers &rest body)
+  "Run BODY on a machine where no notes folder was ever used.
+ANSWERS are given in order to whatever asks: a character to the
+question where the notes go, a folder to `read-directory-name', t or
+nil to a yes-or-no question, `quit' for C-g.  One too many or too few
+fails the test.  `base' is a temporary folder, `default' the default
+notes folder; the setting, the saved value and the settings file are
+put back afterwards."
+  (declare (indent 1))
+  `(let* ((base (file-name-as-directory (make-temp-file "mypks-first-" t)))
+          (default (file-name-as-directory (expand-file-name "~/notes/")))
+          (my/notes-root-state-file (expand-file-name "notes-root.eld" base))
+          (custom-file (expand-file-name "custom.el" base))
+          ;; Customize saves nothing in a session started with -Q.
+          (user-init-file (expand-file-name "init.el" base))
+          (value my-notes-dir)
+          (saved (get 'my-notes-dir 'saved-value))
+          (answers ,answers)
+          (my/root-test--reports nil)
+          (my/root-test--questions nil)
+          (inhibit-message t)
+          (next (lambda (&rest _)
+                  (unless answers (error "A question too many"))
+                  (let ((answer (pop answers)))
+                    (if (eq answer 'quit) (signal 'quit nil) answer)))))
+     (when (file-directory-p default) (delete-directory default t))
+     (put 'my-notes-dir 'saved-value nil)
+     (setq my-notes-dir default)
+     (unwind-protect
+         (cl-letf (((symbol-function 'my/report--frame-p) #'always)
+                   ((symbol-function 'read-directory-name) next)
+                   ((symbol-function 'y-or-n-p) next)
+                   ((symbol-function 'my/notes-report)
+                    (lambda (kind title &rest _)
+                      (if (eq kind 'question)
+                          (progn (push title my/root-test--questions)
+                                 (funcall next))
+                        (push (cons kind title) my/root-test--reports)
+                        ?o))))
+           ,@body
+           (should-not answers))
+       (put 'my-notes-dir 'saved-value saved)
+       (put 'my-notes-dir 'customized-value nil)
+       (setq my-notes-dir value)
+       (when (file-directory-p default) (delete-directory default t))
+       (my/notes-ensure-directories)
+       (delete-directory base t))))
+
+(defun my/root-test--saved ()
+  "Return the notes folder saved in the settings file, or nil."
+  (when (file-exists-p custom-file)
+    (with-temp-buffer
+      (insert-file-contents custom-file)
+      (when (re-search-forward "'(my-notes-dir \"\\([^\"]+\\)\"" nil t)
+        (match-string 1)))))
+
+(ert-deftest my/root-test-first-start-default ()
+  "The usual place: used and recorded, nothing saved, not asked again."
+  (my/root-test--first-start (list ?d)
+    (my/notes-check-root-move)
+    (should (equal my-notes-dir default))
+    (should (equal (my/root-test--state) (list default nil)))
+    (should-not (my/root-test--saved))
+    (should (eq (caar my/root-test--reports) 'done))
+    (my/notes-check-root-move)
+    (should (= (length my/root-test--questions) 1))))
+
+(ert-deftest my/root-test-first-start-new-folder ()
+  "A new folder elsewhere, its parent missing too: used at once, saved in
+the settings, recorded; the default folder is not made."
+  (my/root-test--first-start (list ?n (concat base "a/zapiski"))
+    (my/notes-check-root-move)
+    (let ((dir (concat base "a/zapiski/")))
+      (should (equal my-notes-dir dir))
+      (should (equal (my/root-test--saved) dir))
+      (should (equal (my/root-test--state) (list dir nil))))
+    (should-not (file-exists-p default))))
+
+(ert-deftest my/root-test-first-start-existing-folder ()
+  "A folder with files is taken only after a yes; after a no the question
+comes back.  Its files are untouched, and a folder in a git repository
+needs no yes."
+  (my/root-test--first-start (list ?e (concat base "mine/") nil ?e (concat base "mine/") t)
+    (make-directory (concat base "mine/"))
+    (with-temp-file (concat base "mine/notatka.org") (insert "Moja."))
+    (my/notes-check-root-move)
+    (should (equal my-notes-dir (concat base "mine/")))
+    (should (= (length my/root-test--questions) 2))
+    (should (equal (my/root-test--files my-notes-dir) '(("notatka.org" . "Moja.")))))
+  (my/root-test--first-start (list ?e (concat base "repo/"))
+    (make-directory (concat base "repo/.git") t)
+    (with-temp-file (concat base "repo/notatka.org") (insert "Moja."))
+    (my/notes-check-root-move)
+    (should (equal my-notes-dir (concat base "repo/")))))
+
+(ert-deftest my/root-test-first-start-default-with-files ()
+  "The default folder with files of another kind also needs a yes."
+  (my/root-test--first-start (list ?d t)
+    (make-directory default t)
+    (with-temp-file (concat default "praca.docx") (insert "x"))
+    (my/notes-check-root-move)
+    (should (equal (my/root-test--state) (list default nil)))))
+
+(ert-deftest my/root-test-first-start-refusals ()
+  "Refused, with the reason in the next question: the home folder, a
+folder above it, this configuration's folder and one inside it, the
+settings folder, a file, a folder that cannot be written to."
+  (let ((home (file-name-as-directory (expand-file-name "~"))))
+    (my/root-test--first-start
+        (list ?e home ?e "/" ?e user-emacs-directory
+              ?n (concat user-emacs-directory "notes/")
+              ?n (concat my/settings-directory "notes/")
+              ?n (concat base "plik") ?n (concat base "closed/notes/")
+              ?n (concat base "dobre/"))
+      (with-temp-file (concat base "plik") (insert "x"))
+      (cl-letf* ((writable (symbol-function 'file-writable-p))
+                 (closed (concat base "closed/"))
+                 ;; The tests may run as root, who can write anywhere.
+                 ((symbol-function 'file-writable-p)
+                  (lambda (f) (and (not (equal (expand-file-name f) closed))
+                                   (funcall writable f)))))
+        (make-directory closed)
+        (my/notes-check-root-move))
+      (should (equal my-notes-dir (concat base "dobre/")))
+      (should (equal (mapcar (lambda (title)
+                               (cl-find-if (lambda (word) (string-search word title))
+                                           '("home folder" "this configuration"
+                                             "is a file" "written")))
+                             (cdr (reverse my/root-test--questions)))
+                     '("home folder" "home folder" "this configuration"
+                       "this configuration" "this configuration"
+                       "is a file" "written"))))))
+
+(ert-deftest my/root-test-first-start-quit ()
+  "C-g, at the question or at the name of the folder: Emacs goes on with
+the default, nothing is recorded or saved, and the next start asks."
+  (dolist (answers (list (list 'quit ?d) (list ?n 'quit ?d)))
+    (my/root-test--first-start answers
+      (my/notes-check-root-move)
+      (should (equal my-notes-dir default))
+      (should-not (file-exists-p my/notes-root-state-file))
+      (should-not (my/root-test--saved))
+      (my/notes-check-root-move)
+      (should (equal (my/root-test--state) (list default nil))))))
+
+(ert-deftest my/root-test-first-start-nobody-to-ask ()
+  "Batch or a daemon: the default, nothing recorded, so that a start with
+a frame still asks."
+  (my/root-test--first-start (list ?d)
+    (cl-letf (((symbol-function 'my/report--frame-p) #'ignore))
+      (my/notes-check-root-move))
+    (should-not (file-exists-p my/notes-root-state-file))
+    (should-not my/root-test--questions)
+    (my/notes-check-root-move)
+    (should (= (length my/root-test--questions) 1))))
+
+(ert-deftest my/root-test-first-start-not-asked ()
+  "Not asked: with the folder saved in the settings, and with notes in
+the default folder already (a second machine); both are recorded."
+  (my/root-test--first-start nil
+    (put 'my-notes-dir 'saved-value (list default))
+    (my/notes-check-root-move)
+    (should (equal (my/root-test--state) (list default nil))))
+  (my/root-test--first-start nil
+    (my/root-test--note default "20261024T100000" "Cloned.\n")
+    (my/notes-check-root-move)
+    (should (equal (my/root-test--state) (list default nil)))))
+
+(ert-deftest my/root-test-first-start-folder-above-the-configuration ()
+  "A folder that holds this configuration's folder is refused too."
+  (my/root-test--first-start (list ?e (concat base "cfg/") ?d)
+    (let ((user-emacs-directory (concat base "cfg/emacs.d/")))
+      (make-directory user-emacs-directory t)
+      (my/notes-check-root-move)
+      (should (string-search "this configuration" (car my/root-test--questions)))
+      (should (equal my-notes-dir default)))))
+
+;; ============================================================
 ;; DELETING THE OLD ROOT (SAFETY.org 2.3)
 ;; ============================================================
 

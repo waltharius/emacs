@@ -223,10 +223,13 @@ emacs
 The first launch installs packages and will be slow. Afterwards startup
 time is printed to `*Messages*`.
 
-Three things happen automatically on that first launch and are worth
-knowing about in advance: directories under `~/notes/` are created if
-absent, a capture file `~/notes/journal/captures.org` is written if
-absent, and the Notes Dashboard opens once startup finishes.
+Early in that first launch one question is asked: where the notes are to
+be kept. `~/notes/`, a folder that exists already, or a new one elsewhere.
+The folder becomes a git repository with everything in it in the first
+commit (nothing is sent anywhere), so a folder with files in it is used
+only after a yes. When `~/notes/` holds notes already, nothing is asked.
+The folders inside it (`journal/`, `pks/`, `docu/`) appear with their
+first note. The Notes Dashboard opens once startup finishes.
 
 If you want to try it without committing to the key rebindings, comment
 out `102-editing.el` in `init.el`.

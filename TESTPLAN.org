@@ -645,6 +645,23 @@ first: on exit it still writes to the old places.
 - [ ] =M-x my/repo-docs-mode= off: the preview server stops and Export
       has no =r=; on again: =r= back.
 
+** R117. The first start asks for the notes folder [0/4]
+In a home folder of its own, so that nothing real is touched.  In a
+terminal:
+#+begin_src sh
+git clone -q ~/.emacs.d /tmp/first/.emacs.d
+ln -s ~/.emacs.d/elpa /tmp/first/.emacs.d/elpa
+env -u MYPKS_DIR -u MYPKS_HOST HOME=/tmp/first emacs
+#+end_src
+- [ ] The question comes before the rest.  =n=, =~/zapiski=: the Dashboard
+      names =~/zapiski/=, there is no =/tmp/first/notes=.
+- [ ] The last command again: no question, the same folder.
+- [ ] =rm -r /tmp/first/.config=, the last command again, =e=, =~/=:
+      refused, and asked again.  =C-g=: Emacs starts, with =~/notes/=.
+- [ ] The usual Emacs, in the real home folder: no question.
+Afterwards: =rm -r /tmp/first=.  (A report that the local history was not
+started is about git having no name and address in that home folder.)
+
 ** R116. Random glossary term [0/4]
 - [ ] =C-c n f R=: a term on the right; =n= a few times: others, concept
       notes among them, none twice.

@@ -12829,6 +12829,42 @@ from the folder name.  =M-x my/silo-report-orphans= asks on demand.
 
 Function: =my/silo-report-orphans=, =my/silos--confirm-removals=, =my/denote-exclude-directory=, =my/denote-exclude-directory-function=, =my/denote-excluded-names=, =my/notes-read-silo-dir= | Module: =modules/000-loader/000-core.el=, =modules/200-foundation/205-notes.el=
 
+*** The first start: where the notes are kept
+:PROPERTIES:
+:CUSTOM_ID: notes-root-first
+:END:
+
+On a machine where no notes folder was ever used, Emacs asks for it before
+anything is made:
+
+| Answer | What happens |
+|--------+--------------|
+| =d=, =~/notes/= | the usual place |
+| =e=, existing folder | a folder that is there already; its files stay where they are |
+| =n=, new folder | any other place, made with the folders above it |
+
+The answer is used at once and, unless it is =~/notes/=, saved as
+=my-notes-dir=. A DONE report names the folder.
+
+*The folder becomes a git repository* with everything in it in the first
+commit ([[#auto-commit-stops][automatic commits]]), hence two safeguards. A folder
+with files in it that is in no repository is taken only after a yes; after
+a no the question comes back. Refused, with the reason in the next
+question: the home folder or one above it, the folder of this
+configuration or of its settings, a file, a folder that cannot be written
+to.
+
+*No question* when the folder is saved in the settings (also in settings
+copied from another machine), or when =~/notes/= holds notes in the folders
+of the silos: a second machine, the notes copied there before the first
+start.
+
+=C-g=, batch and a daemon without a frame use =~/notes/= for the session and
+record nothing, so the next start asks, unless notes were written there in
+the meantime.
+
+Function: =my/notes--choose-first-root= | Module: =modules/000-loader/000-core.el= | Tests: =tests/test-notes-root.el=
+
 *** Moving the notes root
 :PROPERTIES:
 :CUSTOM_ID: notes-root-move
@@ -12896,6 +12932,7 @@ colour:
 | DONE    | what was asked happened                                   | =my/notes-report-done=    |
 | REFUSED | a safeguard stopped it on purpose; nothing changed        | =my/notes-report-refused= |
 | FAILED  | something unexpected went wrong; nothing was removed      | =my/notes-report-failed=  |
+| QUESTION | nothing happened yet: a choice to make ([[#notes-root-first][the first start]]) | =my/notes-report-done= |
 
 *Every report is kept*, newest first, each with its date and time
 (=my/report-history=, 50): a second report does not erase the first.

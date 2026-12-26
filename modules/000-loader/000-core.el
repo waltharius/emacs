@@ -1884,6 +1884,8 @@ FUNCTION takes no arguments; see `my/denote-excluded-directory-functions'."
 ;;   REFUSED  a safeguard stopped it on purpose; nothing changed
 ;;   FAILED   something unexpected went wrong; nothing was removed
 ;;
+;; and QUESTION, for a choice to be made before there is an outcome.
+;;
 ;; The buffer keeps every report, newest first, each with its time, so
 ;; that a second report does not erase the first (`my/report-history').
 ;;
@@ -1953,6 +1955,7 @@ line goes); \\<special-mode-map>\\[quit-window] closes the window, and the mark 
   (pcase kind
     ('done (cons "DONE" 'my/notes-report-done))
     ('refused (cons "REFUSED" 'my/notes-report-refused))
+    ('question (cons "QUESTION" 'my/notes-report-done))
     (_ (cons "FAILED" 'my/notes-report-failed))))
 
 (defun my/report--render ()
@@ -2025,7 +2028,8 @@ Not selected: the keys typed go on going where they went."
 
 (defun my/notes-report (kind title lines &optional choices)
   "Show a report of KIND with TITLE and LINES; return the answer's key.
-KIND is `done', `refused' or `failed'.  The report is added to
+KIND is `done', `refused', `failed', or `question' for one that reports
+nothing and only asks, with CHOICES.  The report is added to
 `my/notes-report-buffer', newest first.
 
 Without CHOICES the report only informs: its window opens beside the
@@ -2450,8 +2454,116 @@ REASON is one line.  The answer may open the settings once Emacs is up."
           (?s "skip, I will move my files myself" "Switch to the new root without copying")
           (?l "ask me next time" "Keep the old root for this session")))))
 
+;; THE FIRST START: WHERE THE NOTES ARE KEPT
+;; -----------------------------------------
+;; On a machine where no notes folder was ever used the folder is asked
+;; for, before anything is created: the default, one that exists, or a
+;; new one elsewhere.  Whoever has notes already would otherwise get an
+;; empty ~/notes/ beside them, made a git repository, and would have to
+;; find the setting first.
+;;
+;; No question when a folder is saved in the settings, or when the
+;; default folder holds notes: a second machine, the notes copied there
+;; before the first start.  Without a frame to ask in, or after C-g, the
+;; default is used for the session and nothing is recorded, so that the
+;; next start asks.
+;;
+;; The chosen folder becomes a git repository with everything in it
+;; (207-git.el).  Two safeguards follow from that: a folder with files in
+;; it is taken only after a yes, and a folder holding the home folder or
+;; this configuration is refused.
+
+(defun my/notes--first-start-p ()
+  "Non-nil when no notes folder has been used or chosen on this machine."
+  (and (null (plist-get (my/notes--read-root-state) :root))
+       (null (get 'my-notes-dir 'saved-value))
+       (my/notes--same-dir-p my-notes-dir
+                             (eval (car (get 'my-notes-dir 'standard-value)) t))
+       (not (my/notes--holds-notes-p my-notes-dir))))
+
+(defun my/notes--root-refusal (dir)
+  "Return why DIR cannot be the notes folder, in one line, or nil."
+  (let ((name (abbreviate-file-name dir))
+        (existing (locate-dominating-file dir #'file-exists-p)))
+    (cond
+     ((file-in-directory-p "~/" dir)
+      (format "%s holds your whole home folder; choose a folder inside it" name))
+     ((or (file-in-directory-p user-emacs-directory dir)
+          (file-in-directory-p dir user-emacs-directory)
+          (file-in-directory-p dir my/settings-directory))
+      (format "%s belongs to this configuration; choose another folder" name))
+     ((and (file-exists-p (directory-file-name dir)) (not (file-directory-p dir)))
+      (format "%s is a file, not a folder" (directory-file-name name)))
+     ((not (and existing (file-writable-p existing)))
+      (format "%s cannot be written to" name)))))
+
+(defun my/notes--accept-root-p (dir)
+  "Non-nil when DIR may become a git repository with all it holds.
+Asked only about a folder that has files in it and is in no repository."
+  (or (my/notes--empty-dir-p dir)
+      (locate-dominating-file dir ".git")
+      (y-or-n-p (format (concat "%s has files in it: all of them go into the first commit "
+                                "of a git repository made there.  Use it? ")
+                        (abbreviate-file-name dir)))))
+
+(defun my/notes--ask-first-root (&optional problem)
+  "Ask where the notes are to be kept; return the folder.
+PROBLEM says why the folder named before was not taken."
+  (let* ((default (file-name-as-directory (expand-file-name my-notes-dir)))
+         (name (abbreviate-file-name default))
+         (answer
+          (my/notes-report
+           'question (or problem "Where are the notes to be kept?")
+           (list "This is the first start on this machine, and nothing has been made yet."
+                 ""
+                 (format "  d  %s, the usual place" name)
+                 "  e  a folder you already have, with notes in it"
+                 "  n  a new folder somewhere else"
+                 ""
+                 "Notes go into folders inside it (journal/, pks/, docu/), each made with"
+                 "its first note.  What is in the folder already stays where it is."
+                 ""
+                 "The folder becomes a git repository, so that a note deleted or"
+                 "overwritten by mistake can be brought back.  Everything in it goes into"
+                 "the first commit; nothing is sent anywhere."
+                 ""
+                 "The folder can be changed later: C-c n , n.")
+           `((?d ,name "Use the usual place")
+             (?e "existing folder" "Choose a folder that has your notes")
+             (?n "new folder" "Name a folder to be made"))))
+         (dir (file-name-as-directory
+               (expand-file-name
+                (pcase answer
+                  (?d default)
+                  (?e (read-directory-name "Folder with the notes: " "~/" nil t))
+                  (_ (read-directory-name "New folder for the notes: " "~/"))))))
+         (refusal (my/notes--root-refusal dir)))
+    (cond
+     (refusal (my/notes--ask-first-root refusal))
+     ((my/notes--accept-root-p dir) dir)
+     (t (my/notes--ask-first-root (format "%s not used; choose again"
+                                          (abbreviate-file-name dir)))))))
+
+(defun my/notes--choose-first-root ()
+  "Ask for the notes folder on the first start, and use it from now on.
+A folder other than the default is saved in the settings."
+  (let ((dir (and (my/report--frame-p)
+                  (condition-case nil
+                      (my/notes--ask-first-root)
+                    (quit nil)))))
+    (if (not dir)
+        (message "MyPKS: no notes folder chosen; using %s, asking again at the next start"
+                 (abbreviate-file-name my-notes-dir))
+      (unless (my/notes--same-dir-p dir my-notes-dir)
+        (customize-save-variable 'my-notes-dir (abbreviate-file-name dir)))
+      (my/notes--write-root-state dir)
+      (my/notes-report 'done (format "The notes are kept in %s" (abbreviate-file-name dir))
+                       (list "C-c n , n changes the folder; the next start then offers to copy"
+                             "the notes to the new one.")))))
+
 (defun my/notes-check-root-move ()
   "Handle a change of `my-notes-dir' since the last start.  See above.
+On the first start the folder is asked for (`my/notes--choose-first-root').
 Runs at load time of 000-core.el, before any path under the root is
 derived or created.  May set `my-notes-dir' back to the old root for
 this session; never changes the saved option."
@@ -2459,7 +2571,9 @@ this session; never changes the saved option."
          (old (plist-get state :root))
          (new (file-name-as-directory (expand-file-name my-notes-dir))))
     (cond
-     ;; First start with this mechanism, or nothing changed.
+     ((my/notes--first-start-p)
+      (my/notes--choose-first-root))
+     ;; Nothing changed, or a folder in use before it was recorded.
      ((or (null old) (my/notes--same-dir-p old new))
       (unless (equal old new)
         (my/notes--write-root-state new (plist-get state :previous))))
