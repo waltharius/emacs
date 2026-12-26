@@ -117,6 +117,11 @@ says how a test shows it.  Running them: =bash hooks/check-all=
     and the search for the cause found 438-habits and
     428-writing-projects doing the same.)
 
+17. *A test that can be quit says what a quit means.*  To ERT a test
+    ended by the signal =quit= (=C-g= in the code under test) is neither
+    a pass nor a failure, and the run exits 0.  =hooks/check-all= and
+    =hooks/check-weekly= count it as a failure, by its =QUIT= line.
+
 * Modules whose weekly tests are enough (2026-10-24)
 Asked by the owner: does every module, the cosmetic ones too, need
 tests of its functions?  No.  The weekly checks already test every

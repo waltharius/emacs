@@ -88,7 +88,9 @@ run_modules() {
   summary="$(grep -E '^Ran ' <<<"$output" | sed -E 's/ \(20[0-9-]+ .*\)$//')"
   # Expected failures, listed with their reason in expected-failures.txt.
   grep -E '^ +failed +[0-9]+/[0-9]+ ' <<<"$output" | sed -E 's/^ +failed +[0-9]+\/[0-9]+ +/  expected failure  /; s/ \([0-9.]+ sec\)$//'
-  if [ "$code" -eq 0 ] && grep -qE '^Ran [1-9]' <<<"$output"; then
+  # A test ended by `quit' does not count as unexpected, and ERT exits 0.
+  if [ "$code" -eq 0 ] && grep -qE '^Ran [1-9]' <<<"$output" \
+     && ! grep -qE '^ *(QUIT|ABORTED) +[0-9]+/[0-9]+ ' <<<"$output"; then
     echo "  ok       $summary"
   else
     status=1

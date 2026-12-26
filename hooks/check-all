@@ -16,6 +16,7 @@
 # status is 0 only when everything selected ran and passed:
 #   - a name that selects no test file fails (a typo is not a pass);
 #   - a test file that runs no test fails;
+#   - a test ended by `quit' fails, though ERT reports success;
 #   - skipped tests are counted and named in the last line; with
 #     MYPKS_STRICT_TESTS=1 (set by the workflow, where every package
 #     the tests need is installed) a skipped test fails the run.
@@ -107,9 +108,16 @@ for file in tests/test-*.el; do
   skipped="$(sed -nE 's/.* ([0-9]+) skipped.*/\1/p' <<<"$summary")"
   skipped="${skipped:-0}"
   skipped_total=$((skipped_total + skipped))
+  # A test ended by `quit' (C-g, or a function signalling it) is neither
+  # expected nor unexpected to ERT, which then exits 0; its line says so.
+  quit="$(grep -E '^ *(QUIT|ABORTED) +[0-9]+/[0-9]+ ' <<<"$output")"
   if [ "$code" -eq 0 ] && [ "${ran:-0}" -eq 0 ]; then
     status=1
     printf '  FAILED   %-28s %s\n' "$name" "no test ran: the file defines none, or none loaded"
+  elif [ "$code" -eq 0 ] && [ -n "$quit" ]; then
+    status=1
+    printf '  FAILED   %-28s %s\n' "$name" "$summary -- a test was quit (C-g):"
+    sed 's/^ */           /' <<<"$quit"
   elif [ "$code" -eq 0 ] && [ -n "$strict" ] && [ "$skipped" -gt 0 ]; then
     status=1
     printf '  FAILED   %-28s %s\n' "$name" "$summary -- skipped in a strict run:"
