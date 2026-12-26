@@ -645,6 +645,23 @@ first: on exit it still writes to the old places.
 - [ ] =M-x my/repo-docs-mode= off: the preview server stops and Export
       has no =r=; on again: =r= back.
 
+** R119. PDF settings [0/7]
+- [ ] =C-c p= in a note exported before: the pages look as they did (the
+      title is a little larger).
+- [ ] =C-c n x s= in a note: the menu at the right edge, "PDF of notes",
+      preset Standard; from a journal note "PDF of journal notes", preset
+      Journal.
+- [ ] =s=, =14=: =14 pt * (11 pt)=.  =v=: after a while the PDF stands where
+      the note was.  =f=, another font, =v=: the same window, the new font.
+- [ ] =q= closes the menu, =q= in the PDF goes back to the note; nothing new
+      in the =pdf/= folder.
+- [ ] =b=: 11 pt again.  Change something, =a=, a name, a description: the
+      new preset is in use, no =*=.
+- [ ] On the other laptop, once the settings folder is there: the same
+      preset; a change there does not show here.
+- [ ] =f=, /other/, a font from the list, =v=.  The first time LuaTeX may need
+      minutes.
+
 ** R118. Outline in the PDF [0/2]
 - [ ] =C-c p= in a note with several headings: the PDF reader shows them in
       its outline, nested as in the note, and a click goes to the heading.

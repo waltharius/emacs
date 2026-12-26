@@ -96,6 +96,96 @@ no option for it and exports the headings as before."
       (should (string-search "\\section*{Żółć\\footnote{" latex))
       (should (string-search "\\addcontentsline{toc}{section}{Żółć}" latex)))))
 
+(ert-deftest my/export-test-settings-in-the-class ()
+  "Every setting reaches the LaTeX text of the class; without one chosen
+the journal differs from the other notes by its font only."
+  (let ((header (my/latex-class-header
+                 "polish" '(:font "TeX Gyre Pagella" :size 12.5 :spacing 1.5 :margin 3
+                            :headings small :page-numbers nil))))
+    (dolist (text '("\\documentclass[fontsize=12.5pt,a4paper,headings=small,numbers=noenddot]{scrartcl}"
+                    "\\usepackage[margin=3cm]{geometry}" "\\setmainfont{texgyrepagella}["
+                    "\\setstretch{1.5}" "\\setmainlanguage{polish}" "\\pagestyle{empty}"))
+      (should (string-search text header))))
+  (let ((my/org-export-settings-function nil)
+        (my/latex-journal-font "\\setmainfont{X}"))
+    (let ((notes (my/latex-class-header "polish" (my/org-export-settings nil)))
+          (journal (my/latex-class-header "polish" (my/org-export-settings t))))
+      (should-not (string-search "\\setmainfont" notes))
+      (should-not (string-search "\\pagestyle{empty}" notes))
+      (should (equal (string-replace "\\usepackage{fontspec}\n\\setmainfont{X}\n" "" journal)
+                     notes)))
+    (should (equal (my/org-export--font-command "Inny Font") "\\setmainfont{Inny Font}"))))
+
+(defmacro my/export-test--build (latexmk &rest body)
+  "Run BODY with LATEXMK in place of the program, and a note named `note'.
+LATEXMK is a function of the .tex file; it writes its output into the
+current buffer and returns the exit status."
+  (declare (indent 1))
+  `(let* ((dir (file-name-as-directory (make-temp-file "mypks-export-" t)))
+          (note (expand-file-name "note.org" dir))
+          (pdf (expand-file-name "look.pdf" dir))
+          (my/org-export--log-buffer " *test-pdf-log*")
+          (said nil))
+     (unwind-protect
+         (cl-letf (((symbol-function 'call-process)
+                    (lambda (_program _in log _display &rest args)
+                      (with-current-buffer log
+                        (goto-char (point-max))
+                        (funcall ,latexmk (car (last args))))))
+                   ((symbol-function 'message)
+                    (lambda (f &rest a) (when f (setq said (apply #'format f a))))))
+           ,@body)
+       (when (get-file-buffer note) (kill-buffer (get-file-buffer note)))
+       (when (get-buffer " *test-pdf-log*") (kill-buffer " *test-pdf-log*"))
+       (delete-directory dir t))))
+
+(ert-deftest my/export-test-build-with-the-settings ()
+  "A PDF is built with the settings of its kind of note: contents and
+numbers too, unless the note's own `#+options:' say otherwise.  Set in one
+export, they are not left behind."
+  (let ((my/org-export-settings-function
+         (lambda (journal-p) (if journal-p '(:size 14) '(:size 13 :toc t :numbers t))))
+        tex)
+    (my/export-test--build
+        (lambda (file)
+          (setq tex (with-temp-buffer (insert-file-contents file) (buffer-string)))
+          (with-temp-file (concat (file-name-sans-extension file) ".pdf") (insert "pdf"))
+          0)
+      (with-temp-file note (insert "#+title: A\n#+filetags: :esej:\n\n* Raz\n"))
+      (should (equal (my/org-export-build-pdf note pdf) pdf))
+      (should (file-exists-p pdf))
+      (should (string-search "fontsize=13pt" tex))
+      (should (string-search "\\tableofcontents" tex))
+      (should (string-search "\\section{Raz}" tex))
+      (should-not org-export-with-toc)
+      (with-current-buffer (find-file-noselect note)
+        (goto-char (point-min))
+        (insert "#+options: toc:nil num:nil\n")
+        (save-buffer))
+      (my/org-export-build-pdf note pdf)
+      (should-not (string-search "\\tableofcontents" tex))
+      (should (string-search "\\section*{Raz}" tex))
+      (with-current-buffer (find-file-noselect note)
+        (erase-buffer)
+        (insert "#+title: A\n#+filetags: :journal:\n\n* Raz\n")
+        (save-buffer))
+      (my/org-export-build-pdf note pdf)
+      (should (string-search "fontsize=14pt" tex)))))
+
+(ert-deftest my/export-test-missing-font-named ()
+  "A build stopped by a missing font names the font; another failure does
+not, not even after one with a missing font in the same log."
+  (let ((my/org-export-settings-function (lambda (_) '(:font "Nie Ma")))
+        (output "Package fontspec Error: The font \"NieMa\" cannot be\n(fontspec)      found."))
+    (my/export-test--build (lambda (_) (insert output) 12)
+      (with-temp-file note (insert "#+title: A\n\nTekst.\n"))
+      (should-not (my/org-export-build-pdf note pdf))
+      (should (string-search "the font \"Nie Ma\" is not installed" said))
+      (setq output "! Undefined control sequence.")
+      (should-not (my/org-export-build-pdf note pdf))
+      (should (string-search "exit 12" said))
+      (should-not (file-exists-p pdf)))))
+
 (ert-deftest my/export-test-keywords-are-whole-keywords ()
   "The batch export by keyword compares whole Denote keywords of the file
 name, never a part of the title: \"ai\" is not in \"mail\" or

@@ -1203,25 +1203,13 @@ Order: Journal tabs (done 2026-12-25b), Readwise (done 2026-12-25d),
 observation notes (done 2026-12-25e), tag occurrences (done 2026-12-26a),
 random glossary term (done 2026-12-26b), first start (the notes folder
 asked for, done 2026-12-26d; the rest is /Welcome screen on first
-start/), PDF settings.  Everything below is decided.
+start/), PDF settings (done 2026-12-26g).  All nine are done.
 
 Declined by the owner for the tag occurrences: a date of change splitting
 the list into before and after, and a second tag or the phases of the
 moon beside the first.  Each is a feature of its own, and applied
 carelessly it would confuse more than it shows.  The list of dates is
 there to be compared by eye; the full moon was only an example.
-
-** TODO PDF settings in a menu
-A =transient= menu at the right (=:display-action=, transient 0.13) to
-choose settings, generate and look: font (a short list and /other/), size,
-line spacing, margins, size and numbering of headings, page numbers,
-table of contents, outline.
-- The outline, the first step, is done (2026-12-26e): an option of Org 9.8.
-- The class =scrartcl= (KOMA-Script) in place of =article=, which knows
-  only 10, 11 and 12 pt; the same text takes the same number of pages.
-- Named presets with a description, shared by all machines, and one
-  machine's own changes on top of the preset, with /back to the preset/
-  and /save as new/; separately for the journal and for other notes.
 
 * Comments in the code: audit
 Asked 2026-12-25.  Many comments tell when something was changed, by

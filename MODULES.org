@@ -134,6 +134,7 @@ decided by 2026-10-25 ("the rest OK", with the changes noted).  /Plan/:
 | 644-image-display      |   600 | keep                    | decided  |                                                                      |
 | 645-standard-pages     |   600 | keep                    | decided  | 2026-12-19a: grew into the prose count (words and their growth in the session in the mode line, standard pages in the report); the name kept, a rename costing an entry in my/modules-renamed for no change of group |
 | 646-file-type-labels   |   600 | keep                    | decided  | 2026-12-17c: new; the file type (ORG, MD, PDF ...) after the date in Denote's note prompts, other than note types in the warning colour; group confirmed by the owner 2026-12-17 |
+| 717-pdf-settings       |   700 | keep                    | decided  | new; how a PDF looks, chosen in a menu, presets shared by the machines; 716 turns the settings into LaTeX |
 | 746-blog               |   700 | keep                    | decided  |                                                                      |
 | 747-repo-docs          |   700 | keep                    | decided  |                                                                      |
 | 148-settings-tools     |   100 | keep                    | decided  |                                                                      |

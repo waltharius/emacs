@@ -413,6 +413,7 @@ startup. Optional ones can be removed.
 | `207-git.el` | required | Magit; auto-commit *and push* on idle and on exit, for notes and writing projects (this repo only if asked). Switch `my/auto-commit-mode` turns the automatic part off on a machine. |
 | `114-typing-analytics.el` | required | keyfreq and keylog. Data is gitignored. |
 | `716-org-export.el` | required | PDF export and LaTeX preamble. |
+| `717-pdf-settings.el` | optional | How a PDF looks, chosen in a menu; presets shared by the machines. |
 
 ---
 
@@ -436,7 +437,8 @@ f  Find        find file / grep / backlinks / dashboard / tag stats /
 i  Insert      link / linked note / time / date / week's days /
                transclusion / image / attachments / web link / hub
 d  Document    rename / keywords / change silo / delete
-x  Export      PDF / batch by any keyword / batch by all keywords / ODT / DOCX
+x  Export      PDF / PDF settings / batch by any keyword /
+               batch by all keywords / ODT / DOCX
 v  View        centre text / writing mode / indent / emphasis markers /
                tooltips / theme / padding / detach to frame
 t  Tools       Zotero / spelling / Readwise / inbox / Obsidian import

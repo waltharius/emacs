@@ -354,6 +354,7 @@ C-c n -- NOTES TRANSIENT MENU TREE
        p  Export to PDF
        P  Batch PDF - ANY keyword
        Q  Batch PDF - ALL keywords
+       s  PDF settings ->  (font, sizes, margins, presets; v: a look at it)
        O  Export to ODT     W  Export to DOCX    ?  Check office setup
        b  Blog (Hugo) ->    r  Repo docs (Hugo) ->
   v  View ->

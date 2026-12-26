@@ -89,6 +89,8 @@
    "114-typing-analytics"     ; Typing statistics (keyfreq + keylog)
    "815-workspace"            ; Obsidian-like panels (EXPERIMENTAL)
    "716-org-export"
+   ;; Optional: how a PDF looks, chosen in a menu; needs 716-org-export.el.
+   "717-pdf-settings"         ; PDF settings (C-c n x s)
    "417-bibliography"         ; Citar, CSL, references
    "117b-document-viewers"    ; pdf-tools and nov (optional)
    "417c-zotero"              ; Zotero's attachments folder (off on a new machine)

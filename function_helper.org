@@ -2580,6 +2580,7 @@ Every entry is inserted by its module before =q= Quit, the one entry
 | Key | Contributed by |
 |-----+----------------|
 | =p= PDF, =P= Batch ANY, =Q= Batch ALL (and the global =C-c p=) | =716-org-export.el= |
+| =s= PDF settings → | =717-pdf-settings.el= |
 | =O= ODT, =W= DOCX, =?= Check office setup | =729-writing-export.el= |
 | =b= Blog (Hugo) → | =746-blog.el= |
 | =r= Repo docs (Hugo) → | =747-repo-docs.el= |
@@ -2595,8 +2596,9 @@ without =716-org-export.el=.
 :END:
 
 Exports current buffer to PDF. Language auto-detected from
-=#+filetags:=: =:en:= → English, default → Polish. Journal files
-(=:journal:=) use Playpen Sans Hebrew font. Filename from =#+title:=.
+=#+filetags:=: =:en:= → English, default → Polish. The look is chosen in
+[[#pdf-settings][PDF settings]], for journal files (=:journal:=) and for the others
+separately. Filename from =#+title:=.
 Prompts on overwrite: =o= overwrite, =r= rename with index, =q= cancel.
 Build files isolated in =/tmp=, deleted after export.
 
@@ -2606,8 +2608,7 @@ goes to one. It needs Org 9.8, which comes with Emacs 31
 heading with the property =:UNNUMBERED: notoc= is left out. (Org 9.7, in
 Emacs 30, also prints the title of a heading with a footnote twice, the
 first time in brackets; Org 9.8 does not.) The page itself
-does not change; a printed table of contents still needs =#+options: toc:t=
-in the note.
+does not change; a printed table of contents is a setting of its own.
 
 Images linked in the note are included: =graphicx= places each at
 =.9\linewidth=; the files are read from their absolute paths, so
@@ -2619,8 +2620,9 @@ attachments anywhere under the notes work.
 :END:
 
 =my/latex-journal-font= (Customize: /Writing and export/ → /My/Org
-Export/) holds the LaTeX command that sets the body font of journal
-notes, inserted after =\usepackage{fontspec}=. The default names
+Export/) holds the LaTeX command of the /Journal font/, the font of journal
+notes unless [[#pdf-settings][PDF settings]] name another; it is inserted
+after =\usepackage{fontspec}=. The default names
 *files*, not the family:
 
 : \setmainfont{PlaypenSansHebrew}[Extension=.ttf, UprightFont=*-Regular, BoldFont=*-Bold, ItalicFont=*-Regular, BoldItalicFont=*-Bold]
@@ -2632,13 +2634,31 @@ failed while writing the PDF (=cannot find file ''=). Named files are
 found in the usual font directories (=~/.local/share/fonts=, system
 ones), so no path is needed; for a directory luaotfload does not scan,
 add =Path=/dir/= to the options. Playpen has no italic, so the upright
-files serve both. A change applies to the next export: the classes are
-re-registered by =my/--register-latex-classes=.
+files serve both. A change applies to the next export.
 
 Requires =PlaypenSansHebrew-Regular.ttf= and =PlaypenSansHebrew-Bold.ttf=
 installed; without them fontspec stops with a readable "font not found".
 
 Function: =my/org-export-to-pdf= | Module: =modules/700-output/716-org-export.el=
+
+**** The class, and Org's own export (C-c C-e)
+:PROPERTIES:
+:CUSTOM_ID: pdf-class
+:END:
+
+A PDF is set with =scrartcl= of KOMA-Script, which takes any size of text;
+LaTeX's =article= knows 10, 11 and 12 pt. Headings keep the font of the text
+and the sizes of =article=. The classes are still called =article=,
+=journal-article=, =article-en= and =journal-article-en= in
+=org-latex-classes=.
+
+=C-c C-e l p= uses the font, sizes, spacing, margins and page numbers of the
+settings too, but not the table of contents and the numbers of headings,
+which are Org's own options there. A note with a =#+LATEX_CLASS:= of its own
+gets the look of that class, its margins included.
+
+A build that fails says so in the echo area, with the name of the font when
+that is what is missing; the whole log is in =*org-pdf-build-log*=.
 
 **** How links and footnote numbers look
 
@@ -2661,6 +2681,91 @@ To change this for one document, defer the setting to the body:
 =\AtBeginDocument= is needed because Org emits its hyperref block
 *after* the preamble that =#+LATEX_HEADER:= lines land in, so a plain
 =\hypersetup= there is overwritten.
+
+*** s — PDF settings →
+:PROPERTIES:
+:CUSTOM_ID: pdf-settings
+:END:
+
+A menu at the right edge of the frame: how a PDF looks. Every PDF of
+=C-c p= and of the batch exports is made with what is chosen here, for
+journal notes and for the others separately. The menu opens with the kind of
+the note it is called from; =j= switches.
+
+| Key | Setting | Values |
+|-----+---------+--------|
+| =f= | Font | a short list, or /other/: any installed font |
+| =s= | Text size | 8–20 pt, also =12.5= |
+| =l= | Line spacing | 0.8–3; 1 adds nothing, 1.2 is the default |
+| =m= | Margins | 0.5–6 cm, the same on every side |
+| =h= | Headings | big, normal, small |
+| =n= | Numbered headings | yes, no |
+| =p= | Page numbers | yes, no |
+| =t= | Table of contents | yes, no; printed after the title |
+
+The outline a PDF reader shows beside the text is always there
+([[#fn-my-org-export-to-pdf][Export to PDF]]) and is not the table of contents.
+=#+options:= in a note, such as =toc:t= or =num:t=, win over the menu for that
+note. With an Org older than 9.8 the table of contents has only numbered
+headings.
+
+**** Trying a setting
+
+=v= makes a temporary PDF and shows it in place of the note; the menu stays.
+Change something, =v= again, and the same window shows the new one. Emacs
+waits while the PDF is made, as with =C-c p=. =q= closes the menu, =q= in the PDF
+goes back to the note. Nothing is written into the =pdf/= folder until =e=, which is
+=C-c p=.
+
+**** Presets, and changes of one machine
+
+A *preset* is a name, a description of what it is good for, and all the
+settings. Presets, and which of them is in use, are shared by all machines.
+What the menu changes is a *change of this machine*: used from then on, also
+after a restart, marked with =*= and followed by the preset's value.
+
+| Key | Effect | Where |
+|-----+--------+-------|
+| =c= | choose another preset; asks before dropping changes | every machine |
+| =b= | back to the preset: drop the changes | this machine |
+| =w= | write the changes into the preset, after a question | every machine |
+| =a= | save what is shown as a new preset, with a name and a description, and use it | every machine |
+| =d= | delete a preset; one that comes with the configuration is as it came again | every machine |
+
+| Shipped preset | For |
+|----------------+-----|
+| Standard | notes and essays; the default of notes |
+| Journal | the journal's own font; the default of the journal |
+| Paper | a paper to hand in: TeX Gyre Termes 12 pt, spacing 1.5, numbered headings, contents |
+| Compact | long notes on few pages: TeX Gyre Pagella 10 pt, margins 2 cm |
+
+The file is =pdf-presets.eld= in the settings folder (=my/pdf-presets-file=),
+one preset per line, merged by git line by line. Machines share it when they
+share that folder. It is read as data, and a value of the wrong kind is left
+out: a font name with a LaTeX command in it never reaches a document. This
+machine's changes are in its =ui-state.el=.
+
+**** Fonts
+
+| Name | Looks like |
+|------+------------|
+| Latin Modern | LaTeX's own font, the default of notes |
+| TeX Gyre Pagella | Palatino |
+| TeX Gyre Termes | Times |
+| Libertinus Serif | a book face, a little narrower |
+| EB Garamond | Garamond, light and small |
+| Source Sans Pro | a sans-serif |
+| Journal font | [[#latex-journal-font][=my/latex-journal-font=]] |
+
+All but the last come with a full TeX Live. The list is an option,
+=my/org-export-fonts=: a name and the LaTeX command that sets the font. A font
+taken from /other/ is looked up in the font database of LuaTeX, and the first
+PDF after a change of the installed fonts can take minutes.
+
+The switch =my/pdf-settings-mode= (on by default) adds the menu entry; off,
+PDFs have their default look and the presets stay.
+
+Functions: =my/pdf-settings=, =my/pdf-settings-font=, =my/pdf-settings-size=, =my/pdf-settings-spacing=, =my/pdf-settings-margin=, =my/pdf-settings-headings=, =my/pdf-settings-numbers=, =my/pdf-settings-page-numbers=, =my/pdf-settings-toc=, =my/pdf-settings-view=, =my/pdf-settings-export=, =my/pdf-settings-choose=, =my/pdf-settings-back=, =my/pdf-settings-save=, =my/pdf-settings-save-as=, =my/pdf-settings-delete=, =my/pdf-settings-other-kind= | Module: =modules/700-output/717-pdf-settings.el= | Tests: =tests/test-pdf-settings.el=
 
 *** P — Batch PDF — ANY keyword
 :PROPERTIES:
@@ -9072,6 +9177,7 @@ module's loading together.
 | =my/tag-occurrences-mode= | =837-tag-occurrences.el= | Find → =o= |
 | =my/image-display-mode=   | =644-image-display.el=   | View → =m=, =C-c u i= |
 | =my/blog-mode=            | =746-blog.el=            | export on save, the autostart sites (after start-up, or at once when turned on later), Export → =b=, Settings → =b=; off also cancels pending exports and stops its Hugo servers |
+| =my/pdf-settings-mode=    | =717-pdf-settings.el=    | Export → =s=; off, PDFs have their default look |
 | =my/repo-docs-mode=       | =747-repo-docs.el=       | regeneration on save while the preview runs, Export → =r=; off also stops the preview server |
 | =my/packages-mode=        | =149-packages.el=        | Maintenance → the Emacs packages column (=U=, =B=, =L=) |
 | =my/cite-preview-mode=    | =450-cite-preview.el=    | the citation under point in the echo area, in every Org buffer (ElDoc) |
@@ -9279,6 +9385,7 @@ Optional (56):
 | =443-drill= | Spaced repetition with org-drill | -- |
 | =644-image-display= | Hide inline images while writing | -- |
 | =645-standard-pages= | Prose count: words, growth while writing, standard pages | -- |
+| =717-pdf-settings= | How a PDF looks, chosen in a menu; presets shared by machines | =716-org-export= |
 | =746-blog= | Publish selected notes as Hugo sites | -- |
 | =747-repo-docs= | Documentation of git repositories as one Hugo site | -- |
 | =148-settings-tools= | Favourite and recently changed settings | -- |

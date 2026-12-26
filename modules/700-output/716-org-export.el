@@ -8,8 +8,9 @@
 ;; Global settings for org-mode export, primarily LaTeX/PDF output.
 ;;
 ;; Features:
-;; - 2.5cm margins via geometry package
-;; - No author, no date, no section numbers, no inline ToC in document body
+;; - Font, size, line spacing, margins, headings, page numbers and contents
+;;   from `my/org-export-settings'; 717-pdf-settings.el changes them in a menu
+;; - No author, no date
 ;; - Outline of the headings in the PDF reader (Org 9.8, Emacs 31)
 ;; - Links and footnote numbers print as plain black text, no boxes
 ;; - Output structure mirrors notes: ~/notes/pdf/pks/, ~/notes/pdf/journal/ etc.
@@ -21,7 +22,6 @@
 ;; - Journal files (#+filetags: :journal:) use Playpen Sans Hebrew font in PDF
 ;; - polyglossia: correct hyphenation for detected language
 ;; - csquotes: quotation marks matching detected language
-;; - setspace 1.2: line spacing matching Emacs visual appearance
 ;; - verbatim/code blocks wrap correctly (no overflow past margins)
 ;; - Batch ANY-mode: files matching any of the given keywords
 ;; - Batch ALL-mode: files matching ALL of the given keywords simultaneously
@@ -40,9 +40,6 @@
 ;; ============================================================
 ;; LATEX / ORG EXPORT SETTINGS
 ;; ============================================================
-
-(setq org-latex-packages-alist
-      '(("margin=2.5cm" "geometry" t)))
 
 (setq org-export-with-author          nil)
 (setq org-export-with-date            nil)
@@ -96,19 +93,21 @@
 ;;   no :en: tag      -> Polish (default)
 ;;
 ;; Class selection:
-;;   :journal: tag  -> journal-article  (Playpen Sans Hebrew)
-;;   otherwise      -> article          (default system font)
+;;   :journal: tag  -> journal-article  (settings of the journal)
+;;   otherwise      -> article          (settings of the other notes)
 ;;
-;; Shared preamble for both classes:
+;; All of them are KOMA-Script's scrartcl: LaTeX's own article knows only
+;; 10, 11 and 12 pt.  Its headings are set in the text's font and in the
+;; sizes of article (headings=big), so that a note looks as it would there.
+;;
+;; Shared preamble:
+;;   geometry     - margins
+;;   fontspec     - must come BEFORE polyglossia with lualatex
 ;;   polyglossia  - hyphenation patterns for detected language
 ;;   csquotes     - quotation marks matching detected language
-;;   setspace     - line spacing 1.2 (matches Emacs line-spacing 0.2)
+;;   setspace     - line spacing
 ;;   microtype    - better paragraph justification (lualatex-native)
 ;;   emergencystretch - last-resort stretch to avoid verbatim overflow
-;;
-;; journal-article additionally:
-;;   fontspec     - must come BEFORE polyglossia with lualatex
-;;   Playpen Sans Hebrew - handwriting-style font
 
 (defgroup my/org-export nil
   "PDF export of notes through LaTeX (716-org-export.el)."
@@ -117,7 +116,8 @@
 
 (defcustom my/latex-journal-font
   "\\setmainfont{PlaypenSansHebrew}[Extension=.ttf, UprightFont=*-Regular, BoldFont=*-Bold, ItalicFont=*-Regular, BoldItalicFont=*-Bold]"
-  "LaTeX command setting the body font of journal notes in PDF.
+  "LaTeX command setting the \"Journal font\" of a PDF.
+The font of journal notes unless their PDF settings name another.
 Inserted after \\usepackage{fontspec}.
 
 Names FILES rather than the family.  `\\setmainfont{Playpen Sans
@@ -139,22 +139,99 @@ the options."
            (my/--register-latex-classes)))
   :group 'my/org-export)
 
-(defun my/latex-preamble (language journal-p)
-  "Build the LaTeX document preamble string.
-LANGUAGE is a polyglossia language name string (\"polish\" or \"english\").
-JOURNAL-P non-nil adds fontspec and `my/latex-journal-font' before the
-rest."
-  (concat
-   (when journal-p
-     (concat "\\usepackage{fontspec}\n" my/latex-journal-font "\n"))
-   "\\usepackage{polyglossia}\n"
-   (format "\\setmainlanguage{%s}\n" language)
-   ;; csquotes autostyle picks quote style from polyglossia language
-   "\\usepackage[autostyle]{csquotes}\n"
-   "\\usepackage{setspace}\n"
-   "\\setstretch{1.2}\n"
-   "\\usepackage{microtype}\n"
-   "\\setlength{\\emergencystretch}{3em}"))
+(defcustom my/org-export-fonts
+  '(("TeX Gyre Pagella"
+     . "\\setmainfont{texgyrepagella}[Extension=.otf, UprightFont=*-regular, BoldFont=*-bold, ItalicFont=*-italic, BoldItalicFont=*-bolditalic]")
+    ("TeX Gyre Termes"
+     . "\\setmainfont{texgyretermes}[Extension=.otf, UprightFont=*-regular, BoldFont=*-bold, ItalicFont=*-italic, BoldItalicFont=*-bolditalic]")
+    ("Libertinus Serif"
+     . "\\setmainfont{LibertinusSerif}[Extension=.otf, UprightFont=*-Regular, BoldFont=*-Bold, ItalicFont=*-Italic, BoldItalicFont=*-BoldItalic]")
+    ("EB Garamond"
+     . "\\setmainfont{EBGaramond}[Extension=.otf, UprightFont=*-Regular, BoldFont=*-Bold, ItalicFont=*-Italic, BoldItalicFont=*-BoldItalic]")
+    ("Source Sans Pro"
+     . "\\setmainfont{SourceSansPro}[Extension=.otf, UprightFont=*-Regular, BoldFont=*-Bold, ItalicFont=*-RegularIt, BoldItalicFont=*-BoldIt]"))
+  "Fonts offered for a PDF, each with the LaTeX command that sets it.
+All of them come with a full TeX Live.  The commands name files rather
+than families: a family is looked up in the font database of LuaTeX,
+which takes a minute or more to build after every change of the
+installed fonts, and may pick another installation of the same family."
+  :type '(alist :key-type (string :tag "Name") :value-type (string :tag "LaTeX command"))
+  :tag "Fonts offered for a PDF"
+  :group 'my/org-export)
+
+(defconst my/org-export-default-font "Latin Modern"
+  "Name of the font LaTeX uses when none is set.")
+
+(defconst my/org-export-journal-font "Journal font"
+  "Name of the font set by `my/latex-journal-font'.")
+
+(defconst my/org-export-default-settings
+  `(:font ,my/org-export-default-font :size 11 :spacing 1.2 :margin 2.5
+    :headings big :numbers nil :page-numbers t :toc nil)
+  "PDF settings used where nothing else is chosen.
+  :font          a name of `my/org-export-font-names', or a font family
+  :size          of the text, in points
+  :spacing       between lines, 1 for none added
+  :margin        on every side, in centimetres
+  :headings      size of the headings: big, normal or small
+  :numbers       non-nil: headings are numbered
+  :page-numbers  non-nil: a number at the bottom of each page
+  :toc           non-nil: a table of contents after the title")
+
+(defvar my/org-export-settings-function nil
+  "Function returning PDF settings that replace the defaults, or nil.
+Called with one argument, non-nil for a journal note; returns a plist
+with keys of `my/org-export-default-settings'.  Set by the module that
+lets them be chosen.")
+
+(defun my/org-export-settings (journal-p)
+  "Return the PDF settings of journal notes when JOURNAL-P, else of the others.
+A plist with every key of `my/org-export-default-settings'."
+  (let ((settings (copy-sequence my/org-export-default-settings)))
+    (when journal-p
+      (setq settings (plist-put settings :font my/org-export-journal-font)))
+    (when my/org-export-settings-function
+      (cl-loop for (key value) on (funcall my/org-export-settings-function journal-p)
+               by #'cddr
+               do (setq settings (plist-put settings key value))))
+    settings))
+
+(defun my/org-export-font-names ()
+  "Return the names of the fonts offered, the default one first."
+  (append (list my/org-export-default-font)
+          (mapcar #'car my/org-export-fonts)
+          (list my/org-export-journal-font)))
+
+(defun my/org-export--font-command (name)
+  "Return the LaTeX command setting the font NAME, or nil for the default."
+  (cond
+   ((equal name my/org-export-default-font) nil)
+   ((equal name my/org-export-journal-font) my/latex-journal-font)
+   ((cdr (assoc name my/org-export-fonts)))
+   (t (format "\\setmainfont{%s}" name))))
+
+(defun my/latex-class-header (language settings)
+  "Return the LaTeX text from the class to the last package.
+LANGUAGE is a polyglossia language name (\"polish\" or \"english\"),
+SETTINGS a plist as `my/org-export-settings' returns."
+  (let ((font (my/org-export--font-command (plist-get settings :font))))
+    (concat
+     (format "\\documentclass[fontsize=%spt,a4paper,headings=%s,numbers=noenddot]{scrartcl}\n"
+             (plist-get settings :size) (plist-get settings :headings))
+     "\\addtokomafont{disposition}{\\rmfamily}\n"
+     "\\setkomafont{title}{\\normalfont}\n"
+     (unless (plist-get settings :page-numbers)
+       "\\pagestyle{empty}\n\\renewcommand*{\\titlepagestyle}{empty}\n")
+     (format "\\usepackage[margin=%scm]{geometry}\n" (plist-get settings :margin))
+     (when font (concat "\\usepackage{fontspec}\n" font "\n"))
+     "\\usepackage{polyglossia}\n"
+     (format "\\setmainlanguage{%s}\n" language)
+     ;; csquotes autostyle picks quote style from polyglossia language
+     "\\usepackage[autostyle]{csquotes}\n"
+     "\\usepackage{setspace}\n"
+     (format "\\setstretch{%s}\n" (plist-get settings :spacing))
+     "\\usepackage{microtype}\n"
+     "\\setlength{\\emergencystretch}{3em}")))
 
 (defconst my/--latex-section-levels
   '(("\\section{%s}"       . "\\section*{%s}")
@@ -164,10 +241,10 @@ rest."
     ("\\subparagraph{%s}"  . "\\subparagraph*{%s}"))
   "Standard LaTeX section hierarchy used by all export classes.")
 
-;; Register the four classes when ox-latex loads, and again whenever
-;; `my/latex-journal-font' changes, so that a new font applies to the
-;; next export without a restart.  Language variants are chosen per file
-;; by my/--org-latex-class, which temporarily overrides
+;; The four classes are registered when ox-latex loads, for Org's own
+;; dispatcher (C-c C-e), and again before every export of this module, so
+;; that a changed setting applies to the next one.  Language variants are
+;; chosen per file by my/--org-latex-class, which temporarily overrides
 ;; org-latex-default-class during export.
 (defconst my/--latex-class-specs
   '(("article"            "polish"  nil)
@@ -183,8 +260,7 @@ leaves one entry per class instead of a growing list."
   (dolist (spec my/--latex-class-specs)
     (setq org-latex-classes (assoc-delete-all (car spec) org-latex-classes))
     (push `(,(car spec)
-            ,(concat "\\documentclass[11pt,a4paper]{article}\n"
-                     (my/latex-preamble (nth 1 spec) (nth 2 spec)))
+            ,(my/latex-class-header (nth 1 spec) (my/org-export-settings (nth 2 spec)))
             ,@my/--latex-section-levels)
           org-latex-classes)))
 
@@ -324,15 +400,19 @@ Strips only: / \\ : * ? \" < > | and control characters."
     (when (re-search-forward "^#\\+filetags:[ \t]*\\(.+\\)" nil t)
       (member tag (split-string (match-string 1) ":" t " \t")))))
 
+(defun my/org-export-journal-p (org-file)
+  "Non-nil when ORG-FILE is a journal note, by its #+filetags:."
+  (and (my/--org-has-tag-p org-file "journal") t))
+
 (defun my/--org-latex-class (org-file)
   "Return the LaTeX class name to use when exporting ORG-FILE.
 
 Decision matrix:
-  journal + en tag -> journal-article-en  (Playpen Sans + English)
-  journal, no en   -> journal-article     (Playpen Sans + Polish)
-  no journal + en  -> article-en          (default font + English)
-  no journal, no en -> article            (default font + Polish)"
-  (let ((journal-p (my/--org-has-tag-p org-file "journal"))
+  journal + en tag -> journal-article-en  (journal settings + English)
+  journal, no en   -> journal-article     (journal settings + Polish)
+  no journal + en  -> article-en          (settings of notes + English)
+  no journal, no en -> article            (settings of notes + Polish)"
+  (let ((journal-p (my/org-export-journal-p org-file))
         (english-p (my/--org-has-tag-p org-file "en")))
     (cond
      ((and journal-p english-p) "journal-article-en")
@@ -356,16 +436,73 @@ Decision matrix:
 ;; INTERNAL: export one .org file to PDF
 ;; ============================================================
 
+(defconst my/org-export--log-buffer "*org-pdf-build-log*"
+  "Buffer with the output of every build of a PDF.")
+
+(defun my/org-export--font-missing-p (start)
+  "Non-nil when the build log after START says that the font is not there."
+  (with-current-buffer my/org-export--log-buffer
+    (save-excursion
+      (goto-char start)
+      ;; fontspec breaks its message into lines, each with its name first.
+      (re-search-forward (concat "font \"[^\"]+\"" (mapconcat #'identity
+                                                             '("" "cannot" "be" "found")
+                                                             "[ \n]+\\(?:(fontspec)[ \n]+\\)?"))
+                         nil t))))
+
+(defun my/org-export-build-pdf (org-file pdf-dest)
+  "Export ORG-FILE to the file PDF-DEST, replacing it; return PDF-DEST.
+Return nil when the build failed, after a message that says why when it
+is known.
+
+Class and language follow `#+filetags:' (`my/--org-latex-class'), the
+look `my/org-export-settings'; `#+options:' in the note win over it.  All
+build files go to a temporary folder and are deleted."
+  (let* ((settings  (my/org-export-settings (my/org-export-journal-p org-file)))
+         (name      (file-name-base pdf-dest))
+         (build-dir (make-temp-file "org-latex-" t))
+         (tex-file  (expand-file-name (concat name ".tex") build-dir))
+         (pdf-src   (expand-file-name (concat name ".pdf") build-dir))
+         (log       (get-buffer-create my/org-export--log-buffer))
+         (log-start (with-current-buffer log (point-max)))
+         ;; LaTeX breaks its lines at 79 characters, in the middle of words.
+         (process-environment (cons "max_print_line=1000" process-environment)))
+    (my/--register-latex-classes)
+    (unwind-protect
+        (progn
+          (with-current-buffer (find-file-noselect org-file)
+            (let ((org-latex-default-class (my/--org-latex-class org-file))
+                  (org-export-with-toc (plist-get settings :toc))
+                  (org-export-with-section-numbers (plist-get settings :numbers)))
+              (org-export-to-file 'latex tex-file)))
+          (let ((exit-code
+                 (call-process "latexmk" nil log nil
+                               "-lualatex"
+                               "-interaction=nonstopmode"
+                               (concat "-output-directory=" build-dir)
+                               "-f"
+                               tex-file)))
+            (if (and (zerop exit-code) (file-exists-p pdf-src))
+                (progn
+                  (rename-file pdf-src pdf-dest t)
+                  pdf-dest)
+              (message "Build failed for %s: %s - see %s"
+                       (file-name-nondirectory org-file)
+                       (if (my/org-export--font-missing-p log-start)
+                           (format "the font \"%s\" is not installed"
+                                   (plist-get settings :font))
+                         (format "exit %s" exit-code))
+                       my/org-export--log-buffer)
+              nil)))
+      (when (file-exists-p build-dir)
+        (delete-directory build-dir t)))))
+
 (defun my/--export-file-to-pdf (org-file)
   "Export ORG-FILE to PDF in the appropriate ~/notes/pdf/<silo>/ subfolder.
-
-Class and language are chosen automatically from #+filetags::
-  :journal: -> Playpen Sans Hebrew font
-  :en:       -> English hyphenation and quotation marks
-  (both can be combined; absence of :en: defaults to Polish)
+Built by `my/org-export-build-pdf'.
 
 Filename from #+title:; fallback to Denote base name.
-Prompts on overwrite.  All build files go to /tmp and are deleted.
+Prompts on overwrite.
 Returns destination path on success, nil on failure or cancel."
   (let* ((raw-title   (my/org-buffer-title org-file))
          (pdf-name    (if raw-title
@@ -374,44 +511,10 @@ Returns destination path on success, nil on failure or cancel."
          (dest-dir    (my/--pdf-dest-dir org-file))
          (pdf-dest    (expand-file-name (concat pdf-name ".pdf") dest-dir))
          (pdf-dest    (my/org-export-resolve-destination pdf-dest)))
-    ;; Cancelled: a message and nil.  Until 2026-10-22 this was a
-    ;; `cl-return-from' in a plain `defun', which has no block to return
-    ;; from: cancelling stopped with "No catch for tag" instead (a batch
-    ;; export listed the file with that error).  Only the compiler of
-    ;; Emacs 31 says so (weekly check, tests/weekly/compile.el).
-    (if (not pdf-dest)
-        (progn
-          (message "Export cancelled: %s" (file-name-nondirectory org-file))
-          nil)
-      (let* ((latex-class (my/--org-latex-class org-file))
-             (build-dir   (make-temp-file "org-latex-" t))
-             (tex-file    (expand-file-name (concat pdf-name ".tex") build-dir))
-             (pdf-src     (expand-file-name (concat pdf-name ".pdf") build-dir))
-             (result      nil))
-	(unwind-protect
-            (progn
-              (with-current-buffer (find-file-noselect org-file)
-		(let ((org-latex-default-class latex-class))
-                  (org-export-to-file 'latex tex-file)))
-              (let ((exit-code
-                     (call-process
-                      "latexmk" nil
-                      (get-buffer-create "*org-pdf-build-log*")
-                      nil
-                      "-lualatex"
-                      "-interaction=nonstopmode"
-                      (concat "-output-directory=" build-dir)
-                      "-f"
-                      tex-file)))
-		(if (and (zerop exit-code) (file-exists-p pdf-src))
-                    (progn
-                      (rename-file pdf-src pdf-dest t)
-                      (setq result pdf-dest))
-                  (message "Build failed for %s (exit %s) - see *org-pdf-build-log*"
-                           (file-name-nondirectory org-file) exit-code))))
-          (when (file-exists-p build-dir)
-            (delete-directory build-dir t)))
-	result))))
+    (if pdf-dest
+        (my/org-export-build-pdf org-file pdf-dest)
+      (message "Export cancelled: %s" (file-name-nondirectory org-file))
+      nil)))
 
 ;; ============================================================
 ;; SINGLE FILE EXPORT  (C-c p)
@@ -420,7 +523,7 @@ Returns destination path on success, nil on failure or cancel."
 (defun my/org-export-to-pdf ()
   "Export current Org buffer to PDF -> ~/notes/pdf/<silo>/.
 Language detected from #+filetags:: :en: -> English, default -> Polish.
-Journal files use Playpen Sans Hebrew; others use default font.
+The look comes from `my/org-export-settings'.
 Filename from #+title:. Prompts if PDF already exists."
   (interactive)
   (unless (buffer-file-name)

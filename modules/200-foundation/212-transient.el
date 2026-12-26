@@ -134,7 +134,8 @@
 (transient-define-prefix my/notes-export-menu ()
   "Export notes: PDF, office documents, sites."
   ;; Filled by the modules, each inserting before "q", in load order:
-  ;; 716-org-export.el (p P Q), 729-writing-export.el (O W ?),
+  ;; 716-org-export.el (p P Q), 717-pdf-settings.el (s),
+  ;; 729-writing-export.el (O W ?),
   ;; 746-blog.el (b), 747-repo-docs.el (r).
   [["Export"
     ("q" "Quit" transient-quit-one)]])
