@@ -857,5 +857,15 @@ chosen joins it; n keeps the new name."
       (should (= (length (directory-files my-notes-pks nil "\\.org\\'")) 1))
       (should (string-search "First idea." (my/capture-test--read existing))))))
 
+(ert-deftest my/capture-test-append-above-closing-headings ()
+  "A fragment added to a note goes above the headings that stay last."
+  (my/capture-test--with-notes
+    (let ((note (my/capture-test--write
+                 (expand-file-name "20261127T100009--one-idea.org" my-notes-pks)
+                 "#+title: One idea\n\nEarlier.\n\n* Obserwacje\n- x\n")))
+      (my/--append-to-note note '((nil . "Added.")))
+      (should (equal (my/capture-test--read note)
+                     "#+title: One idea\n\nEarlier.\n\nAdded.\n\n* Obserwacje\n- x\n")))))
+
 (provide 'test-capture)
 ;;; test-capture.el ends here

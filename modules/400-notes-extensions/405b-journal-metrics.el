@@ -90,6 +90,7 @@
 (require 'subr-x)
 
 (declare-function my/denote-journal-create-backdated "205-notes" (date encoded-time))
+(declare-function my/note-entry-position "205-notes" ())
 
 ;; ============================================================
 ;; FIELDS
@@ -504,8 +505,8 @@ parsed dates instead of matching a slug -- see the note on
   "Ask for a date and record that day's metrics, creating the file if needed.
 A day rated with no prose is still a valid observation: refusing to
 create the file would leave a hole in the series with no record of why
-it is there.  The cursor is left at the end of the buffer afterwards,
-which is the cheapest available prompt to write the day up."
+it is there.  The cursor is left after the last entry afterwards, which
+is the cheapest available prompt to write the day up."
   (interactive)
   (let* ((date-input (org-read-date nil nil nil "Data: "))
          (encoded    (apply #'encode-time (org-parse-time-string date-input)))
@@ -517,7 +518,12 @@ which is the cheapest available prompt to write the day up."
         (user-error "Przerwano")))
     (find-file file)
     (my/journal-set-metrics)
-    (goto-char (point-max))))
+    (goto-char (if (fboundp 'my/note-entry-position)
+                   (my/note-entry-position)
+                 (point-max)))
+    ;; Above a heading that stays last: the end of the text before it.
+    (unless (eobp)
+      (skip-chars-backward " \t\n"))))
 
 ;; ============================================================
 ;; BATCH FORMAT MIGRATION

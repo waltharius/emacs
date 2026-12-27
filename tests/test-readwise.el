@@ -802,6 +802,20 @@ and it stays on the review list."
                              (plist-get (car (my/readwise--collect)) :pending))
                      '("11"))))))
 
+(ert-deftest my/rw-test-append-above-closing-headings ()
+  "A quote added to a note goes above the headings that stay last."
+  (my/rw-test--with-tree
+    (let* ((note (my/rw-test--pks-note pks "20261001T100000--cioran.org"
+                                       "#+title: C\n\nMyśl.\n\n* Obserwacje\n- x\n"))
+           (file (my/rw-test--book-file-with (my/rw-test--highlight 11 "Cytat.")))
+           (book (my/readwise--file-book-meta file))
+           (record (car (my/readwise--parse-records file))))
+      (cl-letf (((symbol-function 'read-file-name) (lambda (&rest _) note)))
+        (my/rw-test--answering "unused"
+          (my/readwise--promote record book 'append)))
+      (should (string-match-p "Myśl\\.\n\\(.*\n\\)+Cytat\\.\n#\\+end_quote\n\n\\* Obserwacje\n- x\n\\'"
+                              (my/rw-test--read note))))))
+
 (ert-deftest my/rw-test-promoted-quote-cannot-break-note ()
   "A quote whose first line looks like a heading or ends the block: the
 note made from it, and the note it is added to, keep one quote block

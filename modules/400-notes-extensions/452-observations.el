@@ -26,7 +26,8 @@
 ;; `my/observation-add' (C-c n c o) asks which subject, or makes a new
 ;; note, and opens a capture for a dated heading.  `my/observation-add-dated'
 ;; (C-c n c D) asks for the day first.  `my/observation-conclude' (C-c n c O)
-;; goes to the conclusions.
+;; goes to the conclusions.  `my/observation-link' (C-c n c l, C-c n i o)
+;; links the note, or the heading at point, in another note.
 ;;
 ;; The note is kept in the order of the dates in its headings, the
 ;; conclusions last: once an observation is saved, what is out of order is
@@ -63,16 +64,22 @@
 (declare-function denote-filetype-heuristics "denote" (file))
 (declare-function denote-retrieve-filename-identifier "denote" (file))
 (declare-function denote-link-ol-get-id "denote" ())
+(declare-function denote-file-prompt "denote"
+                  (&optional files-matching-regexp prompt-text no-require-match
+                             has-identifier))
 (declare-function org-capture-get "org-capture" (prop &optional local))
 (declare-function my/similar-names-ask "206-similar-names" (name candidates &optional what))
 (declare-function my/journal-file-for-date "205-notes" (date &optional files))
-(declare-function my/denote-journal "205-notes" ())
+(declare-function my/journal-file-date "205-notes" (file))
+(declare-function my/denote-journal-new-today "205-notes" ())
 (declare-function my/note-add-front-matter-extras "205-notes" ())
+(declare-function my/denote-hub-files "333-denote-hubs" ())
 
 ;; Bound with `let' below; without this the binding would be lexical
 ;; when Denote is not loaded yet, and Denote would not see it.
 (defvar denote-directory)
 (defvar denote-known-keywords)
+(defvar denote-file-prompt-extra-metadata)
 ;; Set by `org-read-date' when an hour was typed; bound here to see it.
 (defvar org-time-was-given)
 (defvar org-read-date-prefer-future)
@@ -112,10 +119,13 @@ the notes that exist: a note without it gets a new one."
   :tag "Heading of the conclusions"
   :group 'my/observations)
 
-(defcustom my/observations-journal-label "Obserwacja"
-  "Word before the link to an observation in the journal."
+(defcustom my/observations-list-heading "Obserwacje"
+  "Heading under which other notes list their links to observations.
+New entries of the journal go above it (`my/note-closing-headings').
+After a change the old heading stays where it is in the notes that have
+it, and the next link makes a new one."
   :type 'string
-  :tag "Label of the link in the journal"
+  :tag "Heading of the links in other notes"
   :group 'my/observations)
 
 (defconst my/observations-new-label "[Nowa obserwacja]"
@@ -220,17 +230,20 @@ behind.  A note of nearly the same title is offered first."
 ;; PLACES IN A NOTE
 ;; ============================================================
 
-(defun my/observations--conclusions-position ()
-  "Return the position of the conclusions' heading in the buffer, or nil.
-The last top-level heading of that name."
+(defun my/observations--heading-position (name)
+  "Return the position of the top-level heading NAME in the buffer, or nil.
+The last one of that name."
   (save-excursion
     (goto-char (point-max))
     (let ((case-fold-search nil))
       (and (re-search-backward
-            (format "^\\* +%s[ \t]*\\(:[^ \t\n]+:\\)?[ \t]*$"
-                    (regexp-quote my/observations-conclusions-heading))
+            (format "^\\* +%s[ \t]*\\(:[^ \t\n]+:\\)?[ \t]*$" (regexp-quote name))
             nil t)
            (point)))))
+
+(defun my/observations--conclusions-position ()
+  "Return the position of the conclusions' heading in the buffer, or nil."
+  (my/observations--heading-position my/observations-conclusions-heading))
 
 (defconst my/observations--dated-regexp
   (concat "\\* +\\([0-9]\\{4\\}-[0-9]\\{2\\}-[0-9]\\{2\\}\\)"
@@ -247,7 +260,7 @@ Set by `my/observations--capture' just before Org asks for the place.")
   "Note of the observation being finished, or nil when it is given up.")
 
 (defvar my/observations--journal-link nil
-  "Link waiting to be written to the journal: (DATE HOUR LINK), or nil.")
+  "Link waiting to be written to the journal: (DATE . LINK), or nil.")
 
 (defun my/observations--capture-target ()
   "Move to where the next dated heading goes, for `org-capture'.
@@ -313,6 +326,180 @@ that one sorts the note."
          (save-buffer))))))
 
 ;; ============================================================
+;; LINKS IN OTHER NOTES
+;; ============================================================
+;; They stand in one list, under `my/observations-list-heading'.  This
+;; code only adds to that list: a link written in a sentence, or anywhere
+;; else, is never moved or removed.
+
+(defun my/observations--link (file id heading)
+  "Return a link to the observation note FILE, or to its heading ID.
+The text is the title of the note, followed by HEADING when that is not
+nil, in the form of Denote's own links to headings."
+  (let ((title (my/observations--title file)))
+    (org-link-make-string
+     (concat "denote:" (denote-retrieve-filename-identifier file)
+             (and id (concat "::#" id)))
+     (if heading (concat title "::" heading) title))))
+
+(defun my/observations--list-bounds ()
+  "Return (START . END) of the text under the list heading, or nil."
+  (when-let* ((position (my/observations--heading-position
+                         my/observations-list-heading)))
+    (save-excursion
+      (goto-char position)
+      (forward-line)
+      (cons (point)
+            (if (re-search-forward "^\\*+ " nil t)
+                (line-beginning-position)
+              (point-max))))))
+
+(defun my/observations--add-link (file link)
+  "Add LINK at the end of the list in the note FILE; save the note.
+The heading is made at the end of a note without it."
+  (let ((open (find-buffer-visiting file)))
+    (with-current-buffer (or open (find-file-noselect file))
+      (org-with-wide-buffer
+       (let ((bounds (my/observations--list-bounds)))
+         (goto-char (if bounds (cdr bounds) (point-max)))
+         (skip-chars-backward " \t\n")
+         (unless bounds
+           (delete-region (point) (point-max))
+           (insert "\n\n* " my/observations-list-heading))
+         (insert "\n- " link)
+         (when (eobp) (insert "\n"))))
+      (save-buffer)
+      (unless open (kill-buffer)))))
+
+(defun my/observations--already (file note id)
+  "Return how the note NOTE links the observation note FILE already, or nil.
+What is about to be linked is the heading ID, or the whole of FILE when
+ID is nil or not made yet (`new').  The value is `listed' when the same
+link is in the list, `text' when it is elsewhere in the note, `whole'
+when only the whole of FILE is linked, and the number of links to its
+headings when it is the whole that is to be linked."
+  (let* ((identifier (regexp-quote (denote-retrieve-filename-identifier file)))
+         (whole (format "\\[\\[denote:%s\\]" identifier))
+         (same (cond ((null id) whole)
+                     ((stringp id) (format "\\[\\[denote:%s::#%s\\]" identifier
+                                           (regexp-quote id)))))
+         (open (find-buffer-visiting note)))
+    (with-temp-buffer
+      (if open
+          (insert (with-current-buffer open
+                    (org-with-wide-buffer
+                     (buffer-substring-no-properties (point-min) (point-max)))))
+        (insert-file-contents note))
+      (let ((bounds (my/observations--list-bounds))
+            (found (lambda (regexp &optional start end)
+                     (goto-char (or start (point-min)))
+                     (re-search-forward regexp end t))))
+        (cond
+         ((and same bounds (funcall found same (car bounds) (cdr bounds))) 'listed)
+         ((and same (funcall found same)) 'text)
+         (id (and (funcall found whole) 'whole))
+         (t (let ((headings (how-many (format "\\[\\[denote:%s::" identifier)
+                                      (point-min) (point-max))))
+              (and (> headings 0) headings))))))))
+
+(defun my/observations--heading-at-point ()
+  "Return (POSITION HEADING DATE NAMED) of the heading at point, or nil.
+Nil above the first heading.  DATE is the day of the observation the
+heading belongs to, or nil outside one; NAMED is non-nil when the
+heading is that dated one itself."
+  (save-excursion
+    (unless (org-before-first-heading-p)
+      (org-back-to-heading t)
+      (let ((position (point))
+            (heading (org-link-display-format (org-get-heading t t t t))))
+        (while (org-up-heading-safe))
+        (let ((date (and (looking-at my/observations--dated-regexp)
+                         (match-string-no-properties 1))))
+          (list position heading date (and date (= (point) position))))))))
+
+(defun my/observations--read-target (prompt first)
+  "Ask with PROMPT for the Org note a link goes to; return its file.
+The note FIRST, when not nil, stands before all others."
+  (let* ((sort (alist-get 'display-sort-function denote-file-prompt-extra-metadata))
+         (denote-file-prompt-extra-metadata
+          (cons (cons 'display-sort-function
+                      (lambda (files)
+                        ;; Candidates are relative to the notes folder.
+                        (let* ((sorted (if sort (funcall sort files) files))
+                               (top (and first
+                                         (seq-find (lambda (file)
+                                                     (string-suffix-p file first))
+                                                   sorted))))
+                          (if top (cons top (remove top sorted)) sorted))))
+                (assq-delete-all 'display-sort-function
+                                 (copy-alist denote-file-prompt-extra-metadata)))))
+    (denote-file-prompt "\\.org\\'" prompt nil :has-identifier)))
+
+;;;###autoload
+(defun my/observation-link ()
+  "Link the observation at point in another note, chosen by name.
+Under a heading the link goes to that heading, above the first one to the
+whole note.  The journal of that day comes first in the list.  The link
+is added to the list under `my/observations-list-heading', and the
+windows stay as they are.
+
+A link that is in the list already is not added again.  When the note
+links the same thing in its text, or links the whole observation and now
+a heading is to be linked (or the other way round), it says so and asks."
+  (interactive)
+  (unless (require 'denote nil t)
+    (user-error "Denote is not available"))
+  (let ((file (or (my/observations--current)
+                  (user-error "Not an observation note; a link to one is inserted with C-c n i l h"))))
+    (when (bound-and-true-p org-capture-mode)
+      (user-error "Finish the observation first (C-c C-c)"))
+    (pcase-let*
+        ((`(,position ,heading ,date ,dated) (my/observations--heading-at-point))
+         (title (my/observations--title file))
+         (id (and position
+                  (or (org-entry-get position "CUSTOM_ID") 'new)))
+         (note (my/observations--read-target
+                (format "Link %s in note" (if heading (concat title "::" heading) title))
+                (and date (my/journal-file-for-date date))))
+         (name (my/observations--title note))
+         (already (my/observations--already file note id)))
+      (cond
+       ;; A hub takes the list under its last heading for its own entries
+       ;; and keeps it in order: another list there would be mixed up
+       ;; with them.
+       ((and (fboundp 'my/denote-hub-files)
+             (member note (my/denote-hub-files)))
+        (user-error "%s is a hub, and C-c n i H adds this note to it" name))
+       ((eq already 'listed)
+        (message "Already under %s in %s; nothing added"
+                 my/observations-list-heading name))
+       ((and already
+             (not (y-or-n-p
+                   (pcase already
+                     ('text (format "%s links it in its text already.  Add it under %s too? "
+                                    name my/observations-list-heading))
+                     ('whole (format "%s links the whole of %s already.  Add this heading too? "
+                                     name title))
+                     (_ (format "%s links headings of %s already (%d).  Add the whole note too? "
+                                name title already))))))
+        (message "Nothing added"))
+       (t
+        ;; The identifier is saved before anything names it.
+        (when (eq id 'new)
+          (setq id (save-excursion
+                     (goto-char position)
+                     (denote-link-ol-get-id)))
+          (save-buffer))
+        (my/observations--add-link
+         note
+         (my/observations--link
+          file id
+          ;; In the journal of the same day the title says enough.
+          (unless (and dated (equal date (my/journal-file-date note)))
+            heading)))
+        (message "Linked under %s in %s" my/observations-list-heading name))))))
+
+;; ============================================================
 ;; ADDING AN OBSERVATION
 ;; ============================================================
 
@@ -357,7 +544,7 @@ note when there is one."
               ;; newer Org would otherwise file the text under it.
               :insert-here t
               :empty-lines 1
-              :my/observation ,(list :file file :date date :hour hour)))))
+              :my/observation ,(list :file file :date date)))))
       (my/org-capture-beside my/observations--capture-key))))
 
 ;;;###autoload
@@ -393,18 +580,17 @@ only the day.  The rest is as in `my/observation-add'."
 ;; observation given up, or one Org could not file, leaves no link to
 ;; nowhere in the journal.
 
-(defun my/observations--heading-day (date hour)
-  "Return (DATE . HOUR) as the heading of the finished observation has them.
-DATE and HOUR are those it was begun with, returned too when the heading
-has no date any more.  With another date in the heading, the weekday and
-the link to the journal are made to follow it."
+(defun my/observations--heading-day (date)
+  "Return the date in the heading of the finished observation.
+DATE is the one it was begun with, returned too when the heading has no
+date any more.  With another date in the heading, the weekday and the
+link to the journal are made to follow it."
   (save-excursion
     (goto-char (point-min))
     (unless (org-at-heading-p) (outline-next-heading))
     (if (not (looking-at my/observations--dated-regexp))
-        (cons date hour)
-      (let ((new (match-string-no-properties 1))
-            (new-hour (match-string-no-properties 3)))
+        date
+      (let ((new (match-string-no-properties 1)))
         (unless (equal new date)
           ;; Any other word there is not a weekday but a title.
           (when (equal (match-string-no-properties 2) (my/observations--weekday date))
@@ -414,7 +600,7 @@ the link to the journal are made to follow it."
             (when (or (null line) (looking-at-p (regexp-quote line)))
               (delete-region (point) (+ (point) (length line)))
               (insert (or (my/observations--journal-line new) "")))))
-        (cons new new-hour)))))
+        new))))
 
 (defun my/observations--read-journal (date)
   "Ask whether the journal of DATE gets a link; return non-nil for y.
@@ -427,24 +613,22 @@ Any other key means no."
                  date))
         '(?y ?Y)))
 
-(defun my/observations--ask-journal (file date hour)
-  "Ask about the journal link of the observation of DATE and HOUR in FILE."
-  ;; `my/denote-journal' makes the note of today only; for another day
-  ;; there may be no journal to offer.
+(defun my/observations--ask-journal (file date)
+  "Ask about the journal link of the observation of DATE in FILE."
+  ;; Only the note of today is made here; for another day there may be no
+  ;; journal to offer.
   (when (and (or (my/journal-file-for-date date)
                  (equal date (my/date-of)))
              (my/observations--read-journal date))
-    (let* ((target (concat "denote:" (denote-retrieve-filename-identifier file)))
-           ;; The heading gets its identifier only now, so that an
-           ;; observation without a link has no drawer.
-           (id (save-excursion
-                 (goto-char (point-min))
-                 (when (or (org-at-heading-p) (outline-next-heading))
-                   (denote-link-ol-get-id)))))
+    ;; The heading gets its identifier only now, so that an observation
+    ;; without a link has no drawer.
+    (let ((id (save-excursion
+                (goto-char (point-min))
+                (when (or (org-at-heading-p) (outline-next-heading))
+                  (denote-link-ol-get-id)))))
+      ;; The journal has the day already: the title says enough.
       (setq my/observations--journal-link
-            (list date hour
-                  (org-link-make-string (if id (concat target "::#" id) target)
-                                        (my/observations--title file)))))))
+            (cons date (my/observations--link file id nil))))))
 
 (defun my/observations--finish ()
   "Read the day of the observation being finished and ask about the journal.
@@ -456,40 +640,20 @@ for one given up."
               ((not (bound-and-true-p org-capture-is-refiling)))
               (observation (org-capture-get :my/observation))
               (file (plist-get observation :file)))
-    (pcase-let ((`(,date . ,hour)
-                 (my/observations--heading-day (plist-get observation :date)
-                                               (plist-get observation :hour))))
-      (my/observations--ask-journal file date hour)
-      (setq my/observations--saved file))))
+    (my/observations--ask-journal
+     file (my/observations--heading-day (plist-get observation :date)))
+    (setq my/observations--saved file)))
 
-(defun my/observations--write-journal-link (date hour link)
-  "Write LINK to the journal note of DATE, under its HOUR.
-Without an hour the heading is the one `my/denote-journal-date' gives to
-what is added to a day later.  The entry has the shape of those
-`my/denote-journal' makes; that command makes the note when there is
-none."
-  (let* ((entry (format "%s: %s\n" my/observations-journal-label link))
-         (journal (my/journal-file-for-date date))
-         (open (and journal (find-buffer-visiting journal))))
-    (save-window-excursion
-      (save-current-buffer
-        (if (not journal)
-            (progn (make-directory my-notes-journal t)
-                   (my/denote-journal))
-          (set-buffer (or open (find-file-noselect journal))))
-        (save-excursion
-          (save-restriction
-            (widen)
-            (goto-char (point-max))
-            (skip-chars-backward " \t\n")
-            (delete-region (point) (point-max))
-            (insert (if journal
-                        (format "\n\n* %s\n" (or hour "Uzupełnienie"))
-                      "\n")
-                    entry)))
-        (save-buffer)
-        (unless (or open (not journal))
-          (kill-buffer))))))
+(defun my/observations--link-in-journal (date link)
+  "Add LINK to the journal note of DATE, made when there is none."
+  (let ((journal (my/journal-file-for-date date)))
+    (unless journal
+      (make-directory my-notes-journal t)
+      (save-window-excursion
+        (save-current-buffer
+          (my/denote-journal-new-today)
+          (setq journal (buffer-file-name)))))
+    (my/observations--add-link journal link)))
 
 (defun my/observations--finished ()
   "Sort the note and write the link that waits, the observation being saved.
@@ -504,12 +668,12 @@ does not stop the other."
         'observations
         (format "The observation is saved, but %s could not be put in order: %s"
                 (abbreviate-file-name file) (error-message-string err))))))
-  (pcase-let ((`(,date ,hour ,link) my/observations--journal-link))
+  (pcase-let ((`(,date . ,link) my/observations--journal-link))
     (when link
       (setq my/observations--journal-link nil)
       (condition-case err
           (progn
-            (my/observations--write-journal-link date hour link)
+            (my/observations--link-in-journal date link)
             (message "Observation saved and linked in the journal"))
         (error
          (display-warning
@@ -555,21 +719,34 @@ note has none."
 ;; ============================================================
 ;; ON AND OFF
 ;; ============================================================
-;; On: o, D and O in the Create menu, the question about the journal, the
-;; order by date and the keyword among Denote's own.  Off: none of them;
-;; the notes stay as they are and the commands remain for M-x.
+;; On: the Observation column in the Create menu, the link in the Insert
+;; menu, the question about the journal, the order by date, the heading of
+;; the links kept last in other notes, and the keyword among Denote's own.
+;; Off: none of them; the notes stay as they are and the commands remain
+;; for M-x.
+;;
+;; Everything about observations stands together in the Create menu.  The
+;; link is in the Insert menu as well, where the other links are; there it
+;; is grey outside an observation note.
 
 (defconst my/observations--menu-entries
-  '((append my/notes-create-menu "L" ("O" "Observation: conclusions" my/observation-conclude))
-    (append my/notes-create-menu "L" ("D" "Observation: another day" my/observation-add-dated))
-    (append my/notes-create-menu "L" ("o" "Observation" my/observation-add)))
-  "Menu entries of this module, for `my/transient-entries'.
-Each goes right after L, so the last one added stands first.")
+  '((insert my/notes-create-menu (0 1)
+            ["Observation"
+             ("o" "Add"                my/observation-add)
+             ("D" "Add, another day"   my/observation-add-dated)
+             ("O" "Conclusions"        my/observation-conclude)
+             ("l" "Link into a note"   my/observation-link
+              :inapt-if-not my/observations--current)])
+    (append my/notes-insert-menu (0 0 -1)
+            ("o" "Observation into a note" my/observation-link
+             :inapt-if-not my/observations--current)))
+  "Menu entries of this module, for `my/transient-entries'.")
 
 (define-minor-mode my/observations-mode
   "Observation notes as a module, switched on and off.
-On: o, D and O in the Create menu (C-c n c) and, when an observation is
-finished, the question about the journal and the order by date.  Off:
+On: the Observation column in the Create menu (C-c n c), o in the Insert
+menu (C-c n i) and, when an observation is finished, the question about
+the journal and the order by date.  Off:
 none of them; the commands remain for M-x.  Customize saves the position
 in this machine's settings."
   :global t
@@ -579,6 +756,7 @@ in this machine's settings."
       (progn
         (add-hook 'org-capture-prepare-finalize-hook #'my/observations--finish)
         (add-hook 'org-capture-after-finalize-hook #'my/observations--finished)
+        (add-to-list 'my/note-closing-headings my/observations-list-heading)
         (with-eval-after-load 'denote
           (add-to-list 'denote-known-keywords my/observations-keyword)))
     (remove-hook 'org-capture-prepare-finalize-hook #'my/observations--finish)

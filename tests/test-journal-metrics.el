@@ -296,6 +296,24 @@ This is the case that produced prose welded to the front matter."
     (goto-char (point-min))
     (should (re-search-forward "^#\\+wellbeing:.*\n\n\\* 09:12" nil t))))
 
+(ert-deftest my/jm-test-for-date-leaves-point-after-last-entry ()
+  "After the metrics of a day point is after its last entry, not under a
+heading that stays last; without one it is at the end."
+  (require '205-notes)
+  (dolist (case '(("* 08:00\nRano.\n\n* Obserwacje\n- x\n" . "Rano.")
+                  ("* 08:00\nRano.\n" . "Rano.\n")))
+    (let ((file (make-temp-file "mypks-jm-" nil ".org" (car case))))
+      (unwind-protect
+          (cl-letf (((symbol-function 'org-read-date) (lambda (&rest _) "2026-08-18"))
+                    ((symbol-function 'my/journal--file-for-date) (lambda (_) file))
+                    ((symbol-function 'my/journal-set-metrics) #'ignore))
+            (save-window-excursion
+              (my/journal-set-metrics-for-date)
+              (should (string-suffix-p (cdr case)
+                                       (buffer-substring (point-min) (point))))
+              (kill-buffer)))
+        (delete-file file)))))
+
 (ert-deftest my/jm-test-gap-after-set-metrics ()
   (my/jm-test--with-journal my/jm-test--schema0
     (my/jm-test--answering '(("wellbeing" . "7")

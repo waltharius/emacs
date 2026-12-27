@@ -645,6 +645,21 @@ first: on exit it still writes to the old places.
 - [ ] =M-x my/repo-docs-mode= off: the preview server stops and Export
       has no =r=; on again: =r= back.
 
+** R122. Observations listed under one heading [0/7]
+- [ ] =C-c n c o=, text, =C-c C-c=, =y=, twice in one day: the journal has one
+      heading /Obserwacje/ with two links, no heading with an hour for them.
+- [ ] =C-c n j=: the new hour stands above /Obserwacje/, one empty line
+      between; the cursor is under the hour.
+- [ ] In an observation note, the cursor under a dated heading, =C-c n c l=:
+      the journal of that day is first; another note chosen: the link names
+      the note and the heading, and the windows have not changed.
+- [ ] The same again: said that it is there already, nothing added.
+- [ ] The cursor above the first heading, =C-c n i o=, the same note: asked
+      whether to add the whole note too.
+- [ ] A link to the observation in a sentence of a note, then =C-c n c l= to
+      that note, =y=: the sentence is as it was, the list has the link.
+- [ ] =C-c n i= in an ordinary note: =o= is grey.
+
 ** R121. Observations in the order of their dates [0/5]
 - [ ] =C-c n c D=, =-2=, an observation note, some text, =C-c C-c=: the entry
       stands before the later ones, /Wnioski/ last, the day without an hour.

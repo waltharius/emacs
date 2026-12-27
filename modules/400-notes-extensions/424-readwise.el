@@ -695,8 +695,9 @@ before anything is written, and the list offers no zettel button."
         (let ((file (read-file-name "Add quote to note: " my-notes-pks nil t)))
           (setq buffer (find-file-noselect file))
           (with-current-buffer buffer
-            (goto-char (point-max))
+            (goto-char (my/note-entry-position))
             (my/readwise--insert-quote record book nil with-note)
+            (unless (eobp) (insert "\n"))
             (save-buffer)))
       (let* ((default-title (truncate-string-to-width
                              (or (plist-get record :quote) "") 60 nil nil "..."))

@@ -187,8 +187,8 @@ Function: =my/transient-skipped-report= | Variable: =my/transient-skipped= | Mod
 :CUSTOM_ID: menu-notes-create
 :END:
 
-Create notes and manage captures. Note types in the first column,
-capture commands in the second. <<p-1>>
+Create notes and manage captures. Note types in the first column, then the
+columns of the modules: observations and captures. <<p-1>>
 
 The Capture column (=i c m=) is inserted by =306-capture.el= since
 2026-10-19, as a whole column before the Quit column; without that
@@ -202,9 +202,8 @@ looks them up.  A new sense of a term: =C-u= inside the menu,
 =C-c n c C-u g= (a =C-u= typed before =C-c n= reaches the menu, not the
 entry).
 
-=o= (Observation), =D= (Observation: another day) and =O= (Observation:
-conclusions) come from =452-observations.el=, appended after =L= too
-([[#observations][o, D, O — Observations]]).
+The Observation column (=o D O l=) is inserted the same way by
+=452-observations.el= ([[#observations][o, D, O, l — Observations]]).
 
 *** n — New note
 :PROPERTIES:
@@ -253,9 +252,17 @@ Function: =my/denote-base=, =my/denote-base--create= | Module: =modules/200-foun
 :END:
 
 Opens today's journal. If it exists, appends a new timestamped heading
-(=* HH:MM=) at the bottom. If not, creates a new file in =~/notes/journal/=
+(=* HH:MM=) after the last entry. If not, creates a new file in =~/notes/journal/=
 with front matter only: =#+title:=, =#+date:=, =#+filetags:=,
 =#+identifier:=, =#+language:=, =#+schema:=.
+
+Headings named in =my/note-closing-headings= (by default =Obserwacje=, the
+links to [[#observations][observations]]) stay last: a new entry goes above them. The same holds
+for =J=, for the cursor after =W=, for an idea promoted into an existing
+note (=m=) and for a Readwise quote added to one. It holds only while such
+a heading is the last one: with another heading below it, entries go to the
+end of the note and nothing is moved. =M->= goes to the end of the file,
+below the links; =j= goes to the place for writing.
 
 No metrics and no placeholder for them — see [[#fn-my-journal-set-metrics][w — Metrics today]]. There
 have been three formats:
@@ -427,8 +434,8 @@ value is being reviewed.
 
 Creating it is the point: a day rated with no prose is still a valid
 observation, and refusing to create the file would leave a hole in the
-series with no record of why it is there. The cursor is left at the end
-of the buffer afterwards, which is the cheapest available prompt to
+series with no record of why it is there. The cursor is left after the
+last entry afterwards, which is the cheapest available prompt to
 actually write the day up.
 
 Function: =my/journal-set-metrics-for-date= | Module: =modules/400-notes-extensions/405b-journal-metrics.el=
@@ -636,7 +643,7 @@ line; off, they go and a shown entry is closed.
 
 Function: =my/glossary-lookup=, =my/glossary-random=, =my/glossary-idea=, =my/glossary-add=, =my/glossary-add-sense=, =my/glossary-close=, =my/glossary-edit= | Module: =modules/400-notes-extensions/451-glossary.el= | Tests: =tests/test-glossary.el=
 
-*** o, D, O — Observations
+*** o, D, O, l — Observations
 :PROPERTIES:
 :CUSTOM_ID: observations
 :END:
@@ -671,9 +678,10 @@ What was observed.
 2. A capture opens beside the text, under a heading with the date and
    hour. Under the heading is a link to that day's journal note when there
    is one.
-3. =C-c C-c= saves it and asks about the journal: =y= adds an entry with
-   the hour and a link to this heading at the end of the day's note, any
-   other key adds nothing. With no journal note for today, =y= makes it.
+3. =C-c C-c= saves it and asks about the journal: =y= adds a link to this
+   heading to the list under =Obserwacje=, the last heading of the day's
+   note, any other key adds nothing. With no journal note for today, =y=
+   makes it.
    =C-c C-k= gives the observation up and both notes stay as they were; an
    observation note just made for it stays too, without the entry.
 
@@ -689,11 +697,9 @@ The heading gets a =CUSTOM_ID= only when it is linked.
 The day is asked for first, as everywhere in Org: =-2= is the day before
 yesterday, =20= the 20th of this month, =12-20= a month and a day, and a day
 can be clicked in the calendar. An hour can follow: =-2 8:30=. Without one
-the heading has the day only. The rest goes as with =o=, except that:
-
-- the link in the journal is offered only when that day has a journal note;
-  =C-c n c J= makes one;
-- without an hour the entry in the journal stands under =Uzupełnienie=.
+the heading has the day only. The rest goes as with =o=, except that the
+link in the journal is offered only when that day has a journal note;
+=C-c n c J= makes one.
 
 The date can also be typed over in the heading before =C-c C-c=: the
 weekday, the link under the heading and the question about the journal
@@ -720,6 +726,48 @@ the note is asked for. A note without the heading gets it. The text is
 ordinary text of the note: save it with =C-x C-s= or leave it to the
 automatic commit.
 
+**** l — Link into a note
+:PROPERTIES:
+:CUSTOM_ID: fn-my-observation-link
+:END:
+
+=C-c n c l=, and the same command as =C-c n i o= among the other links. It
+works in an observation note and is grey in the menus elsewhere.
+
+1. The place of the cursor decides what is linked: the heading it is under
+   (a subheading and =Wnioski= too), or the whole note above the first
+   heading. The prompt names it.
+2. The note is chosen from all Org notes; the journal of the day of the
+   observation, when there is one, stands first.
+3. The link goes to the end of the list under =Obserwacje= in that note; the
+   heading is made at its end when missing. The windows stay as they are.
+
+#+begin_example
+,* Obserwacje
+- [[denote:20260101T100000::#h:1f][Sen::2026-01-03 sob 09:00]]
+- [[denote:20260101T100000][Sen]]
+#+end_example
+
+The text names the note and the heading, so that links to several days can
+be told apart. In the journal of the same day it is the title alone.
+
+| The note has already                       | What happens                          |
+|--------------------------------------------+---------------------------------------|
+| the same link under =Obserwacje=           | said so, nothing added                |
+| the same link in its text                  | asked whether to add it to the list   |
+| a link to the whole note, now a heading    | asked whether to add the heading too  |
+| links to headings, now the whole note      | asked, with their number              |
+| links to other headings, now one more      | added without a question              |
+
+The list is only added to. A link in a sentence, or anywhere outside it, is
+never moved, changed or removed, and text written under =Obserwacje= stays.
+
+A hub is refused: it takes the list under its last heading for its own
+entries. =C-c n i H= adds the observation note to it.
+
+To link from the other side, at the cursor in any note, there is
+=C-c n i l h= ([[#fn-my-denote-link-to-heading][Link to heading]]).
+
 **** Which notes are offered, and settings
 
 Every Org note with the keyword =obserwacja= in its file name. A new note
@@ -731,12 +779,12 @@ note one. Notes can be moved to any silo.
 | =my/observations-keyword=             | =obserwacja= |
 | =my/observations-directory=           | the pks silo |
 | =my/observations-conclusions-heading= | =Wnioski=    |
-| =my/observations-journal-label=       | =Obserwacja= |
+| =my/observations-list-heading=        | =Obserwacje= |
 
-The switch =my/observations-mode= (on by default) adds the three menu
-entries, the question about the journal and the order by date.
+The switch =my/observations-mode= (on by default) adds the menu entries, the
+question about the journal and the order by date.
 
-Functions: =my/observation-add=, =my/observation-add-dated=, =my/observation-conclude= | Module: =modules/400-notes-extensions/452-observations.el= | Tests: =tests/test-observations.el=
+Functions: =my/observation-add=, =my/observation-add-dated=, =my/observation-conclude=, =my/observation-link= | Module: =modules/400-notes-extensions/452-observations.el= | Tests: =tests/test-observations.el=
 
 *** i — Ideas capture
 :PROPERTIES:
@@ -1333,9 +1381,10 @@ Module: =modules/800-overview/821-dashboards.el=
 Insert links, timestamps, and other content at point. =t=, =i=, =I=,
 =lu=, =H= and =g= are appended dynamically by =420-transclusion.el=,
 =331-org-images.el=, =332-web-links.el=, =333-denote-hubs.el= and
-=405c-journal-places.el=; =H= is the one entry that writes into another
-file rather than at point, and =g= the one that writes front matter
-rather than text.
+=405c-journal-places.el=, =o= by =452-observations.el=; =H= and =o= write
+into another file rather than at point, and =g= writes front matter rather
+than text. =o= is [[#fn-my-observation-link][Link into a note]] of the Create menu, here as well because
+this is where the links are; it is grey outside an observation note.
 =w= is declared here rather than appended, because its module,
 =205-notes.el=, is mandatory and there is nothing to degrade around.
 
@@ -1346,8 +1395,8 @@ current note (=204-denote.el=), =ls= a link chosen by a content search
 (=341-notes-search.el=).
 After =l= the menu greys out every entry that does not start with it;
 =C-g= goes back to the whole menu, a second =C-g= closes it.  Until
-then the keys were =l=, =L= and =u=.  =H= stays a single key, last in
-the Link column (appended at the end of the column, the coordinate
+then the keys were =l=, =L= and =u=.  =H= stays a single key, below the
+links in the Link column (appended at the end of the column, the coordinate
 =(0 0 -1)=), so a fast =h= or =H= never lands on a link.
 =lu= sits after =lL= since 2026-10-19 (after =L= then): it was
 anchored on =I= of the images module and vanished without it.

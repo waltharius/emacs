@@ -276,9 +276,63 @@ without asking."
 ;; JOURNAL: Daily note
 ;; ============================================================
 
+(defcustom my/note-closing-headings '("Obserwacje")
+  "Top-level headings that stay at the end of a note.
+A new entry (`my/denote-journal', `my/denote-journal-date') and an idea
+added to a note go above them.  Only where they are the last headings of
+the note: with another heading below them, the end of the note is used.
+A module that keeps such a heading adds its name here."
+  :type '(repeat string)
+  :group 'my/notes)
+
+(defun my/note-entry-position ()
+  "Return where the next entry of the note in this buffer goes.
+The start of the first of `my/note-closing-headings' that end the note,
+or the end of the buffer."
+  (save-excursion
+    (goto-char (point-max))
+    (let ((case-fold-search nil)
+          (position (point))
+          (closing (concat "\\* +" (regexp-opt my/note-closing-headings)
+                           "[ \t]*\\(:[^ \t\n]+:\\)?[ \t]*$")))
+      ;; By regexp, for a note that is not Org too.
+      (while (and (re-search-backward "^\\* " nil t)
+                  (looking-at-p closing))
+        (setq position (point)))
+      position)))
+
+(defun my/note-goto-new-entry ()
+  "Move to where the next entry goes, one empty line after the text.
+Above the headings that stay last (`my/note-entry-position') an empty
+line is left below point too."
+  (let ((position (copy-marker (my/note-entry-position) t)))
+    (goto-char position)
+    (skip-chars-backward " \t\n")
+    (delete-region (point) position)
+    (insert "\n\n")
+    (unless (eobp)
+      (save-excursion (insert "\n\n")))
+    (set-marker position nil)))
+
+(defun my/denote-journal-new-today ()
+  "Visit a new journal note of today, with its front matter only, unsaved.
+For a day that has no note yet: the caller checks that, adds what the
+note is made for and saves it."
+  (let* ((today (my/date-of))
+         (id (format-time-string "%Y%m%dT%H%M%S"))
+         (filename (format "%s--%s__journal.org" id (my/journal-slug today))))
+    (find-file (expand-file-name filename my-notes-journal))
+    (insert (format "#+title:      %s\n" (my/journal-title today)))
+    (insert (format "#+date:       [%s]\n" (format-time-string "%Y-%m-%d %a %H:%M")))
+    (insert "#+filetags:   :journal:\n")
+    (insert (format "#+identifier: %s\n" id))
+    (insert "#+language:   pl\n")
+    (insert (format "#+schema:     %d\n\n" my-journal-schema-version))))
+
 (defun my/denote-journal ()
   "Create or open today's journal note.
-If the journal exists, append a new timestamped entry.
+If the journal exists, add a new timestamped entry after the last one,
+above the headings that stay last (`my/note-closing-headings').
 Journal files go to ~/notes/journal/
 
 Metrics are not written here.  They are front-matter keywords added
@@ -298,43 +352,17 @@ sync."
         ;; Journal exists - add new entry
         (progn
           (find-file existing-journal)
-          (goto-char (point-max))
-
-          ;; Smart spacing: always one blank line
-          (save-excursion
-            (goto-char (point-max))
-            (skip-chars-backward " \t\n")
-            (delete-region (point) (point-max)))
-
-          (goto-char (point-max))
-          (insert "\n\n")
+          (my/note-goto-new-entry)
           (insert (format "* %s\n" time-now))
           ;; Optional module: without it, just the plain confirmation.
           (unless (and (fboundp 'my/journal-metrics-reminder)
                        (my/journal-metrics-reminder))
             (message "Added entry to journal")))
 
-      ;; Create new journal
-      (let* ((id (format-time-string "%Y%m%dT%H%M%S"))
-             (slug (my/journal-slug today))
-             (filename (format "%s--%s__journal.org" id slug))
-             (filepath (expand-file-name filename my-notes-journal)))
-
-        (find-file filepath)
-
-        ;; Front matter
-        (insert (format "#+title:      %s\n" (my/journal-title today)))
-        (insert (format "#+date:       [%s]\n" (format-time-string "%Y-%m-%d %a %H:%M")))
-        (insert "#+filetags:   :journal:\n")
-        (insert (format "#+identifier: %s\n" id))
-        (insert "#+language:   pl\n")
-        (insert (format "#+schema:     %d\n\n" my-journal-schema-version))
-
-        ;; First entry
-        (insert (format "* %s\n" time-now))
-
-        (save-buffer)
-        (message "Created new journal")))))
+      (my/denote-journal-new-today)
+      (insert (format "* %s\n" time-now))
+      (save-buffer)
+      (message "Created new journal"))))
 
 ;; ============================================================
 ;; JOURNAL: Specific date (for migration/backdating)
@@ -480,8 +508,9 @@ overwriting an existing file -- is checked for explicitly."
 
 Behaviour:
 - If a journal for the chosen date already exists: open it, append a
-  \='* Uzupełnienie\=' heading with ADDED_AT and EVENT_DATE at the bottom,
-  and place the cursor there - ready to write.
+  \='* Uzupełnienie\=' heading with ADDED_AT and EVENT_DATE after the last
+  entry (above `my/note-closing-headings\='), and place the cursor there
+  - ready to write.
 - If no journal exists for that date: create one via
   `my/denote-journal-create-backdated\=' and open it."
   (interactive)
@@ -500,15 +529,8 @@ Behaviour:
         ;; --------------------------------------------------------
         (progn
           (find-file existing-journal)
-
-          ;; Clean trailing whitespace/newlines
-          (save-excursion
-            (goto-char (point-max))
-            (skip-chars-backward " \t\n")
-            (delete-region (point) (point-max)))
-
-          (goto-char (point-max))
-          (insert "\n\n* Uzupełnienie\n")
+          (my/note-goto-new-entry)
+          (insert "* Uzupełnienie\n")
           (insert ":PROPERTIES:\n")
           (insert (format ":ADDED_AT:   [%s]\n" added-at-stamp))
           (insert (format ":EVENT_DATE: [%s]\n" date-formatted))

@@ -216,7 +216,7 @@ titles that repeat are told apart; other notes are not offered."
 ;; ============================================================
 
 (ert-deftest my/ob-test-linked-in-journal ()
-  "On y the journal of the day gets an entry with a link to the heading,
+  "On y the journal of the day gets a list with a link to the heading,
 which gets the identifier the link names; text typed there and not saved
 is kept."
   (my/ob-test--with-notes
@@ -231,7 +231,7 @@ is kept."
         (should (string-match "^:CUSTOM_ID: +\\(\\S-+\\)$" text))
         (let ((id (match-string 1 text)))
           (should (string-suffix-p
-                   (format "Rano.\nNiezapisane.\n\n* 14:30\nObserwacja: [[denote:20260101T100000::#%s][Sen]]\n" id)
+                   (format "Rano.\nNiezapisane.\n\n* Obserwacje\n- [[denote:20260101T100000::#%s][Sen]]\n" id)
                    (my/ob-test--read day)))))
       (should-not my/observations--journal-link))))
 
@@ -246,7 +246,7 @@ and the window stays where it was."
     (let ((days (directory-files journal t "\\.org\\'")))
       (should (= 1 (length days)))
       (should (string-match-p
-               "\n\\* 14:30\nObserwacja: \\[\\[denote:20260101T100000::#[^]]+\\]\\[Sen\\]\\]\n\\'"
+               "schema: +[0-9]+\n\n\\* Obserwacje\n- \\[\\[denote:20260101T100000::#[^]]+\\]\\[Sen\\]\\]\n\\'"
                (my/ob-test--read (car days)))))
     (should (equal "*scratch*" (buffer-name (window-buffer))))))
 
@@ -266,7 +266,7 @@ nothing is asked."
         (my/observation-add)
         (let ((my/ob-test--now (time-add my/ob-test--now 36000)))
           (org-capture-finalize))
-        (should (string-search "* 14:30\nObserwacja:" (my/ob-test--read day)))
+        (should (string-search "* Obserwacje\n- [[" (my/ob-test--read day)))
         (should (= 1 (length (directory-files journal t "\\.org\\'"))))))))
 
 (ert-deftest my/ob-test-journal-failure-is-shown ()
@@ -275,7 +275,7 @@ warning holds the link."
   (my/ob-test--with-notes
     (my/ob-test--journal journal)
     (let ((file (my/ob-test--note pks "20260101T100000" "Sen")) warned)
-      (cl-letf (((symbol-function 'my/observations--write-journal-link)
+      (cl-letf (((symbol-function 'my/observations--link-in-journal)
                  (lambda (&rest _) (error "Disk full")))
                 ((symbol-function 'display-warning)
                  (lambda (_type text &rest _) (setq warned text))))
@@ -435,8 +435,8 @@ and the weekday, the link to the journal and the journal follow."
                                text))
         (should (string-search "[[denote:20260102T080000][2026-01-02]]\n" text))
         (should-not (string-search "20260105T080000" text)))
-      (should (string-search "* 14:30\nObserwacja: [[" (my/ob-test--read then)))
-      (should-not (string-search "Obserwacja" (my/ob-test--read today)))
+      (should (string-search "* Obserwacje\n- [[" (my/ob-test--read then)))
+      (should-not (string-search "Obserwacje" (my/ob-test--read today)))
       ;; A day without a journal: the link goes away, nothing is asked.
       (setq my/ob-test--asked nil)
       (my/ob-test--answering "Sen" nil ?y
@@ -450,9 +450,8 @@ and the weekday, the link to the journal and the journal follow."
       (should (string-search "* 2025-12-20 Wyjazd 14:30\n\nDawno." (my/ob-test--read file))))))
 
 (ert-deftest my/ob-test-earlier-day-in-its-journal ()
-  "The journal of the earlier day gets the link, under the hour, or under
-the heading of a later addition without one; a day with no journal note
-is not asked about."
+  "The journal of the earlier day gets the links, one below the other in
+one list; a day with no journal note is not asked about."
   (my/ob-test--with-notes
     (let ((day (my/ob-test--journal journal))
           (file (my/ob-test--note pks "20260101T100000" "Sen"))
@@ -462,8 +461,9 @@ is not asked about."
         (my/ob-test--observe-on "-3" "Bez."))
       (should (= 2 (length my/ob-test--asked)))
       (should (string-match-p
-               (concat "Rano\\.\n\n\\* 08:30\nObserwacja: \\[\\[denote:20260101T100000::#[^\n]+\n\n"
-                       "\\* Uzupełnienie\nObserwacja: \\[\\[denote:20260101T100000::#[^\n]+\n\\'")
+               (concat "Rano\\.\n\n\\* Obserwacje\n"
+                       "- \\[\\[denote:20260101T100000::#[^]]+\\]\\[Sen\\]\\]\n"
+                       "- \\[\\[denote:20260101T100000::#[^]]+\\]\\[Sen\\]\\]\n\\'")
                (my/ob-test--read day)))
       (should (string-match-p "^\\[\\[denote:20260105T080000\\]" (my/ob-test--read file)))
       (setq my/ob-test--asked nil)
@@ -515,7 +515,188 @@ its link all the same."
                  (lambda (_type text &rest _) (setq warned text))))
         (my/ob-test--answering "Sen" nil ?y (my/ob-test--observe "Źle.")))
       (should (string-search "No order" warned))
-      (should (string-search "Obserwacja: [[" (my/ob-test--read day))))))
+      (should (string-search "* Obserwacje\n- [[" (my/ob-test--read day))))))
+
+;; ============================================================
+;; LINKING IN ANOTHER NOTE
+;; ============================================================
+
+(defmacro my/ob-test--linking (note answer &rest body)
+  "Run BODY; NOTE is chosen at the prompt, questions get ANSWER.
+The prompts of both are kept in `my/ob-test--asked'."
+  (declare (indent 2))
+  `(cl-letf (((symbol-function 'denote-file-prompt)
+              (lambda (_regexp prompt &rest _) (push prompt my/ob-test--asked) ,note))
+             ((symbol-function 'y-or-n-p)
+              (lambda (prompt) (push prompt my/ob-test--asked) ,answer)))
+     ,@body))
+
+(defun my/ob-test--link-from (file place)
+  "Run `my/observation-link' in FILE, at the text PLACE."
+  (with-current-buffer (find-file-noselect file)
+    (goto-char (point-min))
+    (let ((case-fold-search nil))
+      (search-forward place))
+    (my/observation-link)))
+
+(ert-deftest my/ob-test-link-what-is-at-point ()
+  "The heading at point is linked, a subheading and the conclusions too,
+above the first heading the whole note; the text names the heading, and
+the note chosen gets one list at its end."
+  (my/ob-test--with-notes
+    (let ((file (my/ob-test--note pks "20260101T100000" "Sen" my/ob-test--three))
+          (note (my/ob-test--write (expand-file-name "20250101T100000--esej__x.org" pks)
+                                   "#+title: Esej\n\nZdanie.\n\n* Koniec\nTekst")))
+      (my/ob-test--linking note nil
+        (my/ob-test--link-from file "Pierwsza.")
+        (my/ob-test--link-from file "Pod spodem.")
+        (my/ob-test--link-from file "Stary wniosek."))
+      (should (equal my/ob-test--asked
+                     '("Link Sen::Wnioski in note" "Link Sen::2025-12-01 podrzędny in note"
+                       "Link Sen::2026-01-01 czw 08:00 in note")))
+      (should (string-match-p
+               (concat "Zdanie\\.\n\n\\* Koniec\nTekst\n\n\\* Obserwacje\n"
+                       "- \\[\\[denote:20260101T100000::#[^]]+\\]\\[Sen::2026-01-01 czw 08:00\\]\\]\n"
+                       "- \\[\\[denote:20260101T100000::#[^]]+\\]\\[Sen::2025-12-01 podrzędny\\]\\]\n"
+                       "- \\[\\[denote:20260101T100000::#[^]]+\\]\\[Sen::Wnioski\\]\\]\n\\'")
+               (my/ob-test--read note)))
+      ;; Every identifier named is on disk in the observation note.
+      (with-temp-buffer
+        (insert-file-contents note)
+        (while (re-search-forward "::#\\([^]]+\\)" nil t)
+          (should (string-match-p (concat ":CUSTOM_ID: +" (regexp-quote (match-string 1)))
+                                  (my/ob-test--read file)))))
+      (should-not (find-buffer-visiting note)))))
+
+(ert-deftest my/ob-test-link-in-journal-of-its-day ()
+  "In the journal of its own day the title is enough, in that of another
+day it is not; the entry of the hour stays above the list."
+  (my/ob-test--with-notes
+    (let ((file (my/ob-test--note pks "20260101T100000" "Sen"
+                                  "* 2026-01-05 pon 07:00\n\nPiąty.\n\n* 2026-01-04 ndz 07:00\n\nCzwarty.\n"))
+          (day (my/ob-test--journal journal)))
+      (my/ob-test--linking day nil
+        (my/ob-test--link-from file "Piąty.")
+        (my/ob-test--link-from file "Czwarty."))
+      (should (string-match-p
+               (concat "Rano\\.\n\n\\* Obserwacje\n- [^\n]+\\]\\[Sen\\]\\]\n"
+                       "- [^\n]+\\]\\[Sen::2026-01-04 ndz 07:00\\]\\]\n\\'")
+               (my/ob-test--read day))))))
+
+(ert-deftest my/ob-test-link-already-there ()
+  "The same link in the list is not added again and nothing is asked; one
+in a sentence, or one to the whole note, is told and asked about."
+  (my/ob-test--with-notes
+    (let* ((file (my/ob-test--note pks "20260101T100000" "Sen" my/ob-test--three))
+           (note (my/ob-test--write
+                  (expand-file-name "20250101T100000--esej__x.org" pks)
+                  "#+title: Esej\n\nJak w [[denote:20260101T100000][tej obserwacji]] widać.\n"))
+           (before (my/ob-test--read note))
+           (observation (my/ob-test--read file)))
+      ;; The whole is linked in a sentence; a heading refused.
+      (my/ob-test--linking note nil (my/ob-test--link-from file "Pierwsza."))
+      (should (string-match-p "Esej links the whole of Sen already" (car my/ob-test--asked)))
+      (should (equal before (my/ob-test--read note)))
+      (should (equal observation (my/ob-test--read file)))
+      ;; Accepted: the sentence stays as it was.
+      (my/ob-test--linking note t (my/ob-test--link-from file "Pierwsza."))
+      (should (string-prefix-p before (my/ob-test--read note)))
+      (should (string-search "[Sen::2026-01-01 czw 08:00]]\n" (my/ob-test--read note)))
+      ;; Again: told, not asked, not added.
+      (setq before (my/ob-test--read note) my/ob-test--asked nil)
+      (my/ob-test--linking note t (my/ob-test--link-from file "Pierwsza."))
+      (should (= 1 (length my/ob-test--asked)))
+      (should (equal before (my/ob-test--read note)))
+      ;; The whole, which stands only in the sentence.
+      (my/ob-test--linking note t (my/ob-test--link-from file "#+title"))
+      (should (string-match-p "in its text already" (car my/ob-test--asked)))
+      (should (string-suffix-p "\n- [[denote:20260101T100000][Sen]]\n" (my/ob-test--read note))))))
+
+(ert-deftest my/ob-test-link-whole-beside-headings ()
+  "Linking the whole note where headings of it are linked asks, with how
+many; another heading beside one linked is added without a question."
+  (my/ob-test--with-notes
+    (let ((file (my/ob-test--note pks "20260101T100000" "Sen" my/ob-test--three))
+          (note (my/ob-test--write (expand-file-name "20250101T100000--esej__x.org" pks)
+                                   "#+title: Esej\n")))
+      (my/ob-test--linking note t
+        (my/ob-test--link-from file "Pierwsza.")
+        (my/ob-test--link-from file "Trzecia.")
+        (should (= 2 (length my/ob-test--asked)))
+        (my/ob-test--link-from file "Opis."))
+      (should (string-match-p "headings of Sen already (2)" (car my/ob-test--asked)))
+      (should (= 3 (with-temp-buffer (insert-file-contents note)
+                                     (how-many "^- \\[\\[denote:" (point-min) (point-max))))))))
+
+(ert-deftest my/ob-test-list-with-text-and-more-below ()
+  "The link goes to the end of the list and what the owner wrote there
+stays; so do the headings below, and text not saved yet."
+  (my/ob-test--with-notes
+    (let ((file (my/ob-test--note pks "20260101T100000" "Sen" my/ob-test--three))
+          (note (my/ob-test--write (expand-file-name "20250101T100000--esej__x.org" pks)
+                                   "#+title: Esej\n\n* Obserwacje\nMoje słowa.\n- stare\n\n** Niżej\nX\n\n* Dalej\nY\n")))
+      (with-current-buffer (find-file-noselect note)
+        (goto-char (point-max))
+        (insert "Niezapisane.\n"))
+      (my/ob-test--linking note nil (my/ob-test--link-from file "Opis."))
+      (should (string-suffix-p
+               (concat "* Obserwacje\nMoje słowa.\n- stare\n- [[denote:20260101T100000][Sen]]\n\n"
+                       "** Niżej\nX\n\n* Dalej\nY\nNiezapisane.\n")
+               (my/ob-test--read note)))
+      (should (find-buffer-visiting note)))))
+
+(ert-deftest my/ob-test-link-journal-offered-first ()
+  "The journal of the day of the observation stands first in the prompt
+of Denote, the others after it in the order they had; Markdown notes and
+the observation itself are not offered."
+  (my/ob-test--with-notes
+    (let ((file (my/ob-test--note pks "20260101T100000" "Sen"
+                                  "* 2026-01-05 pon 07:00\n** Pod\nPiąty.\n* Wnioski\nW\n"))
+          (day (my/ob-test--journal journal))
+          (other (my/ob-test--write (expand-file-name "20250101T100000--esej__x.org" pks) "#+title: E\n"))
+          offered)
+      (my/ob-test--write (expand-file-name "20250102T100000--md__x.md" pks) "x")
+      (set-file-times day (encode-time 0 0 0 1 1 2020))
+      (cl-letf (((symbol-function 'completing-read)
+                 (lambda (_p table &rest _)
+                   (let* ((all (all-completions "" table))
+                          (sort (completion-metadata-get (completion-metadata "" table nil)
+                                                         'display-sort-function)))
+                     (setq offered (mapcar #'file-name-nondirectory (funcall sort all)))
+                     (car (funcall sort all))))))
+        (let ((denote-fancy-file-prompt t))
+          (my/ob-test--link-from file "Piąty.")
+          (should (equal offered (mapcar #'file-name-nondirectory (list day other))))
+          (should (string-search "[Sen::Pod]]" (my/ob-test--read day)))
+          (ignore-errors (my/ob-test--link-from file "W\n"))
+          (should (equal (length offered) 2)))))))
+
+(ert-deftest my/ob-test-hub-refused ()
+  "A hub, which keeps a list of its own, is not written to."
+  (my/ob-test--with-notes
+    (let* ((file (my/ob-test--note pks "20260101T100000" "Sen" my/ob-test--three))
+           (hub (my/ob-test--write (expand-file-name "20250101T100000--temat__hub.org" pks)
+                                   "#+title: Temat\n\n- [[denote:20240101T100000][X]]\n"))
+           (before (list (my/ob-test--read file) (my/ob-test--read hub))))
+      (cl-letf (((symbol-function 'my/denote-hub-files) (lambda () (list hub))))
+        (my/ob-test--linking hub t
+          (should-error (my/ob-test--link-from file "Pierwsza.") :type 'user-error)))
+      (should (equal before (list (my/ob-test--read file) (my/ob-test--read hub)))))))
+
+(ert-deftest my/ob-test-link-refused ()
+  "Outside an observation note, and in an unfinished observation, the
+command stops before it asks anything."
+  (my/ob-test--with-notes
+    (my/ob-test--note pks "20260101T100000" "Sen")
+    (let ((day (my/ob-test--journal journal)))
+      (my/ob-test--linking day t
+        (with-current-buffer (find-file-noselect day)
+          (should-error (my/observation-link) :type 'user-error))
+        (my/ob-test--answering "Sen" nil ?n
+          (my/observation-add)
+          (should-error (my/observation-link) :type 'user-error)
+          (org-capture-kill)))
+      (should-not my/ob-test--asked))))
 
 ;; ============================================================
 ;; CONCLUSIONS
@@ -567,6 +748,8 @@ nothing asked, and the observation can still be finished."
   (skip-unless (require 'transient nil t))
   (let ((commands (lambda ()
                     (list (ignore-errors (transient-get-suffix 'my/notes-create-menu "o"))
+                          (ignore-errors (transient-get-suffix 'my/notes-create-menu "l"))
+                          (ignore-errors (transient-get-suffix 'my/notes-insert-menu "o"))
                           (ignore-errors (transient-get-suffix 'my/notes-create-menu "D"))
                           (ignore-errors (transient-get-suffix 'my/notes-create-menu "O"))))))
     (unwind-protect

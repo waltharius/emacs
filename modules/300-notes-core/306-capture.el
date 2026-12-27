@@ -173,6 +173,7 @@ Before the first heading, and in other notes, the link is to the note."
   :group 'my/capture)
 
 (declare-function denote-link-ol-get-id "denote" ())
+(declare-function my/note-entry-position "205-notes" ())
 
 (defun my/capture--origin-heading ()
   "Return (MARKER . TITLE) for the Org heading point is under, or nil.
@@ -1075,16 +1076,20 @@ stood on both sides)."
       "")))
 
 (defun my/--append-to-note (file segments)
-  "Append SEGMENTS to FILE, suppressing a source label the note already ends with."
+  "Append SEGMENTS to FILE, suppressing a source label the note already ends with.
+Headings that stay at the end of a note (`my/note-closing-headings')
+stay below them."
   (let ((fragment (my/--note-fragment segments (my/--note-last-source file))))
     (unless (string-empty-p fragment)
       (with-current-buffer (find-file-noselect file)
-        (goto-char (point-max))
+        (goto-char (my/note-entry-position))
         (unless (bolp)
           (insert "\n"))
         (unless (looking-back "\n\n" nil)
           (insert "\n"))
         (insert fragment)
+        (unless (eobp)
+          (insert "\n"))
         (save-buffer)))))
 
 (defun my/--move-note-to-silo (file target-dir)

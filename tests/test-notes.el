@@ -368,6 +368,42 @@ to it instead of creating another."
         (insert-file-contents (car files))
         (should (= 2 (how-many "^\\* [0-9][0-9]:[0-9][0-9]$" (point-min) (point-max))))))))
 
+(ert-deftest my/notes-test-entry-above-closing-headings ()
+  "A new entry of today and one added to a day go above the headings that
+stay last, an empty line on each side; with another heading below them
+they go to the end, as they do without any."
+  (my/notes-test--with-notes
+    (let* ((today (format-time-string "%Y-%m-%d"))
+           (file (expand-file-name (format "%s--%s__journal.org"
+                                           (format-time-string "%Y%m%dT080000") today)
+                                   journal))
+           (text "#+title: x\n\n* 08:00\nRano.\n* Obserwacje\n- [[denote:1][Sen]]\n"))
+      (my/notes-test--write file text)
+      (my/denote-journal)
+      (insert "Teraz.")
+      (should (string-match-p
+               (concat "\\`#\\+title: x\n\n\\* 08:00\nRano\\.\n\n"
+                       "\\* [0-9][0-9]:[0-9][0-9]\nTeraz\\.\n\n"
+                       "\\* Obserwacje\n- \\[\\[denote:1\\]\\[Sen\\]\\]\n\\'")
+               (buffer-string)))
+      (cl-letf (((symbol-function 'org-read-date) (lambda (&rest _) today)))
+        (my/denote-journal-date))
+      (insert "Potem.")
+      (should (string-match-p "Teraz\\.\n\n\\* Uzupełnienie\n\\(:.*\n\\)+\nPotem\\.\n+\\* Obserwacje\n- .*\n\\'"
+                              (buffer-string)))
+      ;; Something else is last: nothing is moved, the entry goes below.
+      (goto-char (point-max))
+      (insert "\n* Mój nagłówek\nTekst.\n")
+      (my/denote-journal)
+      (should (string-match-p "Tekst\\.\n\n\\* [0-9][0-9]:[0-9][0-9]\n\\'" (buffer-string)))
+      ;; Only links so far.
+      (erase-buffer)
+      (insert "#+title: x\n\n* Obserwacje\n- y\n")
+      (my/denote-journal)
+      (should (string-match-p "\\`#\\+title: x\n\n\\* [0-9:]+\n\n\n\\* Obserwacje\n- y\n\\'"
+                              (buffer-string)))
+      (set-buffer-modified-p nil))))
+
 (ert-deftest my/notes-test-journal-found-after-retitle ()
   "Today's note renamed to a free title is still found by its date: no
 second note for the day."

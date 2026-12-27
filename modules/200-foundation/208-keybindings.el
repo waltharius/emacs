@@ -225,6 +225,8 @@ Observations (in the Create menu, C-c n c):
   o       - Add a dated observation to the note of its subject
   D       - The same for another day, asked for first
   O       - Go to the conclusions of an observation note
+  l       - Link the observation at point in another note
+            (also C-c n i o)
 
 Git / Magit:
   C-x g   - Magit status
