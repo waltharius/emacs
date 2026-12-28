@@ -136,6 +136,38 @@ whichever module loads first."
       (ignore-errors (transient-remove-suffix 'my/notes-insert-menu "lZ")))))
 
 ;; ============================================================
+;; READING A MENU
+;; ============================================================
+
+(ert-deftest my/transient-test-menu-entries-every-shape ()
+  "The entries of a menu are read in every shape transient has used."
+  (dolist (layout
+           '(;; Built into Emacs 29: a list of groups, levels everywhere.
+             ([1 transient-columns nil
+                 ([1 transient-column (:description "File")
+                     ((1 transient-suffix (:key "r" :description "Rename" :command foo))
+                      (1 transient-suffix (:key "x" :description "Hidden" :command bar :if ignore)))])])
+             ;; Transient 0.13.
+             [2 nil
+                ([transient-columns nil
+                    ([transient-column (:description "File")
+                       ((transient-suffix :key "r" :description "Rename" :command foo)
+                        (transient-suffix :key "x" :description "Hidden" :command bar :if ignore))])])]))
+    (let ((menu (make-symbol "menu")))
+      (put menu 'transient--layout layout)
+      (should (equal (my/transient-menu-entries menu)
+                     '((:key "r" :label "Rename" :command foo :heading "File" :if nil)
+                       (:key "x" :label "Hidden" :command bar :heading "File" :if (ignore))))))))
+
+(ert-deftest my/transient-test-menu-entries-as-installed ()
+  "The Document menu is read with the transient installed here."
+  (let ((entry (seq-find (lambda (e) (eq (plist-get e :command) 'my/denote-move-to-silo))
+                         (my/transient-menu-entries 'my/notes-doc-menu))))
+    (should (equal (plist-get entry :key) "c"))
+    (should (equal (plist-get entry :label) "Change silo"))
+    (should (equal (plist-get entry :heading) "File"))))
+
+;; ============================================================
 ;; COMMANDS RUN FROM A MENU
 ;; ============================================================
 

@@ -118,6 +118,7 @@ Main entry point for all note operations. Hierarchical structure:
 =p= Writing projects (dynamic), =v= View, =t= Tools,
 =l= Philosophy (dynamic), =z= Zettelkasten (dynamic),
 =,= Settings ([[#settings][Settings (C-c n ,)]]),
+=/= Search the menus ([[#menu-search][for an entry whose place is forgotten]]),
 =h= Function Help. Also carries
 two top-level shortcuts duplicated from Tools → Spelling for the two
 most-used spelling commands: =s= Correct previous, =a= Add to dict
@@ -3375,6 +3376,55 @@ Epoch/tradition keywords offered at creation: =starożytność=,
 
 After the title, a note of a close title is offered
 ([[#similar-names][Similar Names]]): =y= opens it and nothing is made.
+
+** C-c n / — Search the menus
+:PROPERTIES:
+:CUSTOM_ID: menu-search
+:END:
+
+For a command used rarely, whose place in the menus is forgotten. Every
+entry of the notes menu and of the menus under it is listed, one line
+each; words typed in any order narrow the list, =RET= runs the entry:
+
+#+begin_example
+Menu entry (words): move silo
+C-c n d c      Document › File: Change silo    Move the current Denote note to another silo.
+#+end_example
+
+- What is on the line is what is searched: the keys, the menus, the column,
+  the label, and the first line of the command's documentation. The entry
+  above is found by "move" though its label says "Change".
+- The keys stand first, so the search also shows where the entry is. =C-g=
+  leaves without running anything.
+- A submenu is an entry too (=→= after its label); =RET= opens it.
+- An entry of the PDF settings opens those settings (=C-c n x s=), since
+  it works on the note they were opened from.
+- An entry its menu hides at the moment is not offered. A module that is
+  off has no entries here, as it has none in the menus.
+- Only the menus are searched. Commands with a key alone (=C-c h k= lists
+  them) and commands with neither are found with =M-x=.
+
+*Additional words.* =my/menu-search-keywords= (=C-c n , ,=, /Interface/ →
+/Menu search/) gives a command words of one's own, in any language, shown
+at the end of its line: =my/denote-move-to-silo= with =przenieś=.
+
+*For a new module nothing has to be done here*: the lines are read from the
+menus when the command is called. Two things are asked of the module, and
+=tests/test-menu-search.el= checks them for every module, with all of them
+loaded:
+
+- the first line of the documentation of each command in a menu says in
+  three words or more what the command does;
+- every menu can be reached. One opened by a command that prepares
+  something first is named by that command:
+  =(put 'my/pdf-settings 'my/menu-opens 'my/pdf-settings-menu)=.
+
+The switch =my/menu-search-mode= (on by default) adds the menu entry.
+
+Functions: =my/menu-search=, =my/transient-menu-entries= (the entries of one
+menu as data, whatever the version of transient; =212-transient.el=) |
+Module: =modules/200-foundation/253-menu-search.el= | Tests:
+=tests/test-menu-search.el=, =tests/test-transient.el=
 
 ** C-c n h — Function Help
 :PROPERTIES:
@@ -9063,7 +9113,9 @@ Not checked yet -- the target, reached module by module (BACKLOG.org,
     (212-transient.el), never on another optional module's entry.
     Reached 2026-10-19e for every menu of 212-transient.el: it names no
     optional module's command any more.  Not checked mechanically yet;
-    a taken key is (=menukeys=, [[#menu-key-collisions][below]]).
+    a taken key is (=menukeys=, [[#menu-key-collisions][below]]), and so
+    is, by =tests/test-menu-search.el=, that the entry can be found by
+    words ([[#menu-search][C-c n /]]).
 11. Key bindings in the module they call.
 12. Nothing done at load but definitions.  What a module does while on
     -- hooks, timers, advice, keys, menu entries -- is started by a
@@ -9253,6 +9305,7 @@ module's loading together.
 | =my/journal-gaps-module-mode= | =835-journal-gaps.el= | Find → =j= |
 | =my/notes-stats-module-mode= | =836-notes-stats.el=  | Find → =s=, =C-c w s= |
 | =my/tag-occurrences-mode= | =837-tag-occurrences.el= | Find → =o= |
+| =my/menu-search-mode=     | =253-menu-search.el=     | =C-c n /= |
 | =my/image-display-mode=   | =644-image-display.el=   | View → =m=, =C-c u i= |
 | =my/blog-mode=            | =746-blog.el=            | export on save, the autostart sites (after start-up, or at once when turned on later), Export → =b=, Settings → =b=; off also cancels pending exports and stops its Hugo servers |
 | =my/pdf-settings-mode=    | =717-pdf-settings.el=    | Export → =s=; off, PDFs have their default look |
@@ -9412,7 +9465,7 @@ first (2026-10-16d), then spelling, centred text, Org appearance and
 the writing mode (2026-10-16e), then capture, PDF export, the
 dashboard and fixed tabs (2026-10-19e).
 
-Optional (56):
+Optional (60):
 
 | Module | What | Requires |
 |---+---+---|
@@ -9472,6 +9525,7 @@ Optional (56):
 | =451-glossary= | Glossary of terms, looked up without leaving the text | -- |
 | =452-observations= | Dated observations of one subject in one note | =205-notes= |
 | =206-similar-names= | Warning before a name close to an existing one | -- |
+| =253-menu-search= | Every entry of the menus found by words | =212-transient= |
 | =103-window-tabs= | Tabs of the buffers shown in a window (tab line) | =101-ui= |
 | =334-link-titles= | Link texts follow the titles of the notes they open | =227-denote-identifiers= |
 | =646-file-type-labels= | The type of each file in Denote's note prompts | -- |
@@ -10627,6 +10681,7 @@ hand-editing either from memory.
 | C-c n f s | =my/notes-stats=                | =836-notes-stats.el=                        |
 | C-c w s   | =my/notes-stats=                | =836-notes-stats.el=                        |
 | C-c n f o | =my/tag-occurrences=            | =837-tag-occurrences.el=                    |
+| C-c n /   | =my/menu-search=                | =253-menu-search.el=                        |
 | C-c u p   | =my/toggle-spacious-padding=    | =534-appearance.el=                         |
 | C-c u f   | =my/font-size-adjust=           | =503b-fonts.el= (all frames)                |
 | C-c u s   | =my/text-scale-save-to-note=    | =503b-fonts.el=                             |

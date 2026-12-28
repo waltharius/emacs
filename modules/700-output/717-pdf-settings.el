@@ -534,6 +534,9 @@ those of the other notes; j switches."
                               (side . right) (slot . 1)
                               (dedicated . t) (inhibit-same-window . t))))))
 
+;; For 253-menu-search.el: entries of that menu are found, and open it.
+(put 'my/pdf-settings 'my/menu-opens 'my/pdf-settings-menu)
+
 ;; ============================================================
 ;; ON AND OFF
 ;; ============================================================

@@ -85,6 +85,9 @@
    "510-visual-fill"          ; Centered text
    "511-org-appearance"       ; Org visual enhancements
    "212-transient"            ; Transient menu (C-c n)
+   ;; Optional: every entry of the menus found by words, with its keys.
+   ;; The menus are read when it is called, so its place here is free.
+   "253-menu-search"          ; Search of the menus (C-c n /)
    "313-centered-writing"     ; Writeroom mode (C-c n W)
    "114-typing-analytics"     ; Typing statistics (keyfreq + keylog)
    "815-workspace"            ; Obsidian-like panels (EXPERIMENTAL)

@@ -334,6 +334,7 @@ startup. Optional ones can be removed.
 | `204-denote.el` | required | Denote itself, multi-silo setup, backlink window placement, links to a heading (`denote-org`, `C-c n i l h`; of the same note, internal: `C-c n i l i`). |
 | `208-keybindings.el` | required | Not where keys are defined — a reference buffer (`C-c h k`) plus a few helpers. |
 | `212-transient.el` | required | The `C-c n` menu skeleton and `my/transient-append`. |
+| `253-menu-search.el` | optional | Every entry of the menus found by words, with its keys. |
 
 ### Notes and writing
 
@@ -446,6 +447,7 @@ l  Philosophy  five note types                     (419-philosophy-notes.el)
 z  Zettelkasten                                    (422-zettelkasten.el)
 p  Projects                                        (428-writing-projects.el)
 !  Maintenance                                     (826-maintenance.el)
+/  Search      any entry of these menus, by words  (253-menu-search.el)
 h  Function help — opens function_helper.org
 ```
 

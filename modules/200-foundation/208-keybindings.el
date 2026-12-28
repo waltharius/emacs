@@ -394,6 +394,8 @@ C-c n -- NOTES TRANSIENT MENU TREE
        (C-u does NOT work here: transient consumes it, hence p and P)
   s  Correct previous  (top-level shortcut, same as t s)
   a  Add to dict        (top-level shortcut, same as t a)
+  /  Search the menus: every entry above and below, by words
+     (move silo, pdf margins ...), with its keys; RET runs it
   h  Function Help (opens function_helper.org in a new tab)
   q  Quit
 

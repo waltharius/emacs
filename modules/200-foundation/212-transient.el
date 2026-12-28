@@ -24,6 +24,7 @@
 ;;; Code:
 
 (require 'transient)
+(require 'cl-lib)
 (require 'seq)
 
 ;; ============================================================
@@ -313,6 +314,49 @@ transient gives an entry, its key is the string after :key."
             (setq todo (append (list (car x) (cdr x)) todo))))))
     (nreverse (delete-dups keys))))
 
+;; The one place that knows how transient stores a menu as a whole; a
+;; module wanting to read the menus calls this, so that a new version of
+;; transient is met here only.
+
+(defun my/transient-menu-entries (prefix)
+  "Return the entries of the menu PREFIX, in order, each a plist.
+:key, :label (a string, or a function returning one), :command,
+:heading (of the entry's column, or nil), and :if, the predicates of
+the entry and its columns that must all hold for it to be shown.
+Submenus are entries like any other and are not followed."
+  (let ((found nil))
+    (cl-labels
+        ((plist-of (x)
+           ;; Spread at the end of X, or a list inside it.
+           (let ((tail (seq-drop-while
+                        (lambda (e) (not (or (keywordp e) (keywordp (car-safe e)))))
+                        x)))
+             (if (consp (car tail)) (car tail) tail)))
+         (walk (x heading conditions)
+           (let* ((parts (append x nil))
+                  (plist (plist-of parts))
+                  (conditions (if (plist-get plist :if)
+                                  (cons (plist-get plist :if) conditions)
+                                conditions)))
+             (cond
+              ((plist-get plist :command)
+               (push (list :key (plist-get plist :key)
+                           :label (plist-get plist :description)
+                           :command (plist-get plist :command)
+                           :heading heading
+                           :if conditions)
+                     found))
+              ;; A group: its entries or columns are its last element.
+              ((vectorp x)
+               (let ((title (plist-get plist :description)))
+                 (dolist (child (car (last parts)))
+                   (walk child (if (stringp title) title heading) conditions))))))))
+      (let ((layout (get prefix 'transient--layout)))
+        ;; A list of groups before transient 0.9, then one vector.
+        (dolist (group (if (vectorp layout) (list layout) layout))
+          (walk group nil nil))))
+    (nreverse found)))
+
 (defun my/transient--key-events (key)
   "Return KEY, a key as a menu entry writes it, as a vector of events.
 `key-parse' reads \"lu\" as l then u, as transient does; a key it
@@ -563,6 +607,7 @@ menu is a module turned off, and only listed by the report."
     ;; (826-maintenance.el); after "t": "l" (419-philosophy-notes.el),
     ;; "z" (422-zettelkasten.el).
     ("," "Settings →"  my/settings-menu)]
+   ;; "/" (253-menu-search.el) is inserted before "h".
    [("h" "Function Help"  my/open-function-helper)
     ("q" "Quit"            transient-quit-one)]])
 

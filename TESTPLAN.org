@@ -645,6 +645,17 @@ first: on exit it still writes to the old places.
 - [ ] =M-x my/repo-docs-mode= off: the preview server stops and Export
       has no =r=; on again: =r= back.
 
+** R123. Search of the menus [0/5]
+- [ ] =C-c n /=, =move silo=: /Change silo/ with its keys, =C-c n d c=;
+      =RET= asks for the silo; =C-g=.
+- [ ] A few commands not used for long, by the words that come to mind.  A
+      word that finds nothing goes to =my/menu-search-keywords=
+      (=C-c n , ,=).
+- [ ] =C-c n /=, =zettelkasten=, a line with =→=, =RET=: the submenu opens.
+- [ ] In a note, =C-c n /=, =pdf margins=, =RET=: the PDF settings open at
+      the right.
+- [ ] =M-x my/menu-search-mode=: =/= is gone from =C-c n=, again: back.
+
 ** R122. Observations listed under one heading [0/7]
 - [ ] =C-c n c o=, text, =C-c C-c=, =y=, twice in one day: the journal has one
       heading /Obserwacje/ with two links, no heading with an hour for them.
