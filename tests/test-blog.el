@@ -306,6 +306,25 @@ nowhere."
       (should (eq 0 (car (my/blog-test--batch root my/blog-test--batch-sites))))
       (should-not (file-exists-p page)))))
 
+(ert-deftest my/blog-test-copy-of-read-only-file-can-be-replaced ()
+  "A file copied from a read-only repository is writable, and one left
+read-only by an earlier copy is replaced.  The permissions are looked at,
+not only the second copy: root could overwrite the file anyway."
+  (let* ((dir (file-name-as-directory (make-temp-file "mypks-copy-" t)))
+         (from (expand-file-name "from" dir))
+         (to (expand-file-name "to" dir)))
+    (unwind-protect
+        (progn
+          (with-temp-file from (insert "new"))
+          (set-file-modes from #o444)
+          (with-temp-file to (insert "old"))
+          (set-file-modes to #o444)
+          (dotimes (_ 2)
+            (my/blog--copy-file from to)
+            (should (equal (my/blog-test--file to) "new"))
+            (should (equal (file-modes to) #o644))))
+      (delete-directory dir t))))
+
 (ert-deftest my/blog-test-batch-names-notes-left-out ()
   "A note that includes one off the site is left out and named, the others
 are generated, and the exit status says so."

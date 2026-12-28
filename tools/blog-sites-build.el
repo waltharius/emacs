@@ -62,6 +62,7 @@
 (defvar my/blog-template-directory)
 (declare-function my/test-load-modules "../tests/helper" (&rest modules))
 (declare-function my/blog--check-config "../modules/700-output/746-blog" ())
+(declare-function my/blog--copy-file "../modules/700-output/746-blog" (from to))
 (declare-function my/blog--directory "../modules/700-output/746-blog" (site))
 (declare-function my/blog--ensure-theme "../modules/700-output/746-blog" (site then))
 (declare-function my/blog--plan "../modules/700-output/746-blog" (site &optional full))
@@ -119,7 +120,7 @@ Copied from the Emacs that runs this, which ships it in SVG and PNG."
       (let ((icon (expand-file-name from icons)))
         ;; An Emacs built without them: the theme's icon stays.
         (when (file-readable-p icon)
-          (copy-file icon (expand-file-name to target) t))))))
+          (my/blog--copy-file icon (expand-file-name to target)))))))
 
 (defun my/blog-sites-build--prepare (site text links)
   "Write the files of SITE that are not notes: theme, layouts, settings.
@@ -130,8 +131,9 @@ TEXT is its home page, LINKS the (NAME . URL) pairs under its menu."
     (my/blog-sites-build--icon site)
     ;; The settings are those of the laptop's site on this theme; a file
     ;; in config/_default/ is merged over them by Hugo.
-    (copy-file (expand-file-name "sites/docs/hugo.toml" my/blog-template-directory)
-               (expand-file-name "hugo.toml" (my/blog--directory site)) t)
+    (my/blog--copy-file
+     (expand-file-name "sites/docs/hugo.toml" my/blog-template-directory)
+     (expand-file-name "hugo.toml" (my/blog--directory site)))
     (my/blog-sites-build--write site "config/_default/hugo.toml"
                                 (format "title = %s\n" (json-encode-string title)))
     (my/blog-sites-build--write site "content/_index.md"

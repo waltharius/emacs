@@ -1757,6 +1757,16 @@ theme/<name of the site's :theme>/, sites/<site name>/."
     (maphash (lambda (rel src) (push (cons rel src) result)) table)
     (sort result (lambda (a b) (string< (car a) (car b))))))
 
+(defun my/blog--copy-file (from to)
+  "Copy FROM over TO, leaving TO writable by its owner.
+`copy-file' gives a copy the permissions of its source.  When this
+repository is read-only, as in the Nix store of a server, the copy could
+then not be replaced by the next one; a read-only TO is removed first."
+  (when (and (file-exists-p to) (not (file-writable-p to)))
+    (delete-file to))
+  (copy-file from to t)
+  (set-file-modes to (logior #o200 (file-modes to))))
+
 (defun my/blog--sync-templates (site)
   "Copy the template files of SITE into its directory, creating it.
 Only files whose content differs are written.  A site file changed
@@ -1784,7 +1794,7 @@ two lists of relative paths."
               (copy-file dst backup t)
               (push rel backed-up)))
           (make-directory (file-name-directory dst) t)
-          (copy-file (cdr entry) dst t)
+          (my/blog--copy-file (cdr entry) dst)
           (push rel written))
         (push (cons rel src-sum) new-record)))
     (with-temp-file record-file
