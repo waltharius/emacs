@@ -42,7 +42,12 @@
     const link = links[i];
     if (!link) return;
     link.classList.add("is-current");
-    // scrollIntoView would move the page as well.
+    show(link);
+  };
+
+  // Brings an entry of the list into view; scrollIntoView would move the
+  // page as well.
+  const show = (link) => {
     const box = toc.getBoundingClientRect();
     const at = link.getBoundingClientRect();
     if (at.top < box.top || at.bottom > box.bottom) toc.scrollTop += at.top - box.top - box.height / 2;
@@ -50,6 +55,11 @@
 
   toc.addEventListener("click", (event) => {
     if (narrow.matches && event.target.closest("a")) toc.open = false;
+  });
+  // Closed, the list has no size and cannot scroll: it catches up when it
+  // opens.
+  toc.addEventListener("toggle", () => {
+    if (toc.open && links[current]) show(links[current]);
   });
   narrow.addEventListener("change", place);
   addEventListener("scroll", mark, { passive: true });
