@@ -1,0 +1,50 @@
+{{- /*
+  The menu at the left: the categories (tags), each opening the list of
+  its notes.  A note stands under every tag it has; one without a tag
+  under blog_uncategorised, or it could be found by search only.  Open
+  are the categories of the page being read.
+
+  Replaces Geekdoc's menu, the tree of folders: the notes of a silo are
+  all in one folder.  Search and the links of data/menu/more.* are
+  Geekdoc's own.  Belongs to modules/700-output/746-blog.el, like
+  _default/single.html.
+*/ -}}
+{{- $current := . -}}
+<nav>
+  {{ if site.RegularPages }}{{ partial "search" . }}{{ end }}
+
+  {{ $loose := slice }}
+  {{ range site.RegularPages.ByTitle }}
+    {{ if not .Params.tags }}{{ $loose = $loose | append . }}{{ end }}
+  {{ end }}
+  {{ if or site.Taxonomies.tags $loose }}
+    <section class="gdoc-nav--main">
+      <h2>{{ i18n "blog_categories" }}</h2>
+      {{ range site.Taxonomies.tags.Alphabetical }}
+        {{ template "blog-category" dict "title" .Page.LinkTitle "pages" .Pages.ByTitle "current" $current "open" (eq .Page $current) }}
+      {{ end }}
+      {{ with $loose }}
+        {{ template "blog-category" dict "title" (i18n "blog_uncategorised") "pages" . "current" $current "open" false }}
+      {{ end }}
+    </section>
+  {{ end }}
+
+  {{ with hugo.Data.menu.more.more }}
+    <section class="gdoc-nav--more">
+      <h2>{{ i18n "nav_more" }}</h2>
+      {{ partial "menu-bundle" (dict "current" $current "source" .) }}
+    </section>
+  {{ end }}
+</nav>
+
+{{- define "blog-category" -}}
+  {{- $current := .current -}}
+  <details class="blog-category"{{ if or .open (in .pages $current) }} open{{ end }}>
+    <summary>{{ .title }} <span>{{ len .pages }}</span></summary>
+    <ul>
+      {{ range .pages }}
+        <li><a href="{{ .RelPermalink }}"{{ if eq . $current }} aria-current="page"{{ end }}>{{ .Title }}</a></li>
+      {{ end }}
+    </ul>
+  </details>
+{{- end -}}

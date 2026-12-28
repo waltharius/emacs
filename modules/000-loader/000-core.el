@@ -3888,6 +3888,59 @@ stays so.  Used by 746-blog.el for code and verbatim text, and by
    "{{\\([<%]\\)\\(?:/\\*\\)?\\(.*?\\)\\(?:\\*/\\)?\\([>%]\\)}}" "{{\\1/*\\2*/\\3}}"
    text t))
 
+;; ONE ANCHOR PER HEADING.  ox-hugo makes a heading's anchor from its
+;; title alone, so two headings "Installation" of one note get the same
+;; one, and an entry of the table of contents leads to the first of them.
+;; The exporters of 746-blog.el and 747-repo-docs.el bind
+;; `org-hugo-anchor-functions' to the list below.
+
+(defvar my/hugo--anchor-tables (make-hash-table :test #'eq :weakness 'key)
+  "Parse tree of an export -> hash table of its headings' anchors.")
+
+(defvar org-hugo-anchor-functions)
+
+(defun my/hugo--anchor-table (tree info functions)
+  "Return heading -> anchor for every heading of TREE, each anchor once.
+The anchor is what the first of FUNCTIONS to answer makes of a heading
+\(`org-hugo-anchor-functions'), INFO being the export's plist.  A repeated
+one gets -1, -2, ... in the order of the page, as on GitHub; the first
+keeps its own, so links to it from elsewhere still hold."
+  (let ((table (make-hash-table :test #'eq))
+        (names (make-hash-table :test #'eq))
+        (used (make-hash-table :test #'equal))
+        (headings (org-element-map tree 'headline #'identity)))
+    (dolist (heading headings)
+      (let ((name (or (seq-some (lambda (fn) (funcall fn heading info)) functions) "")))
+        (puthash heading name names)
+        ;; Every anchor as made is taken from the start: a repeated
+        ;; "x" must not become the "x-1" of a heading further down.
+        (puthash name nil used)))
+    (dolist (heading headings)
+      (let* ((name (gethash heading names))
+             (unique name)
+             (n 0))
+        (when (gethash name used)
+          (while (progn
+                   (setq n (1+ n)
+                         unique (format "%s-%d" name n))
+                   (not (eq (gethash unique used 'free) 'free)))))
+        (puthash unique t used)
+        (puthash heading unique table)))
+    table))
+
+(defun my/hugo-unique-anchor-functions ()
+  "Return `org-hugo-anchor-functions' with one in front that repeats no anchor.
+For a `let' around an ox-hugo export, after ox-hugo is loaded.  A heading
+that is not of the exported tree is left to ox-hugo's own functions."
+  (let ((functions org-hugo-anchor-functions))
+    (cons (lambda (heading info)
+            (when-let* ((tree (plist-get info :parse-tree)))
+              (gethash heading
+                       (or (gethash tree my/hugo--anchor-tables)
+                           (puthash tree (my/hugo--anchor-table tree info functions)
+                                    my/hugo--anchor-tables)))))
+          functions)))
+
 ;; MACROS THAT RUN CODE, IN EXPORTS NOBODY STARTED.  Org evaluates a
 ;; macro defined as `#+macro: name (eval ...)' at every export, and
 ;; `org-export-use-babel' does not reach it.  The exports of 746-blog

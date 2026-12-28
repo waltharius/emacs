@@ -258,6 +258,7 @@
 (defvar org-hugo-base-dir)
 (defvar org-hugo-section)
 (defvar org-hugo-tag-processing-functions)
+(defvar org-hugo-anchor-functions)
 (declare-function org-hugo-export-to-md "ext:ox-hugo"
                   (&optional async subtreep visible-only))
 
@@ -425,7 +426,7 @@ longer exported on save, and its running server is left to `s'."
 (defconst my/blog--state-file ".blog-state.eld"
   "Name of the state file kept in the root of each site.")
 
-(defconst my/blog--state-format 3
+(defconst my/blog--state-format 4
   "Version of the state file and of the export rules.
 Part of the fingerprint: raising it makes every site export in full
 once, which is what a change in how pages are produced requires.")
@@ -463,6 +464,12 @@ once, which is what a change in how pages are produced requires.")
 (defun my/blog--site-keywords (site)
   "Return the section keywords of SITE."
   (mapcar (lambda (sec) (plist-get (cdr sec) :keyword)) (my/blog--sections site)))
+
+(defun my/blog--silo-keywords ()
+  "Return the keywords every note of some silo carries (`my/silos')."
+  (when (fboundp 'my/silo-keys)
+    (delq nil (mapcar (lambda (key) (my/silo-get key :keyword))
+                      (my/silo-keys nil t)))))
 
 (defun my/blog--site-silos (site)
   "Return every silo the sections of SITE take notes from."
@@ -1228,11 +1235,13 @@ on the docs site, made `hugo server' exit (2026-10-28)."
 Returns the path of the Markdown file written."
   ;; Before the `let': its bindings read ox-hugo's own defaults.
   (my/blog--require-ox-hugo)
-  (let* ((keywords (my/blog--site-keywords site))
+  (let* ((keywords (append (my/blog--site-keywords site) (my/blog--silo-keywords)))
+         (org-hugo-anchor-functions (my/hugo-unique-anchor-functions))
          (org-hugo-base-dir (my/blog--directory site))
          (org-hugo-section section)
-         ;; The section keywords mark where a note goes, not what it is
-         ;; about, so they are not shown as tags.
+         ;; The section keywords mark where a note goes, and a silo's
+         ;; keyword where it is kept; neither says what it is about, so
+         ;; they are not shown as tags.
          (org-hugo-tag-processing-functions
           (append org-hugo-tag-processing-functions
                   (list (lambda (tags _info) (seq-difference tags keywords)))))
@@ -1267,13 +1276,19 @@ Returns the path of the Markdown file written."
       (insert (format "#+export_file_name: %s\n" slug))
       (insert-file-contents file)
       (let ((case-fold-search t))
-        ;; A file without a date (function_helper.org) would sort after
-        ;; every dated page; its modification time is the closest fact.
+        ;; A file without a date would sort after every dated page.  A
+        ;; note has one in its identifier; for another file
+        ;; (function_helper.org) the modification time is the closest
+        ;; fact -- for a note it would be, in a fresh clone, the moment
+        ;; of the checkout.
         (unless (save-excursion (goto-char (point-min))
                                 (re-search-forward "^#\\+date:" nil t))
-          (insert (format-time-string "#+date: [%Y-%m-%d %a %H:%M]\n"
-                                      (file-attribute-modification-time
-                                       (file-attributes file))))))
+          (insert (format-time-string
+                   "#+date: [%Y-%m-%d %a %H:%M]\n"
+                   (let ((id (denote-retrieve-filename-identifier file)))
+                     (or (and id (ignore-errors (date-to-time id)))
+                         (file-attribute-modification-time
+                          (file-attributes file))))))))
       (save-excursion
         (goto-char (point-max))
         ;; The theme draws the table of contents; one written by ox-hugo

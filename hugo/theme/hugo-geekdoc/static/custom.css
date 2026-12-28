@@ -1,0 +1,53 @@
+/* The sites of modules/700-output/746-blog.el on Geekdoc: categories at
+   the left, the note, its headings at the right, both lists in view
+   wherever the page is scrolled.  Geekdoc loads this file last and leaves
+   it to the site.  Colours are the theme's, so dark mode follows. */
+
+/* Geekdoc sets overflow-x: hidden on html and body, which makes body a
+   scroll container of its own and stops position: sticky.  clip cuts off
+   the same without that. */
+html, body { overflow-x: clip; }
+
+/* Room for the third column. */
+.container { max-width: 100rem; }
+.gdoc-page { min-width: 0; }
+
+.blog-page { display: flex; gap: 2.5rem; align-items: flex-start; }
+.blog-page > article { flex: 1 1 auto; min-width: 0; }
+
+/* The headings of the note. */
+.blog-toc { flex: 0 0 17rem; position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow-y: auto; font-size: .9rem; border-left: 1px solid var(--accent-color); padding-left: 1rem; }
+.blog-toc summary, .blog-category summary { cursor: pointer; font-weight: 600; }
+.blog-toc ul { list-style: none; margin: .25rem 0; padding-left: .75rem; }
+.blog-toc nav > ul { padding-left: 0; }
+.blog-toc a { display: block; padding: .15rem .5rem; text-decoration: none; color: inherit; border-radius: .25rem; }
+.blog-toc a:hover, .blog-toc a.is-current { background: var(--accent-color); }
+.blog-toc a.is-current { font-weight: 600; }
+
+/* The categories. */
+.blog-category { margin: .4rem 0; }
+.blog-category summary span, .blog-tags span { opacity: .6; font-weight: 400; }
+.blog-category ul { list-style: none; margin: .25rem 0 .5rem; padding-left: 1rem; }
+.blog-category a { display: block; padding: .15rem 0; text-decoration: none; color: inherit; }
+.blog-category a:hover { text-decoration: underline; }
+.blog-category a[aria-current] { font-weight: 600; }
+.blog-tags { display: flex; flex-wrap: wrap; gap: .4rem; }
+.blog-tags a { padding: .1rem .6rem; border: 1px solid var(--accent-color); border-radius: 1rem; font-size: .85rem; text-decoration: none; }
+
+/* A list of notes. */
+.gdoc-markdown .blog-notes { list-style: none; padding-left: 0; }
+.blog-notes li { margin: 1rem 0; }
+.blog-notes time { margin-left: .5rem; opacity: .6; font-size: .85rem; }
+.blog-notes .blog-tags { margin: .3rem 0 0; }
+
+@media (min-width: 41.01rem) {
+  .gdoc-nav { position: sticky; top: 1rem; align-self: flex-start; max-height: calc(100vh - 2rem); overflow-y: auto; }
+}
+
+/* No room for the third column: the headings become a button in the
+   corner that stays there and opens the list (blog-toc.js). */
+@media (max-width: 75rem) {
+  .blog-toc { position: fixed; top: auto; right: 1rem; bottom: 1rem; z-index: 10; max-width: calc(100vw - 2rem); max-height: 70vh; padding: .6rem 1rem; background: var(--body-background); color: var(--body-font-color); border: 1px solid var(--body-font-color); border-radius: .5rem; box-shadow: 0 2px 10px rgba(0, 0, 0, .35); }
+}
+
+@media print { .blog-toc { display: none; } }

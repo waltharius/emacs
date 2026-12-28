@@ -1,0 +1,6 @@
+{{- /* The categories of a note, each a link to its page. */ -}}
+{{- with .GetTerms "tags" }}
+<p class="blog-tags">
+  {{ range . }}<a href="{{ .RelPermalink }}">{{ .LinkTitle }}</a>{{ end }}
+</p>
+{{- end }}

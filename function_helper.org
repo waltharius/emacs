@@ -11394,7 +11394,10 @@ Three layers, each overriding the one before file by file:
 | =theme/PaperMod/layouts/home.html=                                 | home page, newest pages per section            |
 | =theme/PaperMod/layouts/_partials/extend_post_content.html=        | backlinks under each page                      |
 | =theme/PaperMod/content/search.md=                                 | search page (=/search/=)                       |
-| =theme/hugo-geekdoc/layouts/_default/single.html=                  | page template: table of contents, backlinks    |
+| =theme/hugo-geekdoc/layouts/_default/single.html=                  | page: text, headings at the right, backlinks   |
+| =theme/hugo-geekdoc/layouts/_default/list.html=, =taxonomy.html=   | home page, a category's notes                  |
+| =theme/hugo-geekdoc/layouts/_partials/menu.html=                   | left menu: categories (tags) with their notes  |
+| =theme/hugo-geekdoc/static/custom.css=, =blog-toc.js=              | the three columns, the heading being read      |
 | =theme/hugo-geekdoc/layouts/_partials/blog-backlinks.html=         | backlinks under the page text                  |
 | =theme/hugo-geekdoc/i18n/pl.yaml=                                  | Polish labels, which Geekdoc does not ship     |
 | =sites/docs/data/menu/more.yaml=                                   | links to the other sites under the left menu   |
@@ -11812,8 +11815,9 @@ Written for PaperMod: it fills the theme's =main= block and uses its
 =post_meta.html= partial. Another theme needs its own version.
 
 Current values: blog =['posts']=, 5 pages; journal site
-=['journal', 'posts']=, 1 per section. The docs site uses Geekdoc's
-own home page, =content/_index.md=.
+=['journal', 'posts']=, 1 per section. The docs site shows the text of
+=content/_index.md=, every category and the ten newest notes
+(=hugo/theme/hugo-geekdoc/layouts/_default/list.html=).
 
 ** Table of contents
 :PROPERTIES:
@@ -11823,8 +11827,12 @@ own home page, =content/_index.md=.
 =ShowToc = true= in the PaperMod sites. PaperMod draws the table of
 contents only when the page has headings, so short notes without
 headings get none; =TocOpen = false= keeps it folded. On the docs site
-it opens the page, above the text, levels 2 to 4, again only when the
-page has headings; =blogToC = false= in =[params]= turns it off. Org headings
+it stands at the right of the text and stays there while the page is
+scrolled, with the heading being read marked; on a narrow screen it is a
+button in the corner that opens the list.  Levels 2 to 4, again only
+when the page has headings; =blogToC = false= in =[params]= turns it off.
+Headings with the same title get anchors of their own (=setup=,
+=setup-1=), so each entry leads to its own heading. Org headings
 become =##= and deeper (the page title is the =#=), and journal entries
 list their =* HH:MM= headings.
 
@@ -11842,10 +11850,9 @@ page path → paths of the pages linking to it. It already holds every
 note's links in its incremental state, so this reads nothing extra, and
 the file is rewritten only when it changes. In PaperMod the partial
 fills an empty hook, =extend_post_content.html=, after the page content.
-Geekdoc has no such hook, so its =_default/single.html= is overridden
-by a copy with two additions, the table of contents and a call to
-=blog-backlinks.html=; everything else in it is Geekdoc 4.1's template,
-to be compared with the theme's copy after an upgrade.
+Geekdoc has no such hook, so its =_default/single.html= is overridden;
+it calls Geekdoc 4.1's own partials, to be compared with the theme's
+copy after an upgrade.
 
 Only pages of the same site count: a private note, or a page of
 another site linking here, never appears in the list.
@@ -11854,6 +11861,28 @@ The common Hugo approach, a template searching every page's text for
 links to the current one, was not used: it costs pages × pages string
 searches, which for the journal site (over 3000 pages, 11 MB of text)
 means about ten million searches per build.
+
+** Sites built by a server
+:PROPERTIES:
+:CUSTOM_ID: blog-server
+:END:
+
+=tools/blog-sites-build.el= generates sites of notes without an
+interactive Emacs, from a clone of the notes: the pages do not depend on
+an Emacs running anywhere.  The exporter, theme and templates are those
+of the docs site here, so =C-c n x b v= shows what the server will.
+
+#+begin_src sh
+emacs -Q --batch -l tools/blog-sites-build.el SETTINGS SITES
+#+end_src
+
+SETTINGS names the notes, the sites with their titles and addresses, and
+a start page linking to them; its form is in the file's commentary.  Hugo
+is run by the caller.  A note goes on a site by the same two rules as
+here, keyword and silo.  The other keywords are its categories, except
+the silo's own (=docu=).  A private silo, or a silo's keyword as the
+keyword of a section, stops the run (SAFETY.org 1.2).  Exit status 3: the
+sites are there, but notes were left out; each is named with the reason.
 
 ** Documentation theme
 :PROPERTIES:

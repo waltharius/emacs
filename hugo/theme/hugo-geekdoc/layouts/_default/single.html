@@ -1,38 +1,43 @@
 {{- /*
-  Geekdoc's single-page template with two additions, both marked below:
-  the page's table of contents above the text, and backlinks under it.
+  A note: its text, and the list of its headings at the right.
 
-  Belongs to modules/46-blog.el, which copies it into every site using
-  hugo-geekdoc (hugo/theme/hugo-geekdoc/ -> <site>/).  Geekdoc has no
-  injection hooks around the content, so the template itself is
-  overridden; everything outside the two additions is Geekdoc 4.1's
-  layouts/_default/single.html unchanged.  After a theme upgrade,
-  compare it with the theme's copy.
+  Belongs to modules/700-output/746-blog.el, which copies it into every
+  site using hugo-geekdoc (hugo/theme/hugo-geekdoc/ -> <site>/).  Geekdoc
+  has no injection hooks around the content, so the template itself is
+  overridden; page header, metadata and content are Geekdoc 4.1's own
+  partials, called as its layouts/_default/single.html calls them.  After
+  a theme upgrade, compare the two.
+
+  The look is static/custom.css (the file Geekdoc keeps free for a
+  site's own rules), the marking of the heading being read
+  static/blog-toc.js.
 
   hugo.toml, [params]:
-    blogToC         false hides the table of contents, default true
-    geekdocToC      deepest level shown, default 6 (Geekdoc's own)
+    blogToC         false hides the list of headings, default true
     backlinksTitle  heading of the backlinks, see blog-backlinks.html
+  Levels shown: [markup.tableOfContents].
 */ -}}
 {{ define "main" }}
   {{ partial "page-header" . }}
 
-
-  <article
-    class="gdoc-markdown gdoc-markdown__align--{{ default "left" (.Page.Params.geekdocAlign | lower) }}"
-    id="main-content" tabindex="-1"
-  >
-    <h1>{{ partial "utils/title" . }}</h1>
-    {{ partial "page-metadata" . }}
-    {{- /* Added: table of contents, only for a page with headings. */ -}}
-    {{ if and (ne site.Params.blogToC false) (findRE `<li>` .TableOfContents 1) }}
-      <div class="gdoc-toc gdoc-toc__level--{{ default 6 site.Params.geekdocToC }}">
+  {{ $toc := and (ne site.Params.blogToC false) (findRE `<li>` .TableOfContents 1) }}
+  <div class="blog-page">
+    <article
+      class="gdoc-markdown gdoc-markdown__align--{{ default "left" (.Page.Params.geekdocAlign | lower) }}"
+      id="main-content" tabindex="-1"
+    >
+      <h1>{{ partial "utils/title" . }}</h1>
+      {{ partial "page-metadata" . }}
+      {{ partial "blog-tags.html" . }}
+      {{ partial "utils/content" . }}
+      {{ partial "blog-backlinks.html" . }}
+    </article>
+    {{ if $toc }}
+      <details class="blog-toc" open>
+        <summary>{{ i18n "blog_toc_title" }}</summary>
         {{ .TableOfContents }}
-        <hr />
-      </div>
+      </details>
+      <script src="{{ "blog-toc.js" | relURL }}" defer></script>
     {{ end }}
-    {{ partial "utils/content" . }}
-    {{- /* Added: pages of this site linking here. */ -}}
-    {{ partial "blog-backlinks.html" . }}
-  </article>
+  </div>
 {{ end }}

@@ -1,0 +1,10 @@
+{{- /* Notes as a list: title, date, categories.  Context: the pages. */ -}}
+<ul class="blog-notes">
+  {{ range . }}
+    <li>
+      <a class="gdoc-markdown__link" href="{{ .RelPermalink }}">{{ .Title }}</a>
+      {{ with .Date }}<time datetime="{{ .Format "2006-01-02" }}">{{ .Format "2006-01-02" }}</time>{{ end }}
+      {{ partial "blog-tags.html" . }}
+    </li>
+  {{ end }}
+</ul>

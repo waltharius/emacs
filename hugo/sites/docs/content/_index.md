@@ -3,7 +3,5 @@
 title = "Dokumentacja"
 +++
 
-Notatki techniczne oznaczone słowem kluczowym `pubdoc` oraz pliki
-umieszczone tu ręcznie (`C-c n x b f`). Spis stron po lewej, wyszukiwarka
-nad nim, spis treści na początku każdej strony, a pod nią strony, które
-do niej linkują.
+Notatki oznaczone słowem kluczowym `pubdoc` oraz pliki umieszczone tu
+ręcznie (`C-c n x b f`). Kategorie to pozostałe słowa kluczowe notatki.

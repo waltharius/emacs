@@ -64,3 +64,7 @@ pagination_page_state: "{{ .PageNumber }}/{{ .TotalPages }}"
 video_unsupported: Twoja przeglądarka nie obsługuje odtwarzania wideo.
 
 blog_backlinks_title: Linkują tutaj
+blog_toc_title: Na tej stronie
+blog_categories: Kategorie
+blog_uncategorised: bez kategorii
+blog_latest: Najnowsze

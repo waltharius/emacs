@@ -674,6 +674,7 @@ Links are rewritten line by line outside fenced code blocks; see
 ;; every save while the preview runs.
 
 (defvar org-hugo-base-dir)
+(defvar org-hugo-anchor-functions)
 (defvar org-export-filter-parse-tree-functions)
 (declare-function org-hugo-link "ext:ox-hugo" (link desc info))
 (declare-function org-hugo-slug "ext:ox-hugo" (str &optional allow-double-hyphens))
@@ -781,6 +782,8 @@ and the failure is reported."
                 ;; with an image when the directory is missing.
                 (_ (make-directory (expand-file-name "static" org-hugo-base-dir) t))
                 (org-export-with-broken-links 'mark)
+                ;; A repeated heading gets an anchor of its own (000-core.el).
+                (org-hugo-anchor-functions (my/hugo-unique-anchor-functions))
                 ;; No code of a document runs while it is exported: the
                 ;; site is regenerated on every save while the preview
                 ;; runs (outside review 2026-10-27).

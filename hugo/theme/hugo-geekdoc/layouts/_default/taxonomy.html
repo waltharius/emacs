@@ -1,0 +1,10 @@
+{{- /*
+  A category: every note with that tag, by title.
+  Belongs to modules/700-output/746-blog.el, like single.html.
+*/ -}}
+{{ define "main" }}
+  <article class="gdoc-markdown gdoc-markdown__align--left" id="main-content" tabindex="-1">
+    <h1>{{ .LinkTitle }}</h1>
+    {{ partial "blog-note-list.html" .RegularPages.ByTitle }}
+  </article>
+{{ end }}

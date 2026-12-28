@@ -10,6 +10,7 @@ defaultContentLanguage = 'pl'
 title = 'Dokumentacja'
 theme = 'hugo-geekdoc'
 pluralizeListTitles = false
+capitalizeListTitles = false
 disablePathToLower = true
 
 [markup.goldmark.renderer]
@@ -22,13 +23,13 @@ disablePathToLower = true
   endLevel = 4
 
 [params]
-  # Left menu: the folder tree of content/, here the docs section.
-  geekdocCollapseAllSections = false
+  # The left menu lists categories (tags), the right column the headings
+  # of the note: hugo/theme/hugo-geekdoc/.
   # One section only: the trail would read 'Dokumentacja / Dokumentacja'.
   geekdocBreadcrumb = false
+  # "Next" and "previous" follow Geekdoc's tree of folders, which these
+  # sites do not show.
+  geekdocNextPrev = false
   # Full-text search over the site, built into the theme.
   geekdocSearch = true
-  geekdocToC = 4
-  # Table of contents above the text and backlinks under it come from
-  # hugo/theme/hugo-geekdoc/layouts/_default/single.html.
   backlinksTitle = 'Linkują tutaj'

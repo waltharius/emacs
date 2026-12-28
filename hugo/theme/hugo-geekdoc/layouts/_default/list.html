@@ -1,0 +1,32 @@
+{{- /*
+  The home page, a section's page: its own text, then the notes.  The home
+  page also shows every category.  Geekdoc's list.html shows the text
+  only, the notes being in its menu of folders, which these sites replace
+  (_partials/menu.html).
+
+  Belongs to modules/700-output/746-blog.el, like single.html.
+*/ -}}
+{{ define "main" }}
+  {{ partial "page-header" . }}
+
+  <article class="gdoc-markdown gdoc-markdown__align--left" id="main-content" tabindex="-1">
+    <h1>{{ partial "utils/title" . }}</h1>
+    {{ partial "utils/content" . }}
+    {{ if and .IsHome site.Taxonomies.tags }}
+      <h2>{{ i18n "blog_categories" }}</h2>
+      <p class="blog-tags">
+        {{ range site.Taxonomies.tags.Alphabetical }}
+          <a href="{{ .Page.RelPermalink }}">{{ .Page.LinkTitle }} <span>{{ .Count }}</span></a>
+        {{ end }}
+      </p>
+    {{ end }}
+    {{ if .IsHome }}
+      {{ with first 10 site.RegularPages.ByDate.Reverse }}
+        <h2>{{ i18n "blog_latest" }}</h2>
+        {{ partial "blog-note-list.html" . }}
+      {{ end }}
+    {{ else }}
+      {{ partial "blog-note-list.html" .RegularPages.ByTitle }}
+    {{ end }}
+  </article>
+{{ end }}
