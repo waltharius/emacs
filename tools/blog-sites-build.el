@@ -154,6 +154,22 @@ TEXT is its home page, LINKS the (NAME . URL) pairs under its menu."
     (unless ready
       (my/blog-sites-build--fail "%s: the theme is not installed" (car site)))))
 
+(defun my/blog-sites-build--prune (site)
+  "Delete every page of SITE that belongs to no published note.
+The module prunes the folders of its sections; the whole content/ is this
+tool's, so a page anywhere else is left over and would stay readable."
+  (let* ((content (expand-file-name "content/" (my/blog--directory site)))
+         (keep (cons "_index.md"
+                     (append
+                      (mapcar (lambda (section) (concat (car section) "/_index.md"))
+                              (plist-get (cdr site) :sections))
+                      (mapcar (lambda (entry) (format "%s/%s.md" (cadr entry) (cddr entry)))
+                              (plist-get (my/blog--read-state site) :index))))))
+    (dolist (file (directory-files-recursively content "\\.md\\'"))
+      (unless (member (file-relative-name file content) keep)
+        (message "%s: removed %s" (car site) (file-relative-name file content))
+        (delete-file file)))))
+
 (defun my/blog-sites-build--left-out (site)
   "Return (FILE REASON) for every note of SITE that has no current page."
   (append (plist-get (my/blog--plan site) :refused)
@@ -198,6 +214,7 @@ TEXT is its home page, LINKS the (NAME . URL) pairs under its menu."
     (dotimes (_ 2)
       (dolist (site sites)
         (my/blog--start (car site) (list :write t :quiet t))))
+    (mapc #'my/blog-sites-build--prune sites)
     (when start
       (my/blog-sites-build--prepare
        start

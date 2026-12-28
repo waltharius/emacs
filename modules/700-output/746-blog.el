@@ -1230,6 +1230,21 @@ on the docs site, made `hugo server' exit (2026-10-28)."
 (defvar org-export-filter-example-block-functions)
 (defvar org-export-filter-fixed-width-functions)
 
+(defun my/blog--drop-place-keywords ()
+  "Delete ox-hugo's keywords for the place of a page from this buffer.
+A note may carry them, and its page would land where this module neither
+looks for it nor removes it.  Lines shown in a block are text and stay."
+  (let ((case-fold-search t))
+    (goto-char (point-min))
+    (while (re-search-forward
+            "^[ \t]*#\\+hugo_\\(?:base_dir\\|section\\|bundle\\):.*\n?" nil t)
+      (let ((start (match-beginning 0))
+            (end (match-end 0)))
+        (when (save-excursion (goto-char start)
+                              (eq (org-element-type (org-element-at-point)) 'keyword))
+          (delete-region start end)
+          (goto-char start))))))
+
 (defun my/blog--export-file (site file section slug targets)
   "Export FILE to SECTION of SITE as SLUG, resolving links through TARGETS.
 Returns the path of the Markdown file written."
@@ -1302,12 +1317,20 @@ Returns the path of the Markdown file written."
       ;; Mode hooks set up fonts, visual fill, transclusion and more,
       ;; none of which an export needs.
       (delay-mode-hooks (org-mode))
+      (my/blog--drop-place-keywords)
       (goto-char (point-min))
       ;; ox-hugo reports each file it writes; thousands of such lines
       ;; would bury everything else in *Messages*.
-      (let ((inhibit-message t)
-            (message-log-max nil))
-        (org-hugo-export-to-md)))))
+      (let* ((inhibit-message t)
+             (message-log-max nil)
+             (page (my/blog--page-file site section slug))
+             (written (org-hugo-export-to-md)))
+        ;; A page anywhere else would stay when the note is unpublished.
+        (unless (and written (file-equal-p written page))
+          (when (and written (file-exists-p written))
+            (delete-file written))
+          (error "The page was not written to %s" page))
+        written))))
 
 (defun my/blog--save-notes ()
   "Save every modified buffer visiting a file in the notes tree.

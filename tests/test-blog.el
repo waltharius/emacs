@@ -325,6 +325,48 @@ not only the second copy: root could overwrite the file anyway."
             (should (equal (file-modes to) #o644))))
       (delete-directory dir t))))
 
+(ert-deftest my/blog-test-note-does-not-choose-its-place ()
+  "Keywords of ox-hugo in a note do not move its page: it is where the
+module looks for it, so a second run has nothing to export and removing
+the keyword removes the page.  The same keywords shown in a block stay."
+  (skip-unless (require 'ox-hugo nil t))
+  (my/blog-test--with-notes
+      '(("docu/20260110T100000--a__docu_pubdoc.org"
+         . "#+title: A\n#+hugo_section: posts\n#+begin_example\n#+hugo_section: shown\n#+end_example\n")
+        ("docu/20260111T100000--b__docu_pubdoc.org"
+         . "#+title: B\n#+hugo_bundle: x\n\nText.\n")
+        ("docu/20260112T100000--c__docu_pubdoc.org"
+         . "#+title: C\n#+hugo_base_dir: /nonexistent/\n\nText.\n"))
+    (let ((pages (lambda ()
+                   (mapcar (lambda (f) (file-relative-name f site))
+                           (directory-files-recursively site "\\.md\\'")))))
+      (my/blog-test--export site)
+      (should (equal (funcall pages) '("content/notes/a.md" "content/notes/b.md"
+                                       "content/notes/c.md")))
+      (should (string-match-p "hugo_section: shown"
+                              (my/blog-test--file (expand-file-name "content/notes/a.md" site))))
+      (let ((my/blog-sites `(("s" :directory ,site
+                              :sections (("notes" :keyword "pubdoc" :silos ("docu")))))))
+        (should-not (plist-get (my/blog--plan (car my/blog-sites)) :todo))
+        (should-not (plist-get (my/blog--read-state (car my/blog-sites)) :retry)))
+      (rename-file (expand-file-name "docu/20260110T100000--a__docu_pubdoc.org" my-notes-dir)
+                   (expand-file-name "docu/20260110T100000--a__docu.org" my-notes-dir))
+      (my/blog-test--export site)
+      (should-not (member "content/notes/a.md" (funcall pages))))))
+
+(ert-deftest my/blog-test-batch-removes-stray-pages ()
+  "A page no published note has is removed wherever it is in content/."
+  (skip-unless (require 'ox-hugo nil t))
+  (my/blog-test--with-notes
+      '(("docu/20260110T100000--a__docu_pubdoc.org" . "#+title: A\n\nText.\n"))
+    (let ((stray (expand-file-name "sites/docu/content/posts/old.md" root)))
+      (make-directory (file-name-directory stray) t)
+      (with-temp-file stray (insert "PRIVATE"))
+      (should (eq 0 (car (my/blog-test--batch root my/blog-test--batch-sites))))
+      (should-not (file-exists-p stray))
+      (should (file-exists-p (expand-file-name "sites/docu/content/notes/a.md" root)))
+      (should (file-exists-p (expand-file-name "sites/docu/content/_index.md" root))))))
+
 (ert-deftest my/blog-test-batch-names-notes-left-out ()
   "A note that includes one off the site is left out and named, the others
 are generated, and the exit status says so."
