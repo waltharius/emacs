@@ -1,9 +1,23 @@
-// The list of headings beside a note (layouts/_default/single.html of
-// modules/700-output/746-blog.el): marks the heading being read, keeps
-// the mark in view in a long list, and on a narrow screen keeps the list
-// closed until its button is pressed.
+// The two lists beside a page, on the sites of modules/700-output/746-blog.el
+// and 747-repo-docs.el (loaded by layouts/_partials/head/custom.html).
+
+// The menu at the left scrolls by itself: it starts at the entry of the
+// page being read, which may be far down.
+(() => {
+  const menu = document.querySelector(".gdoc-nav");
+  const entry = menu?.querySelector("[aria-current], .is-active");
+  if (!entry) return;
+  const box = menu.getBoundingClientRect();
+  const at = entry.getBoundingClientRect();
+  if (at.bottom > box.bottom) menu.scrollTop += at.top - box.top - box.height / 2;
+})();
+
+// The headings at the right (_partials/blog-toc.html): marks the one being
+// read, keeps the mark in view in a long list, and on a narrow screen keeps
+// the list closed until its button is pressed.
 (() => {
   const toc = document.querySelector(".blog-toc");
+  if (!toc) return;
   const page = toc.parentElement;
   const narrow = matchMedia("(max-width: 75rem)");
   const links = [...toc.querySelectorAll("a")];

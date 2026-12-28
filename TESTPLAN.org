@@ -1722,7 +1722,7 @@ pandoc and vault of this machine.
 ** R42. Repository docs: Org files [0/3]
 - [ ] Under =emacs=: BACKLOG, function_helper, SAFETY, TESTING,
       TESTPLAN as pages with their titles; tables and code blocks
-      readable; the page's table of contents above the text, not a
+      readable; the page's table of contents beside the text, not a
       second one from the file.
 - [ ] In =function_helper=, a link to a heading (e.g. =#repo-docs=)
       jumps to it.

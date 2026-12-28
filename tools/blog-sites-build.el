@@ -107,12 +107,27 @@
   ;; A JSON string is a TOML basic string too.
   (format "+++\ntitle = %s\n+++\n\n%s\n" (json-encode-string title) (or text "")))
 
+(defun my/blog-sites-build--icon (site)
+  "Give SITE the Emacs icon as its tab icon, over the theme's.
+Copied from the Emacs that runs this, which ships it in SVG and PNG."
+  (let ((icons (expand-file-name "images/icons/hicolor/" data-directory))
+        (target (expand-file-name "static/favicon/" (my/blog--directory site))))
+    (make-directory target t)
+    (pcase-dolist (`(,from . ,to) '(("scalable/apps/emacs.svg" . "favicon.svg")
+                                    ("32x32/apps/emacs.png" . "favicon-32x32.png")
+                                    ("16x16/apps/emacs.png" . "favicon-16x16.png")))
+      (let ((icon (expand-file-name from icons)))
+        ;; An Emacs built without them: the theme's icon stays.
+        (when (file-readable-p icon)
+          (copy-file icon (expand-file-name to target) t))))))
+
 (defun my/blog-sites-build--prepare (site text links)
   "Write the files of SITE that are not notes: theme, layouts, settings.
 TEXT is its home page, LINKS the (NAME . URL) pairs under its menu."
   (let ((title (plist-get (cdr site) :title))
         (ready nil) (done nil))
     (my/blog--sync-templates site)
+    (my/blog-sites-build--icon site)
     ;; The settings are those of the laptop's site on this theme; a file
     ;; in config/_default/ is merged over them by Hugo.
     (copy-file (expand-file-name "sites/docs/hugo.toml" my/blog-template-directory)

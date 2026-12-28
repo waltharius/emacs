@@ -69,9 +69,10 @@
 ;;     URL of the page they become, anchors kept; links Hugo would not
 ;;     find, or leading out of the repository, are left as written and
 ;;     listed in the report.
-;; Above the text of every page with headings sits its table of
-;; contents (`my/repo-docs-toc'), from Geekdoc's templates overridden in
-;; the site's layouts/ -- Geekdoc has no hook there.
+;; Beside the text of every page with headings stands the list of them
+;; (`my/repo-docs-toc'), in view while the page scrolls; from Geekdoc's
+;; templates overridden in the site's layouts/ -- Geekdoc has no hook
+;; there -- and files shared with 746-blog.el.
 ;;
 ;; URLs are the site path in lower case: docs/BACKUPS.md of nixos is read
 ;; at /nixos/docs/backups/.  They are written into each page's `url', so a link
@@ -265,7 +266,7 @@ downloaded by hand gives the value for a new release."
   :group 'my/repo-docs)
 
 (defcustom my/repo-docs-toc t
-  "Non-nil shows a table of contents above the text of each page.
+  "Non-nil shows a table of contents beside the text of each page.
 Only pages with headings below the title get one."
   :type 'boolean
   :group 'my/repo-docs)
@@ -1033,58 +1034,70 @@ disableKinds = [\"taxonomy\", \"term\", \"RSS\"]
   geekdocCollapseAllSections = true
   geekdocBreadcrumb = true
   geekdocSearch = true
-  geekdocToC = 4
-  repoDocsToC = %s
+  blogToC = %s
 "
           (json-encode-string (format "http://localhost:%d/" my/repo-docs-port))
           (json-encode-string my/repo-docs-title)
           (json-encode-string my/repo-docs--theme-name)
           (if my/repo-docs-toc "true" "false")))
 
-;; Geekdoc's page templates with one addition, the table of contents
-;; above the text.  Geekdoc has no hook there, so the templates are
-;; overridden; outside the marked block both are Geekdoc 4.1's own
+;; Geekdoc's page templates with one addition, the list of headings
+;; beside the text.  Geekdoc has no hook there, so the templates are
+;; overridden; outside the marked parts both are Geekdoc 4.1's own
 ;; layouts/_default/single.html and list.html, to be compared with the
 ;; theme's after an upgrade.  Written into the site's layouts/ on every
-;; run, like hugo.toml.
-(defconst my/repo-docs--toc-block
-  "    {{- /* Added by 747-repo-docs.el: table of contents. */ -}}
-    {{ if and site.Params.repoDocsToC (findRE `<li>` .TableOfContents 1) }}
-      <div class=\"gdoc-toc gdoc-toc__level--{{ default 6 site.Params.geekdocToC }}\">
-        {{ .TableOfContents }}
-        <hr />
-      </div>
-    {{ end }}
-"
-  "Template block inserted before the content of a page.")
+;; run, like hugo.toml.  The list itself, its style and its script are
+;; those of the sites of notes (746-blog.el), copied from hugo/ in this
+;; repository: one look, changed in one place.
+
+(defconst my/repo-docs--shared-directory
+  (expand-file-name "../../hugo/theme/hugo-geekdoc/"
+                    (file-name-directory (or load-file-name buffer-file-name)))
+  "Folder of the Geekdoc files shared with the sites of 746-blog.el.
+Found from this file: tools/repo-docs-build.el runs the module with
+another `user-emacs-directory'.")
+
+(defconst my/repo-docs--shared-files
+  '("layouts/_partials/blog-toc.html" "layouts/_partials/head/custom.html"
+    "static/custom.css" "static/blog-toc.js")
+  "Files of `my/repo-docs--shared-directory' this site uses.")
 
 (defun my/repo-docs--layout (metadata)
-  "Return a Geekdoc page template with the table of contents.
+  "Return a Geekdoc page template with the headings beside the text.
 METADATA is the template line that prints the page metadata, the only
 line in which Geekdoc's single.html and list.html differ."
   (concat "{{ define \"main\" }}
   {{ partial \"page-header\" . }}
 
-
+  {{- /* Added by 747-repo-docs.el: this frame and blog-toc.html. */ -}}
+  <div class=\"blog-page\">
   <article
     class=\"gdoc-markdown gdoc-markdown__align--{{ default \"left\" (.Page.Params.geekdocAlign | lower) }}\"
     id=\"main-content\" tabindex=\"-1\"
   >
     <h1>{{ partial \"utils/title\" . }}</h1>
     " metadata "
-" my/repo-docs--toc-block
-"    {{ partial \"utils/content\" . }}
+    {{ partial \"utils/content\" . }}
   </article>
+  {{ partial \"blog-toc.html\" . }}
+  </div>
 {{ end }}
 "))
 
 (defun my/repo-docs--layouts ()
   "Return the generated layout files as (RELATIVE-PATH . TEXT)."
-  (list (cons "layouts/_default/single.html"
-              (my/repo-docs--layout "{{ partial \"page-metadata\" . }}"))
-        (cons "layouts/_default/list.html"
-              (my/repo-docs--layout
-               "{{ if ne .Kind \"home\" }}{{ partial \"page-metadata\" . }}{{ end }}"))))
+  (append
+   (list (cons "layouts/_default/single.html"
+               (my/repo-docs--layout "{{ partial \"page-metadata\" . }}"))
+         (cons "layouts/_default/list.html"
+               (my/repo-docs--layout
+                "{{ if ne .Kind \"home\" }}{{ partial \"page-metadata\" . }}{{ end }}")))
+   (mapcar (lambda (name)
+             (cons name (with-temp-buffer
+                          (insert-file-contents
+                           (expand-file-name name my/repo-docs--shared-directory))
+                          (buffer-string))))
+           my/repo-docs--shared-files)))
 
 (defun my/repo-docs--write-if-changed (file text)
   "Write TEXT to FILE unless it already holds exactly that.  Return t if written."

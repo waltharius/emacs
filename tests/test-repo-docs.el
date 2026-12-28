@@ -787,6 +787,26 @@ file, under its title, and exits 0."
       (should (string-match-p "^title: \"A\"$" (my/rd-test--page content "nixos/docs/a.md")))
       (should (string-match-p "title = \"Docs\"" (my/rd-test--read (expand-file-name "hugo.toml" site)))))))
 
+(ert-deftest my/rd-test-batch-headings-beside-the-text ()
+  "The site gets the list of headings, its style and its script from the
+files shared with 746-blog, in a batch run too, whose
+`user-emacs-directory' is a sandbox; both page templates show it."
+  (my/rd-test--with-repos '(("nixos" (("README.md" . "# NixOS\n"))))
+    (my/rd-test--theme-in-place site)
+    (let* ((settings (my/rd-test--settings my/repo-docs-repositories))
+           (result (unwind-protect (my/rd-test--batch (list settings site))
+                     (delete-file settings))))
+      (should (equal (nth 0 result) 0))
+      (dolist (name my/repo-docs--shared-files)
+        (should (equal (my/rd-test--read (expand-file-name name site))
+                       (my/rd-test--read
+                        (expand-file-name (concat "hugo/theme/hugo-geekdoc/" name)
+                                          my/test-repo)))))
+      (dolist (name '("single.html" "list.html"))
+        (should (string-match-p
+                 (regexp-quote "{{ partial \"blog-toc.html\" . }}")
+                 (my/rd-test--read (expand-file-name (concat "layouts/_default/" name) site))))))))
+
 (ert-deftest my/rd-test-batch-missing-repository-fails ()
   "A repository of the settings that is not there fails the run: on a
 server it means the clone is gone, not a laptop without it."

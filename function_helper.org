@@ -11397,7 +11397,8 @@ Three layers, each overriding the one before file by file:
 | =theme/hugo-geekdoc/layouts/_default/single.html=                  | page: text, headings at the right, backlinks   |
 | =theme/hugo-geekdoc/layouts/_default/list.html=, =taxonomy.html=   | home page, a category's notes                  |
 | =theme/hugo-geekdoc/layouts/_partials/menu.html=                   | left menu: categories (tags) with their notes  |
-| =theme/hugo-geekdoc/static/custom.css=, =blog-toc.js=              | the three columns, the heading being read      |
+| =theme/hugo-geekdoc/layouts/_partials/blog-toc.html=               | the headings at the right; repo docs use it too |
+| =theme/hugo-geekdoc/static/custom.css=, =blog-toc.js=              | the three columns, scrollbars, current heading |
 | =theme/hugo-geekdoc/layouts/_partials/blog-backlinks.html=         | backlinks under the page text                  |
 | =theme/hugo-geekdoc/i18n/pl.yaml=                                  | Polish labels, which Geekdoc does not ship     |
 | =sites/docs/data/menu/more.yaml=                                   | links to the other sites under the left menu   |
@@ -11893,7 +11894,7 @@ The docs site uses Geekdoc ([[https://github.com/thegeeklab/hugo-geekdoc]]),
 the theme of the NixOS documentation site ([[#repo-docs][Repo docs]]):
 the pages of =content/docs/= as a menu on the left, the search field
 above it, links to the journal site and the blog under it (=Więcej=,
-from =data/menu/more.yaml=), the table of contents at the top of each
+from =data/menu/more.yaml=), the table of contents at the right of each
 page and backlinks at the bottom, light, dark or automatic from the
 switch in the header. Geekdoc ships no Polish labels; =i18n/pl.yaml= in
 the theme layer provides them, since with =defaultContentLanguage = 'pl'=
@@ -11939,6 +11940,9 @@ image works; for a PNG, name it in =[params.assets]= (PaperMod) or
 save it as =static/favicon/favicon-32x32.png= (Geekdoc). Browsers cache icons
 hard: a changed one may need a reload bypassing the cache
 (=Ctrl+Shift+R=).
+
+The sites a server builds ([[#blog-server][Sites built by a server]])
+have the Emacs icon, copied from the Emacs that builds them.
 
 ** Commands
 :PROPERTIES:
@@ -12156,7 +12160,7 @@ URL, its digest (=sha256sum= on a copy downloaded by hand), then delete
 | =my/repo-docs-remote= | nil | rsync destination =p= uploads to; nil: not published |
 | =my/repo-docs-rsync-program= | =rsync= | rsync executable |
 | =my/repo-docs-regenerate-on-save= | =t= | regenerate on saving a repository =.md= while the server runs |
-| =my/repo-docs-toc= | =t= | table of contents above the text of pages with headings |
+| =my/repo-docs-toc= | =t= | table of contents beside the text of pages with headings |
 | =my/repo-docs-theme-url= | Geekdoc =v4.1.4= bundle | where the theme comes from |
 | =my/repo-docs-theme-sha256= | its SHA-256 | digest checked before unpacking; nil does not check |
 
@@ -12268,12 +12272,15 @@ Examples from the =nixos= repository:
   one folder (=README.md= and =README.txt=, or =CHANGELOG.md= beside
   =changelog/README.md=) — stop the run without changing anything; the
   report names them.
-- *Table of contents* above the text of every page with headings, H2
-  to H4 (the H1 is the title). Geekdoc draws one only through a
+- *Table of contents* at the right of every page with headings, H2 to
+  H4 (the H1 is the title), in view while the page scrolls; on a narrow
+  screen a button in the corner. Geekdoc draws one only through a
   shortcode, so each run also writes =layouts/_default/single.html= and
-  =list.html= into the site: Geekdoc 4.1's own templates with that one
-  block added, to be compared with the theme's after an upgrade.
-  =my/repo-docs-toc= turns it off (=repoDocsToC= in =hugo.toml=).
+  =list.html= into the site: Geekdoc 4.1's own templates in a frame with
+  the list, to be compared with the theme's after an upgrade.  The list,
+  =custom.css= and =blog-toc.js= are the files of the notes sites,
+  =hugo/theme/hugo-geekdoc/=: a change there changes both.
+  =my/repo-docs-toc= turns the list off (=blogToC= in =hugo.toml=).
 - Only files whose text changed are rewritten, so =hugo server=
   reloads only what changed.
 

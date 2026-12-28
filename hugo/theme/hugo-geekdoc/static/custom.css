@@ -1,5 +1,5 @@
-/* The sites of modules/700-output/746-blog.el on Geekdoc: categories at
-   the left, the note, its headings at the right, both lists in view
+/* The sites of modules/700-output/746-blog.el and the repository docs of
+   747-repo-docs.el on Geekdoc: the menu at the left, the page, its headings at the right, both lists in view
    wherever the page is scrolled.  Geekdoc loads this file last and leaves
    it to the site.  Colours are the theme's, so dark mode follows. */
 
@@ -15,7 +15,18 @@ html, body { overflow-x: clip; }
 .blog-page { display: flex; gap: 2.5rem; align-items: flex-start; }
 .blog-page > article { flex: 1 1 auto; min-width: 0; }
 
-/* The headings of the note. */
+/* Scrollbars of the two lists and of code: thin, in a faint shade of the
+   text.  The browser's own follow the desktop's theme, not the site's:
+   black bars on a white page.  The bar of the window stays as it is. */
+.gdoc-nav, .blog-toc, .gdoc-markdown pre, .gdoc-markdown pre code {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--body-font-color) 20%, transparent) transparent;
+}
+.gdoc-nav:hover, .blog-toc:hover {
+  scrollbar-color: color-mix(in srgb, var(--body-font-color) 45%, transparent) transparent;
+}
+
+/* The headings of the page. */
 .blog-toc { flex: 0 0 17rem; position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow-y: auto; font-size: .9rem; border-left: 1px solid var(--accent-color); padding-left: 1rem; }
 .blog-toc summary, .blog-category summary { cursor: pointer; font-weight: 600; }
 .blog-toc ul { list-style: none; margin: .25rem 0; padding-left: .75rem; }
@@ -41,7 +52,9 @@ html, body { overflow-x: clip; }
 .blog-notes .blog-tags { margin: .3rem 0 0; }
 
 @media (min-width: 41.01rem) {
-  .gdoc-nav { position: sticky; top: 1rem; align-self: flex-start; max-height: calc(100vh - 2rem); overflow-y: auto; }
+  .gdoc-nav { margin-right: 1.5rem; position: sticky; top: 1rem; align-self: flex-start; max-height: calc(100vh - 2rem); overflow: hidden auto; }
+  /* As wide as the scrollbar leaves, not a fixed width that would call for a second bar. */
+  .gdoc-nav nav { width: auto; padding-right: 1rem; }
 }
 
 /* No room for the third column: the headings become a button in the

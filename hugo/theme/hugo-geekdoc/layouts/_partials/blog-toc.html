@@ -1,0 +1,20 @@
+{{- /*
+  The headings of a page, beside its text: the last child of .blog-page.
+  Nothing for a page without headings.
+
+  Used by the sites of modules/700-output/746-blog.el (_default/single.html)
+  and by the repository docs of 747-repo-docs.el, which copies this file,
+  head/custom.html, custom.css and blog-toc.js into its site.  The look is
+  static/custom.css, the marking of the heading being read
+  static/blog-toc.js.
+
+  hugo.toml, [params]:
+    blogToC  false hides the list, default true
+  Levels shown: [markup.tableOfContents].
+*/ -}}
+{{- if and (ne site.Params.blogToC false) (findRE `<li>` .TableOfContents 1) }}
+<details class="blog-toc" open>
+  <summary>{{ i18n "blog_toc_title" | default "On this page" }}</summary>
+  {{ .TableOfContents }}
+</details>
+{{- end }}

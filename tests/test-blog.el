@@ -285,6 +285,10 @@ nowhere."
       (should-not (file-exists-p (expand-file-name "sites/docu/content/notes/c.md" root)))
       (should (equal (funcall read-page "docu/config/_default/hugo.toml")
                      "title = \"D \\\"q\\\"\"\n"))
+      (should (equal (funcall read-page "docu/static/favicon/favicon.svg")
+                     (my/blog-test--file
+                      (expand-file-name "images/icons/hicolor/scalable/apps/emacs.svg"
+                                        data-directory))))
       (let ((start (funcall read-page "start/content/_index.md")))
         (should (string-match-p (regexp-quote "(https://d.example.org/)") start))
         (should (string-match-p (regexp-quote "(https://p.example.org/)") start))))))
