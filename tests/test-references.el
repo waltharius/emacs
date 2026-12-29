@@ -74,6 +74,12 @@
   langid = {polish}
 }
 
+@book{anon1999,
+  title = {Bez autora},
+  date = {1999},
+  langid = {polish}
+}
+
 @book{brace2010,
   title = {{O} tytułach w klamrach},
   author = {{Instytut Badań}},
@@ -96,6 +102,7 @@ The caches of rendered entries start empty."
           (my/csl-bundled-locales-dir (expand-file-name "csl/locales/" my/test-repo))
           (my/csl-default-style "chicago-notes-bibliography.csl")
           (my/reference-short-style "mypks-short-reference.csl")
+          (my/reference-title-style "mypks-title-reference.csl")
           (my/bibliographic-note-fields-style "mypks-note-fields.csl")
           (my/reference-full-style nil)
           (my/reference--items nil)
@@ -166,6 +173,41 @@ without an author, a name in braces (an institution)."
                    "Edyta Ed (red.), /Tom zbiorowy/ (2005)"))
     (should (equal (my/ref-test-short "brace2010" "pl")
                    "Instytut Badań, /O tytułach w klamrach/ (2010)"))))
+
+(ert-deftest my/ref-test-title-reference ()
+  "C-c x T: the title, then the names, then the year; an editor named
+without a second pair of parentheses before the year's; \"and\" in the
+note's language; in Org between = signs, there without the slashes of
+the title, which Org would show as text right after =; and the short
+reference itself still author first."
+  (skip-unless (locate-library "citeproc"))
+  (my/ref-test-with-bib my/ref-test-bib
+    (dolist (case '(("baluk2018" "pl" "/Wodecki: tak mi wyszło/, Kamil Bałuk i Wacław Krupiński (2018)")
+                    ("baluk2018" "en" "/Wodecki: tak mi wyszło/, Kamil Bałuk and Wacław Krupiński (2018)")
+                    ("three2001" "pl" "/Trzy/, Anna Aa et al. (2001)")
+                    ("edited2005" "pl" "/Tom zbiorowy/, red. Edyta Ed (2005)")
+                    ("anon1999" "pl" "/Bez autora/ (1999)")))
+      (pcase-let ((`(,key ,language ,expected) case))
+        (should (equal (my/ref-test-in-note
+                        language (lambda () (my/reference-render
+                                             (list key) my/reference-title-style)))
+                       expected))))
+    (cl-letf (((symbol-function 'citar-select-refs)
+               (lambda (&rest _) '("baluk2018" "gogh1990"))))
+      (my/ref-test-in-note
+       "pl" (lambda ()
+              (let ((my/reference-short-verbatim t))
+                (call-interactively #'my/insert-title-reference))
+              (should (string-suffix-p
+                       "\n\n=Wodecki: tak mi wyszło, Kamil Bałuk i Wacław Krupiński (2018)=; =Listy, Vincent van Gogh (1990)="
+                       (buffer-string)))
+              (let ((my/reference-short-verbatim nil))
+                (insert "\n")
+                (my/insert-title-reference '("gogh1990")))
+              (should (string-suffix-p "\n/Listy/, Vincent van Gogh (1990)"
+                                       (buffer-string))))))
+    (should (equal (my/ref-test-short "gogh1990" "pl")
+                   "Vincent van Gogh, /Listy/ (1990)"))))
 
 (ert-deftest my/ref-test-reused-processor-renders-only-the-keys-asked ()
   "A second reference rendered with the same style shows that entry

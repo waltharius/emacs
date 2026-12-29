@@ -20,6 +20,7 @@
 ;;   2. C-c x f  -- reopen the file of the reference on the right
 ;;   3. C-c x R  -- insert the full reference at point, in the export style
 ;;   4. C-c x S  -- insert a short reference at point: Given Family, /Title/ (Year)
+;;   5. C-c x T  -- the same, title first: /Title/, Given Family (Year)
 
 ;;; Code:
 
@@ -587,9 +588,9 @@ after citar-denote has expanded its own."
 ;; ============================================================
 ;; REFERENCES AS TEXT, rendered by CSL
 ;; ============================================================
-;; C-c x S and C-c x R put a reference into a note as text, for notes
+;; C-c x S, T and R put a reference into a note as text, for notes
 ;; that stay plain text; a citation to be exported is [cite:@key]
-;; (C-c x i).  Both go through citeproc-el with a CSL style -- the
+;; (C-c x i).  All go through citeproc-el with a CSL style -- the
 ;; machinery that renders citations on export -- rather than through
 ;; fields glued together here: names come out as "Kamil Bałuk i Wacław
 ;; Krupiński" (BibLaTeX stores "Bałuk, Kamil and Krupiński, Wacław"),
@@ -599,7 +600,9 @@ after citar-denote has expanded its own."
 ;;
 ;; The short reference has a style of its own, bundled in csl/styles/
 ;; (Given Family, /Title/ (Year)); the full one uses the export style,
-;; so it reads as the entry of the exported bibliography does.  Either
+;; so it reads as the entry of the exported bibliography does.  The
+;; title-first one (/Title/, Given Family (Year)) is for a sentence about
+;; a book, as in the journal: a citation names the author first.  Each
 ;; can be another CSL style, put in `my/csl-styles-dir'.
 ;;
 ;; The entries are read from the bibliography files as the export reads
@@ -617,17 +620,28 @@ is.  The default gives \"Given Family i Given Family, /Title/ (Year)\",
   :tag "Style of the short reference (C-c x S)"
   :group 'my/bibliography)
 
+(defcustom my/reference-title-style "mypks-title-reference.csl"
+  "CSL style of the reference `my/insert-title-reference' inserts.
+A file in `my/csl-styles-dir', or bundled in csl/styles/ as the default
+is.  The default gives \"/Title/, Given Family i Given Family (Year)\",
+\"and\" in the language of the note.  Takes effect at once."
+  :type 'string
+  :tag "Style of the title-first reference (C-c x T)"
+  :group 'my/bibliography)
+
 (defcustom my/reference-short-verbatim t
   "Non-nil: in Org, each short reference goes in between = signs.
+Both the author-first one and the title-first one.
 =Given Family, /Title/ (Year)=: Org shows it in the face of verbatim
 text, which is set in a font of its own, so the reference stands out
 whatever the note's font -- one without an italic (the journal's) cannot
 show the title's /italic/ alone.  Org still shows the title in italic
 inside it.  Exported, the reference is verbatim text: in a monospaced
-font, the slashes of the title as they are.  Outside Org nothing is
-added.  Takes effect at once."
+font, the slashes of the title as they are.  The title-first reference
+has no slashes there: Org reads no italic right after =.  Outside Org
+nothing is added.  Takes effect at once."
   :type 'boolean
-  :tag "Short reference between = signs (C-c x S)"
+  :tag "Short reference between = signs (C-c x S, T)"
   :group 'my/bibliography)
 
 (defcustom my/reference-full-style nil
@@ -778,9 +792,12 @@ not checked: `my/reference-missing' does that."
 (defun my/reference--insert (keys style-name separator &optional verbatim)
   "Insert the references to KEYS in STYLE-NAME, joined by SEPARATOR.
 Org markup (/italic/) in Org buffers, plain text elsewhere.  VERBATIM
-non-nil, in an Org buffer: each reference between = signs."
+non-nil, in an Org buffer: each reference between = signs; `plain': and
+without markup inside them."
   (let ((org (derived-mode-p 'org-mode)))
-    (insert (my/reference-render keys style-name (if org 'org 'plain) separator
+    (insert (my/reference-render keys style-name
+                                 (if (and org (not (eq verbatim 'plain))) 'org 'plain)
+                                 separator
                                  (and org verbatim
                                       (lambda (text) (concat "=" text "=")))))))
 
@@ -792,6 +809,18 @@ several joined by \"; \"; in Org each between = signs when
 `my/reference-short-verbatim' is on."
   (interactive (list (my/reference--select)))
   (my/reference--insert keys my/reference-short-style "; " my/reference-short-verbatim))
+
+(defun my/insert-title-reference (keys)
+  "Insert a short reference to each of KEYS at point, title first.
+Interactively, KEYS are chosen with citar.  In the style
+`my/reference-title-style': /Title/, Given Family i Given Family (Year),
+for a sentence about a book; otherwise as `my/insert-short-reference'.
+Between = signs the title has no slashes."
+  (interactive (list (my/reference--select)))
+  ;; Org does not read /italic/ right after =, so the slashes would stay
+  ;; visible as text.
+  (my/reference--insert keys my/reference-title-style "; "
+                        (and my/reference-short-verbatim 'plain)))
 
 (defun my/insert-full-reference (keys)
   "Insert the full reference to each of KEYS at point, one per line.
@@ -1004,7 +1033,8 @@ the change; an unmodified buffer is reverted to show it."
 
   ["Insert reference at point"
    [("R" "Full bibliography"              my/insert-full-reference)
-    ("S" "Short: Author, Title (Year)"    my/insert-short-reference)]]
+    ("S" "Short: Author, Title (Year)"    my/insert-short-reference)
+    ("T" "Short: Title, Author (Year)"    my/insert-title-reference)]]
 
   ["Maintenance"
    [("c" "Check keys in notes"            my/cite-check-keys)
