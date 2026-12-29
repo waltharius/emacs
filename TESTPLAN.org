@@ -645,6 +645,10 @@ first: on exit it still writes to the old places.
 - [ ] =M-x my/repo-docs-mode= off: the preview server stops and Export
       has no =r=; on again: =r= back.
 
+** R125. The weekday in full in observations [0/1]
+- [ ] =C-c n c o=: the heading has the whole name of the day (/środa/), and
+      after =C-c C-c= the entry is in its place among the older ones.
+
 ** R124. Reference with the title first [0/3]
 - [ ] In a journal note, after "Czytam ", =C-c n t z T=, a book: the title,
       the author, the year in parentheses, all between ~=~ signs,

@@ -513,8 +513,9 @@ a heading is to be linked (or the other way round), it says so and asks."
     (concat (org-link-make-string (concat "denote:" id) date) "\n")))
 
 (defun my/observations--weekday (date)
-  "Return the weekday of DATE as the headings have it."
-  (format-time-string "%a" (my/date-to-time date)))
+  "Return the weekday of DATE as the headings have it, in full.
+In the language of `system-time-locale'."
+  (format-time-string "%A" (my/date-to-time date)))
 
 (defun my/observations--template (date hour)
   "Return the capture template of an observation of DATE at HOUR, or nil.

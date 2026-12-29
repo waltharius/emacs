@@ -364,7 +364,7 @@ text; what was there keeps its text, and the conclusions stay last."
       (should (string-suffix-p
                (concat "Opis.\n\n* 2026-01-01 czw 08:00\n\nPierwsza.\n\n"
                        "** 2025-12-01 podrzędny\nPod spodem.\n\n"
-                       (format-time-string "* 2026-01-02 %a 07:15\n\nDruga.\n\n"
+                       (format-time-string "* 2026-01-02 %A 07:15\n\nDruga.\n\n"
                                            (my/date-to-time "2026-01-02"))
                        "* 2026-01-03 sob 09:00\n\nTrzecia.\n\n"
                        "* Wnioski\n- Stary wniosek.\n")
@@ -391,6 +391,23 @@ day; a day counted back and a bare day number are in the past."
       (should (equal (my/ob-test--headings file)
                      (list "2026-01-01 08:00" "2026-01-03" "2026-01-03 09:00"
                            "2026-01-04" "Wnioski"))))))
+
+(ert-deftest my/ob-test-weekday-in-full ()
+  "The heading has the whole name of the weekday, a Polish one too, and is
+sorted among headings with the short one."
+  (my/ob-test--with-notes
+    (let ((file (my/ob-test--note pks "20260101T100000" "Sen" my/ob-test--three))
+          (system-time-locale "C"))
+      (my/ob-test--answering "Sen" nil ?n
+        (my/ob-test--observe-on "2026-01-02 7:15" "Druga.")
+        (cl-letf (((symbol-function 'my/observations--weekday)
+                   (lambda (_) "poniedziałek")))
+          (my/ob-test--observe "Dziś.")))
+      (should (string-search "* 2026-01-02 Friday 07:15\n" (my/ob-test--read file)))
+      (should (string-search "* 2026-01-05 poniedziałek 14:30\n" (my/ob-test--read file)))
+      (should (equal (my/ob-test--headings file)
+                     '("2026-01-01 08:00" "2026-01-02 07:15" "2026-01-03 09:00"
+                       "2026-01-05 14:30" "Wnioski"))))))
 
 (ert-deftest my/ob-test-jumbled-note-put-in-order ()
   "A note out of order is sorted by the next observation; headings of one
@@ -430,7 +447,7 @@ and the weekday, the link to the journal and the journal follow."
       (should (equal (my/ob-test--headings file)
                      '("2026-01-01 08:00" "2026-01-02 14:30" "2026-01-03 09:00" "Wnioski")))
       (let ((text (my/ob-test--read file)))
-        (should (string-search (format-time-string "* 2026-01-02 %a 14:30\n"
+        (should (string-search (format-time-string "* 2026-01-02 %A 14:30\n"
                                                    (my/date-to-time "2026-01-02"))
                                text))
         (should (string-search "[[denote:20260102T080000][2026-01-02]]\n" text))

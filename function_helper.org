@@ -661,7 +661,7 @@ is in the journal and the hub links to it.
 
 Description given when the note was made.
 
-,* 2026-01-05 pon 14:30
+,* 2026-01-05 poniedziałek 14:30
 [[denote:20260105T080000][2026-01-05]]
 
 What was observed.
@@ -676,8 +676,8 @@ What was observed.
    one in the current buffer first, then the one written last. A new one
    is asked for its title and description. A title close to an existing
    one offers that note instead (=206-similar-names.el=).
-2. A capture opens beside the text, under a heading with the date and
-   hour. Under the heading is a link to that day's journal note when there
+2. A capture opens beside the text, under a heading with the date, the
+   weekday in full and the hour. Under the heading is a link to that day's journal note when there
    is one.
 3. =C-c C-c= saves it and asks about the journal: =y= adds a link to this
    heading to the list under =Obserwacje=, the last heading of the day's
@@ -712,6 +712,8 @@ After =C-c C-c= the note is in the order of the dates and hours in its
 top-level headings, the oldest first, and =Wnioski= last, wherever it was.
 Each heading moves with everything under it.
 
+- The weekday plays no part: headings with a short one (=pon=), or with
+  none, are sorted with the others.
 - An observation without an hour comes before the others of its day; two of
   one hour keep their order.
 - A heading that does not begin with a date stays below the one above it.
@@ -745,7 +747,7 @@ works in an observation note and is grey in the menus elsewhere.
 
 #+begin_example
 ,* Obserwacje
-- [[denote:20260101T100000::#h:1f][Sen::2026-01-03 sob 09:00]]
+- [[denote:20260101T100000::#h:1f][Sen::2026-01-03 sobota 09:00]]
 - [[denote:20260101T100000][Sen]]
 #+end_example
 
