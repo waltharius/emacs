@@ -19,14 +19,15 @@ is this configuration's own style for the short reference `C-c x S`
 inserts into a note (17-bibliography.el, `my/reference-short-style`),
 under the licence of this repository.  Used for that only, never for
 export.  `styles/mypks-title-reference.csl` is the same reference with the
-title first, for `C-c x T` (`my/reference-title-style`).
+title first, for `C-c x T` (`my/reference-title-style`), and
+`styles/mypks-title-only.csl` the title alone, for `C-c x t`.
 `styles/mypks-note-fields.csl` is their companion, also this
 configuration's own: the names and year written into the front matter
 of a new bibliographic note (`my/bibliographic-note-fields-style`).
 
 ## Licence
 
-These files (all but the three `mypks-*.csl`) are not covered by the licence of this repository.  They
+These files (all but the four `mypks-*.csl`) are not covered by the licence of this repository.  They
 are the work of the Citation Style Language project and its
 contributors, licensed under the Creative Commons
 Attribution-ShareAlike 3.0 Unported licence

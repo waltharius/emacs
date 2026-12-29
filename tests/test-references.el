@@ -209,6 +209,31 @@ reference itself still author first."
     (should (equal (my/ref-test-short "gogh1990" "pl")
                    "Vincent van Gogh, /Listy/ (1990)"))))
 
+(ert-deftest my/ref-test-title-only ()
+  "C-c x t: the title and nothing else, braces of the .bib removed;
+between = signs in Org without slashes, in /italic/ with the option off,
+bare outside Org."
+  (skip-unless (locate-library "citeproc"))
+  (my/ref-test-with-bib my/ref-test-bib
+    (cl-letf (((symbol-function 'citar-select-refs)
+               (lambda (&rest _) '("baluk2018" "brace2010"))))
+      (my/ref-test-in-note
+       "pl" (lambda ()
+              (let ((my/reference-short-verbatim t))
+                (call-interactively #'my/insert-title))
+              (should (string-suffix-p
+                       "\n\n=Wodecki: tak mi wyszło=; =O tytułach w klamrach="
+                       (buffer-string)))
+              (let ((my/reference-short-verbatim nil))
+                (insert "\n")
+                (my/insert-title '("edited2005")))
+              (should (string-suffix-p "\n/Tom zbiorowy/" (buffer-string))))))
+    (with-temp-buffer
+      (text-mode)
+      (let ((my/reference-short-verbatim t))
+        (my/insert-title '("gogh1990")))
+      (should (equal (buffer-string) "Listy")))))
+
 (ert-deftest my/ref-test-reused-processor-renders-only-the-keys-asked ()
   "A second reference rendered with the same style shows that entry
 alone, not the first one again: the processor is reused, and citeproc's

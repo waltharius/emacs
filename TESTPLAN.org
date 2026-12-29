@@ -645,10 +645,11 @@ first: on exit it still writes to the old places.
 - [ ] =M-x my/repo-docs-mode= off: the preview server stops and Export
       has no =r=; on again: =r= back.
 
-** R124. Reference with the title first [0/2]
+** R124. Reference with the title first [0/3]
 - [ ] In a journal note, after "Czytam ", =C-c n t z T=, a book: the title,
       the author, the year in parentheses, all between ~=~ signs,
       no slashes around the title.
+- [ ] =C-c n t z t=, the same book: the title alone between ~=~ signs.
 - [ ] =C-c n t z S=, the same book: the author first, as before.
 
 ** R123. Search of the menus [0/5]

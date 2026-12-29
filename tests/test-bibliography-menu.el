@@ -26,7 +26,7 @@
       nil t)
 (my/test-load-modules "204-denote" "205-notes" "212-transient" "417-bibliography")
 
-(defconst my/bm-menu-test-keys '("n" "o" "f" "e" "u" "i" "R" "S" "T" "c" "C" "?" "," "q")
+(defconst my/bm-menu-test-keys '("n" "o" "f" "e" "u" "i" "R" "S" "T" "t" "c" "C" "?" "," "q")
   "The keys of the bibliography menu.")
 
 (ert-deftest my/bm-menu-test-every-entry-runs-a-command ()

@@ -6302,6 +6302,7 @@ citar's, citar-denote's or 417-bibliography's, so the menu works with a
 | R   | =my/insert-full-reference=     | Insert the full reference, export style                                  |
 | S   | =my/insert-short-reference=    | Insert a short reference: Author, Title (Year)                           |
 | T   | =my/insert-title-reference=    | Insert a short reference, title first: Title, Author (Year)              |
+| t   | =my/insert-title=              | Insert the title alone                                                   |
 | c   | =my/cite-check-keys=           | Keys used in notes but absent from refs.bib                              |
 | C   | =my/cite-rename-key=           | Rename a citation key across the notes                                   |
 | ?   | =my/csl-check-setup=           | Report whether CSL export is ready                                       |
@@ -6327,7 +6328,7 @@ from the cause with =Wrong type argument: numberp, nil=.
 
 Run it before submitting anything, and after changing a style.
 
-** S, T, R — A reference as text
+** S, T, t, R — A reference as text
 :PROPERTIES:
 :CUSTOM_ID: reference-as-text
 :END:
@@ -6340,6 +6341,7 @@ will be exported cites with =i= instead ([[#citing-howto][Citing and the bibliog
 |-----+------------------------------------------+-----------------------------------------------------------------|
 | S   | ~=Given Family, /Title/ (Year)=~         | ~=Kamil Bałuk i Wacław Krupiński, /Wodecki: tak mi wyszło/ (2018)=~ |
 | T   | ~=Title, Given Family (Year)=~           | ~=Wodecki: tak mi wyszło, Kamil Bałuk i Wacław Krupiński (2018)=~ |
+| t   | ~=Title=~                                | ~=Wodecki: tak mi wyszło=~                                      |
 | R   | the entry an exported bibliography holds | =Bałuk, Kamil, i Wacław Krupiński. /Wodecki: tak mi wyszło/. Wydawnictwo Agora, 2018.= |
 
 All ask with citar; several references chosen at once are joined by
@@ -6347,13 +6349,14 @@ All ask with citar; several references chosen at once are joined by
 
 =S= or =T=: a citation names the author first, and so does =S=.  =T= is
 for a sentence about a book -- "Czytam ..." in the journal -- where the
-title comes first.  Neither is a citation: a text to be handed in or
+title comes first, =t= for one that names the book by its title alone.
+None of them is a citation: a text to be handed in or
 published cites with =i=, and there the document's style decides the
 order, not the text.
 
-With =T= the title carries no slashes between the ~=~ signs: Org reads no
+With =T= and =t= the title carries no slashes between the ~=~ signs: Org reads no
 italic right after ~=~, so they would stay visible.  With
-=my/reference-short-verbatim= off it is =/Title/, Given Family (Year)=.
+=my/reference-short-verbatim= off it is =/Title/, Given Family (Year)= and =/Title/=.
 
 In Org the short reference goes in between ~=~ signs, each one when
 several are chosen (=my/reference-short-verbatim=, on by default).  Org
@@ -6390,7 +6393,7 @@ raw BibLaTeX fields (=Bałuk, Kamil and Krupiński, Wacław=):
 | =my/reference-short-style= | =mypks-short-reference.csl=   | CSL style of =S=                               |
 | =my/reference-title-style= | =mypks-title-reference.csl=   | CSL style of =T=                               |
 | =my/reference-full-style=  | nil (the export style)        | CSL style of =R=                               |
-| =my/reference-short-verbatim= | t                          | In Org, =S= and =T= between ~=~ signs          |
+| =my/reference-short-verbatim= | t                          | In Org, =S=, =T= and =t= between ~=~ signs      |
 
 A style is looked up in =my/csl-styles-dir= first, then in =csl/styles/=
 of this repository, so a changed copy of =mypks-short-reference.csl=
@@ -6409,7 +6412,7 @@ again when a file changes size or time; a reference then renders in
 milliseconds.  A key not in the files is an error naming it, and
 nothing is inserted.
 
-Function: =my/insert-short-reference=, =my/insert-title-reference=, =my/insert-full-reference=, =my/reference-render= | Module: =modules/400-notes-extensions/417-bibliography.el= | Tests: =tests/test-references.el=
+Function: =my/insert-short-reference=, =my/insert-title-reference=, =my/insert-title=, =my/insert-full-reference=, =my/reference-render= | Module: =modules/400-notes-extensions/417-bibliography.el= | Tests: =tests/test-references.el=
 
 ** The citation under point, as it will export
 :PROPERTIES:
@@ -6657,7 +6660,7 @@ used instead: =chicago-notes-bibliography.csl=, =locales-pl-PL.xml= and
 repositories, CC BY-SA 3.0 (=csl/README.md= names sources and dates).
 =mypks-short-reference.csl= is the configuration's own style for =C-c x S=
 ([[#reference-as-text][A reference as text]]), =mypks-title-reference.csl=
-for =C-c x T=, and =mypks-note-fields.csl=
+for =C-c x T=, =mypks-title-only.csl= for =C-c x t=, and =mypks-note-fields.csl=
 for the names of a new bibliographic note
 ([[#bibliographic-note-front-matter][its front matter]]).
 *Messages* says once per session which bundled file is in use; when no

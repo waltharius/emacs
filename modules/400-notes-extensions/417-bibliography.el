@@ -21,6 +21,7 @@
 ;;   3. C-c x R  -- insert the full reference at point, in the export style
 ;;   4. C-c x S  -- insert a short reference at point: Given Family, /Title/ (Year)
 ;;   5. C-c x T  -- the same, title first: /Title/, Given Family (Year)
+;;   6. C-c x t  -- insert the title alone: /Title/
 
 ;;; Code:
 
@@ -588,7 +589,7 @@ after citar-denote has expanded its own."
 ;; ============================================================
 ;; REFERENCES AS TEXT, rendered by CSL
 ;; ============================================================
-;; C-c x S, T and R put a reference into a note as text, for notes
+;; C-c x S, T, t and R put a reference into a note as text, for notes
 ;; that stay plain text; a citation to be exported is [cite:@key]
 ;; (C-c x i).  All go through citeproc-el with a CSL style -- the
 ;; machinery that renders citations on export -- rather than through
@@ -629,19 +630,23 @@ is.  The default gives \"/Title/, Given Family i Given Family (Year)\",
   :tag "Style of the title-first reference (C-c x T)"
   :group 'my/bibliography)
 
+(defconst my/reference-title-only-style "mypks-title-only.csl"
+  "CSL style of the title `my/insert-title' inserts.
+Bundled in csl/styles/; a file of this name in `my/csl-styles-dir' wins.")
+
 (defcustom my/reference-short-verbatim t
   "Non-nil: in Org, each short reference goes in between = signs.
-Both the author-first one and the title-first one.
+The author-first one, the title-first one and the title alone.
 =Given Family, /Title/ (Year)=: Org shows it in the face of verbatim
 text, which is set in a font of its own, so the reference stands out
 whatever the note's font -- one without an italic (the journal's) cannot
 show the title's /italic/ alone.  Org still shows the title in italic
 inside it.  Exported, the reference is verbatim text: in a monospaced
 font, the slashes of the title as they are.  The title-first reference
-has no slashes there: Org reads no italic right after =.  Outside Org
-nothing is added.  Takes effect at once."
+and the title alone have no slashes there: Org reads no italic right
+after =.  Outside Org nothing is added.  Takes effect at once."
   :type 'boolean
-  :tag "Short reference between = signs (C-c x S, T)"
+  :tag "Short reference between = signs (C-c x S, T, t)"
   :group 'my/bibliography)
 
 (defcustom my/reference-full-style nil
@@ -820,6 +825,14 @@ Between = signs the title has no slashes."
   ;; Org does not read /italic/ right after =, so the slashes would stay
   ;; visible as text.
   (my/reference--insert keys my/reference-title-style "; "
+                        (and my/reference-short-verbatim 'plain)))
+
+(defun my/insert-title (keys)
+  "Insert the title alone of each of KEYS at point.
+Interactively, KEYS are chosen with citar.  For a sentence that names a
+book without its authors; otherwise as `my/insert-title-reference'."
+  (interactive (list (my/reference--select)))
+  (my/reference--insert keys my/reference-title-only-style "; "
                         (and my/reference-short-verbatim 'plain)))
 
 (defun my/insert-full-reference (keys)
@@ -1034,7 +1047,8 @@ the change; an unmodified buffer is reverted to show it."
   ["Insert reference at point"
    [("R" "Full bibliography"              my/insert-full-reference)
     ("S" "Short: Author, Title (Year)"    my/insert-short-reference)
-    ("T" "Short: Title, Author (Year)"    my/insert-title-reference)]]
+    ("T" "Short: Title, Author (Year)"    my/insert-title-reference)
+    ("t" "Title only"                     my/insert-title)]]
 
   ["Maintenance"
    [("c" "Check keys in notes"            my/cite-check-keys)
