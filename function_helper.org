@@ -17,7 +17,189 @@ has had nowhere to be written down.
 The section grows as commands turn out to be worth remembering. Where
 behaviour depends on the Org version, the version is named. Source for
 everything below: the GNU Org manual (sections /Plain Lists/ and
-/Images/) and the Org 9.8 release notes.
+/Images/) and the Org 9.8 release notes; for /Moving and editing within
+a buffer/, the keys tried in Emacs 31.1 with Org 9.8.7.
+
+** Moving and editing within a buffer
+:PROPERTIES:
+:CUSTOM_ID: builtin-buffer-editing
+:END:
+
+Keys for an Org note with =visual-line-mode= on, as it is in every note
+here. =C= is Ctrl, =M= is Alt, =S= is Shift. The last column gives the
+nearest Vim equivalent. =C-f=, =C-z=, =C-S-z= and the consult keys are
+set by this configuration ([[#global-keybindings][Global Keybindings]]); the rest are stock.
+
+*** Combining keys
+:PROPERTIES:
+:CUSTOM_ID: builtin-combining-keys
+:END:
+
+Vim joins an operator with a motion (=d= and =}=). The Emacs counterpart
+is mark, motion, cut: =C-SPC=, any motion from the tables below, =C-w=.
+
+| Action                      | Keys                         | Vim            |
+|-----------------------------+------------------------------+----------------|
+| Select by a motion and cut  | =C-SPC= motion =C-w=         | =v= motion =d= |
+| Select by a motion and copy | =C-SPC= motion =M-w=         | =v= motion =y= |
+| Repeat three times          | =M-3= first, as in =M-3 M-d= | =3dw=          |
+| Undo / redo                 | =C-z= / =C-S-z=              | =u= / =Ctrl-r= |
+
+Text removed by word, line, sentence, paragraph or region goes to the
+kill ring, and =C-y= puts it back: every such deletion is also the first
+half of a move. Single characters (=C-d=, =Backspace=) are not kept.
+
+*** Screen line and file line
+:PROPERTIES:
+:CUSTOM_ID: builtin-screen-file-line
+:END:
+
+With wrapping on, the ordinary line keys act on the screen line, the row
+as displayed. A file line ends only where =RET= was pressed, so a
+paragraph written without line breaks is one file line.
+
+| Action                  | Screen line     | File line                                    | Vim (screen / file) |
+|-------------------------+-----------------+----------------------------------------------+---------------------|
+| Beginning               | =C-a=           | =M-m=                                        | =g0= / =^=          |
+| End                     | =C-e=           | =C-DOWN LEFT= (unbroken paragraph)           | =g$= / =$=          |
+| Next / previous         | =DOWN= / =UP=   | =C-DOWN= / =C-UP= (paragraph)                | =gj= / =j=          |
+| Delete to the end       | =C-k=           | =C-SPC C-DOWN LEFT C-w= (unbroken paragraph) | =dg$= / =D=         |
+| Delete to the beginning | =C-SPC C-a C-w= | =C-SPC M-m C-w=                              | =dg0= / =d^=        |
+| Delete all of it        | =C-a C-k=       | =C-S-Backspace=                              | --- / =dd=          |
+
+=C-S-Backspace= (=kill-whole-line=) therefore cuts an unbroken paragraph
+from anywhere in it, but only one row of a paragraph broken with =RET=.
+=M-h C-w= cuts the paragraph in both cases.
+
+*** Moving point
+:PROPERTIES:
+:CUSTOM_ID: builtin-moving-point
+:END:
+
+| By                                  | Forward          | Backward        | Vim                 |
+|-------------------------------------+------------------+-----------------+---------------------|
+| Word                                | =C-RIGHT=, =M-f= | =C-LEFT=, =M-b= | =e= / =b=           |
+| Sentence                            | =M-e=            | =M-a=           | =)= / =(=           |
+| Paragraph (a list counts as one)    | =C-DOWN=         | =C-UP=          | =}= / ={=           |
+| Org element: paragraph, item, block | =M-}=            | =M-{=           | ---                 |
+| Heading                             | =C-c C-n=        | =C-c C-p=       | =]]= / =[[=         |
+| Heading of the same level           | =C-c C-f=        | =C-c C-b=       | ---                 |
+| Parent heading                      | ---              | =C-c C-u=       | ---                 |
+| Screen                              | =C-v=            | =M-v=           | =Ctrl-f= / =Ctrl-b= |
+| End / beginning of the note         | =M->=            | =M-<=           | =G= / =gg=          |
+
+- =M-r= (=move-to-window-line-top-bottom=) ::
+  Point to the middle of the window; pressed again, to the top, then the
+  bottom (Vim: =M=, =H=, =L=).
+- =C-l= (=recenter-top-bottom=) ::
+  Scroll so that the line with point is in the middle; pressed again, at
+  the top, then the bottom (Vim: =zz=, =zt=, =zb=).
+
+*Sentences need one space or two.* With =sentence-end-double-space= at
+its default, =t=, Emacs ends a sentence only at a full stop followed by
+two spaces or by the end of a line. In text with single spaces =M-e=,
+=M-a=, =M-k= and =C-x Backspace= then act on the rest of the paragraph
+instead of the sentence. With the variable set to =nil= they act on
+sentences, and stop after abbreviations (/e.g./, /np./) as well.
+=C-h v sentence-end-double-space= shows the value in use.
+
+*** Deleting
+:PROPERTIES:
+:CUSTOM_ID: builtin-deleting
+:END:
+
+| What                                        | Keys                       | Vim            |
+|---------------------------------------------+----------------------------+----------------|
+| Word, from point to its end                 | =M-d=                      | =de=           |
+| Word, from point to its beginning           | =M-Backspace=              | =db=           |
+| Whole word, point inside it                 | =M-b M-d=                  | =diw=          |
+| To the end of the sentence                  | =M-k=                      | =d)=           |
+| To the beginning of the sentence            | =C-x Backspace=            | =d(=           |
+| Whole sentence, point inside it             | =M-a M-k=                  | =dis=          |
+| Whole paragraph                             | =M-h C-w=                  | =dap=          |
+| Up to and including a character             | =M-z= character            | =df= character |
+| Up to and including a found text            | =C-SPC C-f= text =RET C-w= | =d/= text      |
+| Blank lines around point                    | =C-x C-o=                  | ---            |
+| Extra spaces: to one, pressed again to none | =M-SPC=                    | ---            |
+| Line break: join with the previous line     | =M-^=                      | =kJ=           |
+
+With point already on the first letter of the word or sentence, =M-d= or
+=M-k= alone is enough: =M-b= or =M-a= would go to the previous one.
+
+*** Selecting
+:PROPERTIES:
+:CUSTOM_ID: builtin-selecting
+:END:
+
+| What                                        | Keys      | Vim      |
+|---------------------------------------------+-----------+----------|
+| From point, extended by motions             | =C-SPC=   | =v=      |
+| Paragraph; each further =M-h= adds the next | =M-h=     | =vap=    |
+| Heading with all its content                | =C-c @=   | ---      |
+| Whole note                                  | =C-x h=   | =ggVG=   |
+| Rectangle                                   | =C-x SPC= | =Ctrl-v= |
+| To the other end of the selection           | =C-x C-x= | =o=      |
+
+Shift with the arrow keys does not select in ordinary Org text: Org uses
+those keys for dates and =TODO= states. =C-SPC= and a motion do.
+
+*** Moving text
+:PROPERTIES:
+:CUSTOM_ID: builtin-moving-text
+:END:
+
+=M-UP= and =M-DOWN= move what point is on, with nothing selected. For
+list items see also [[#builtin-plain-lists][Plain lists]].
+
+| What                                      | Keys                              | Point                                  |
+|-------------------------------------------+-----------------------------------+----------------------------------------|
+| Paragraph up / down                       | =M-UP= / =M-DOWN=                 | anywhere in the paragraph              |
+| List item with its subitems               | =M-UP= / =M-DOWN=                 | in the item                            |
+| Heading with all its content              | =M-UP= / =M-DOWN=                 | on the heading line                    |
+| Level of the heading alone                | =M-LEFT= / =M-RIGHT=              | on the heading line                    |
+| Level of the heading and its subheadings  | =M-S-LEFT= / =M-S-RIGHT=          | on the heading line                    |
+| Paragraph, far: cut, go, paste            | =M-h C-w=, then =C-y=             | anywhere in the paragraph              |
+| Two paragraphs at once                    | =M-h M-h C-w=, then =C-y=         | in the first of them                   |
+| Heading, far: cut, go, paste              | =C-c C-x C-w=, then =C-c C-x C-y= | anywhere under the heading             |
+| Heading under another, chosen from a list | =C-c C-w=                         | anywhere under the heading             |
+| Swap the word with the previous one       | =M-t=                             | on the first letter of the second word |
+| Duplicate the file line                   | =C-S-Backspace C-y C-y=           | anywhere in the line                   |
+
+Reordering a long note:
+
+1. =S-TAB= folds the note to its headings.
+2. =C-c C-n= and =C-c C-p= go to a heading; =M-UP= and =M-DOWN= move it
+   with its folded content.
+3. Further =S-TAB= unfold everything again.
+
+From inside the text, =C-c C-p= goes to the heading above it.
+
+Three things to watch for:
+
+- =M-S-UP= and =M-S-DOWN= move one file line, not the whole element. On a
+  heading they part it from its content; =C-z= undoes it.
+- =M-UP= does not take a paragraph above the heading it stands under.
+  Into another section it has to be cut and pasted.
+- =C-c C-w= offers by default only the top-level headings of the current
+  note.
+
+*** Jumping and searching
+:PROPERTIES:
+:CUSTOM_ID: builtin-jumping
+:END:
+
+| Where                                             | Keys        | Vim      |
+|---------------------------------------------------+-------------+----------|
+| To a text further on; =C-f= again, the next match | =C-f=       | =/=, =n= |
+| To a text further back                            | =C-r=       | =?=      |
+| To a line chosen from a list of matches           | =M-s l=     | ---      |
+| To a heading chosen from a list                   | =M-g i=     | ---      |
+| To a line by its number                           | =M-g g=     | =:42=    |
+| Back to where the jump started                    | =C-u C-SPC= | =``=     |
+
+During a search =RET= leaves point at the match and =C-g= returns to
+where the search began. In stock Emacs the search is =C-s=, which saves
+the file here.
 
 ** Plain lists
 :PROPERTIES:
@@ -10672,7 +10854,6 @@ hand-editing either from memory.
 | C-c v ?   | =my/auto-commit-status=         | =207-git.el=                                |
 | C-;       | =flyspell-correct-wrapper=      | =303-spelling.el= (flyspell-mode-map)       |
 | C-c f b   | =my/spell-check-visible=        | =303-spelling.el=                           |
-| C-a       | =mark-whole-buffer=             | =102-editing.el= (rebind)                   |
 | C-f       | =isearch-forward=               | =102-editing.el= (rebind)                   |
 | C-s       | =save-buffer=                   | =102-editing.el= (rebind)                   |
 | C-z       | =undo=                          | =102-editing.el= (rebind)                   |
