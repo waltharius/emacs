@@ -6,8 +6,8 @@
 
 ;; 102-editing is mostly settings.  What the writing relies on is tested:
 ;; an apostrophe is not paired, double quotes and brackets are, in Org
-;; too; M-Q joins the lines of each paragraph and
-;; keeps paragraphs apart; the owner's keys (C-s save, C-f find, C-z
+;; too; M-Q joins the lines of each paragraph with one space and
+;; keeps paragraphs apart; one space after a full stop ends a sentence; the owner's keys (C-s save, C-f find, C-z
 ;; undo, C-S-z redo, M-Q); undo history kept in var/ of this machine.
 ;;
 ;;   emacs -Q --batch --eval '(package-initialize)' -l ert \
@@ -66,6 +66,30 @@ paragraphs apart."
       (insert a "\n" b "\n\ntrzecia\nczwarta\n")
       (my/unfill-region (point-min) (point-max))
       (should (equal (buffer-string) (concat a " " b "\n\ntrzecia czwarta\n"))))))
+
+(ert-deftest my/ed-test-unfill-one-space-after-full-stop ()
+  "M-Q joins a line ending with a full stop to the next with one space."
+  (with-temp-buffer
+    (text-mode)
+    (insert "Ala ma psa.\nKot śpi.\n")
+    (my/unfill-region (point-min) (point-max))
+    (should (equal (buffer-string) "Ala ma psa. Kot śpi.\n"))))
+
+(ert-deftest my/ed-test-sentence-after-one-space ()
+  "M-e, M-a and M-k act on one sentence when single spaces divide them,
+in text and in Org."
+  (dolist (mode '(text-mode org-mode))
+    (with-temp-buffer
+      (funcall mode)
+      (insert "Ala ma psa. Kot śpi w kuchni. Pies szczeka.\n")
+      (goto-char (point-min))
+      (call-interactively (key-binding (kbd "M-e")))
+      (should (looking-back "Ala ma psa\\." (point-min)))
+      (search-forward "śpi")
+      (call-interactively (key-binding (kbd "M-a")))
+      (should (looking-at "Kot"))
+      (call-interactively (key-binding (kbd "M-k")))
+      (should (equal (buffer-string) "Ala ma psa.  Pies szczeka.\n")))))
 
 (ert-deftest my/ed-test-keys ()
   "The owner's keys: C-s saves, C-f finds, C-z undoes, C-S-z redoes,

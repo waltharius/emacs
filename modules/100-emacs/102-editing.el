@@ -155,6 +155,13 @@ itself -- 302b-bold-marker relies on that.  (The text said until
 (column-number-mode t)        ; Show column in modeline
 (size-indication-mode t)      ; Show file size
 
+;; One space after a full stop ends a sentence, as notes are written.
+;; With Emacs's default of two, the sentence commands (M-e, M-a, M-k)
+;; take the rest of the paragraph, and filling (M-Q) puts two spaces
+;; after a full stop that ended a line.  The price: "np. " ends a
+;; sentence too.
+(setq-default sentence-end-double-space nil)
+
 ;; Visual line mode for text
 (add-hook 'text-mode-hook 'visual-line-mode)
 (add-hook 'org-mode-hook 'visual-line-mode)

@@ -95,13 +95,11 @@ from anywhere in it, but only one row of a paragraph broken with =RET=.
   Scroll so that the line with point is in the middle; pressed again, at
   the top, then the bottom (Vim: =zz=, =zt=, =zb=).
 
-*Sentences need one space or two.* With =sentence-end-double-space= at
-its default, =t=, Emacs ends a sentence only at a full stop followed by
-two spaces or by the end of a line. In text with single spaces =M-e=,
-=M-a=, =M-k= and =C-x Backspace= then act on the rest of the paragraph
-instead of the sentence. With the variable set to =nil= they act on
-sentences, and stop after abbreviations (/e.g./, /np./) as well.
-=C-h v sentence-end-double-space= shows the value in use.
+*Where a sentence ends.* A full stop and one space are enough here:
+=102-editing.el= sets =sentence-end-double-space= to =nil=. Emacs's
+default asks for two spaces, and =M-e=, =M-a=, =M-k= and =C-x Backspace=
+then act on the rest of the paragraph. The price of one space is that
+they stop after abbreviations (/e.g./, /np./) as well.
 
 *** Deleting
 :PROPERTIES:
