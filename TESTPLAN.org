@@ -645,6 +645,12 @@ first: on exit it still writes to the old places.
 - [ ] =M-x my/repo-docs-mode= off: the preview server stops and Export
       has no =r=; on again: =r= back.
 
+** R126. This Day in History for another month [0/3]
+- [ ] =C-c n f h t=, =10.12=: notes of 10 December of earlier years; the
+      title of the list names the day.
+- [ ] The same with =RET= alone: today, as before.
+- [ ] =C-c n f h j=, =10.12=: journals only.
+
 ** R125. The weekday in full in observations [0/1]
 - [ ] =C-c n c o=: the heading has the whole name of the day (/środa/), and
       after =C-c C-c= the entry is in its place among the older ones.

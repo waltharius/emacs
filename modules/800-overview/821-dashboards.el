@@ -10,11 +10,10 @@
 ;; find notes matching today's day-of-month across previous years,
 ;; or across every month where a note happens to exist on that day.
 ;;
-;; All four commands prompt for the day of the month, defaulting to
-;; today's, so an arbitrary day can be reviewed without waiting for the
-;; calendar to come round to it.  Only the day is asked for: the "years"
-;; pair keeps the current month, the "every month" pair spans all of
-;; them, exactly as before.
+;; All four commands prompt, with today as the default, so that any day
+;; can be reviewed without waiting for the calendar to come round to it.
+;; The "years" pair takes a day of the current month or a day with its
+;; month; the "every month" pair spans all months and takes a day only.
 ;;
 ;; Journal notes are distinguished by the `journal' Denote keyword in
 ;; the file name, with a content fallback for notes whose name has lost
@@ -143,49 +142,96 @@ drawer (schema 0)."
   (let ((now (decode-time (current-time))))
     (list (nth 4 now) (nth 3 now))))
 
+(defun my/dashboards--number-in-range (string max what)
+  "Return STRING as a number from 1 to MAX, or signal a `user-error'.
+WHAT names the value in the error message."
+  (let ((number (string-to-number string)))
+    (unless (<= 1 number max)
+      (user-error "%s out of range (1-%d): %s" what max string))
+    number))
+
 (defun my/dashboards--read-day-of-month ()
   "Read a day of the month from the minibuffer and return it as a number.
 
-Empty input returns today's day, so RET keeps the behaviour the
-command had before this prompt existed.
+Empty input returns today's day.
 
-Only the range 1-31 is enforced.  A day that no month of a given year
-actually has, such as 30 February, is a legal answer: the filters below
-simply find nothing for it, which is the honest result rather than an
-error."
-  (let* ((default (nth 3 (decode-time)))
+Only the range 1-31 is enforced.  A day that some month does not have
+is a legal answer: the filter simply finds nothing in that month."
+  (let* ((default (nth 1 (my/dashboards--today-month-day)))
          (input (string-trim
                  (read-string
                   (format "Day of month (1-31, default %d): " default)))))
-    (if (string-empty-p input)
-        default
-      (unless (string-match-p "\\`[0-9]+\\'" input)
-        (user-error "Not a number: %s" input))
-      (let ((day (string-to-number input)))
-        (unless (<= 1 day 31)
-          (user-error "Day of month out of range (1-31): %d" day))
-        day))))
+    (cond
+     ((string-empty-p input) default)
+     ((string-match-p "\\`[0-9]+\\'" input)
+      (my/dashboards--number-in-range input 31 "Day of month"))
+     (t (user-error "Not a number: %s" input)))))
+
+(defun my/dashboards--parse-day-and-month (input)
+  "Return (DAY MONTH) for INPUT, a string typed at the prompt.
+Empty is today; \"10\" the 10th of the current month; \"10.12\",
+\"10/12\" and \"10 12\" the 10th of December, day first; \"12-10\" the
+same day in the ISO order, month first.  Anything else, and a day the
+month never has, is a `user-error'."
+  ;; Not `org-read-date': it turns 29 February into 1 March when the
+  ;; current year is not a leap year, and "10.12" needs a closing dot.
+  (pcase-let* ((input (string-trim input))
+               (`(,this-month ,today) (my/dashboards--today-month-day))
+               (`(,day ,month)
+                (cond
+                 ((string-empty-p input) (list today this-month))
+                 ((string-match "\\`\\([0-9]+\\)\\.?\\'" input)
+                  (list (my/dashboards--number-in-range
+                         (match-string 1 input) 31 "Day of month")
+                        this-month))
+                 ((string-match
+                   "\\`\\([0-9]+\\)\\(?:[ \t]*[./][ \t]*\\|[ \t]+\\)\\([0-9]+\\)\\.?\\'"
+                   input)
+                  (let ((day (match-string 1 input))
+                        (month (match-string 2 input)))
+                    (list (my/dashboards--number-in-range day 31 "Day of month")
+                          (my/dashboards--number-in-range month 12 "Month"))))
+                 ((string-match "\\`\\([0-9]+\\)-\\([0-9]+\\)\\'" input)
+                  (let ((month (match-string 1 input))
+                        (day (match-string 2 input)))
+                    (list (my/dashboards--number-in-range day 31 "Day of month")
+                          (my/dashboards--number-in-range month 12 "Month"))))
+                 (t (user-error "Not a day, nor a day and a month: %s" input)))))
+    ;; 2000 is a leap year, so 29 February passes.
+    (when (> day (calendar-last-day-of-month month 2000))
+      (user-error "No such day: %d %s" day (calendar-month-name month)))
+    (list day month)))
+
+(defun my/dashboards--read-day-and-month ()
+  "Read a day, with its month if wanted, and return (DAY MONTH).
+See `my/dashboards--parse-day-and-month' for what can be typed."
+  (pcase-let ((`(,month ,day) (my/dashboards--today-month-day)))
+    (my/dashboards--parse-day-and-month
+     (read-string (format "Day, or day.month (default %d.%d): " day month)))))
+
+(defun my/dashboards--day-label (day month)
+  "Return DAY and MONTH as text for a title; nil means today's."
+  (pcase-let ((`(,this-month ,today) (my/dashboards--today-month-day)))
+    (format "%d %s" (or day today) (calendar-month-name (or month this-month)))))
 
 ;; ============================================================
 ;; FILTERS
 ;; ============================================================
 
-(defun my/dashboards--collect-this-day-history (&optional journals-only day)
-  "Return notes from DAY of today's month in previous years, newest first.
-DAY defaults to today's day of the month, which is the only value this
-function used before the day became selectable.  When JOURNALS-ONLY is
-non-nil, keep only journal notes."
-  ;; Assumption: only the day is selectable; the month stays the current
-  ;; one, because a day of month is the single value the prompt reads.
-  (pcase-let* ((`(,month ,today-day) (my/dashboards--today-month-day))
+(defun my/dashboards--collect-this-day-history (&optional journals-only day month)
+  "Return notes from DAY of MONTH in previous years, newest first.
+DAY and MONTH default to today's.  When JOURNALS-ONLY is non-nil, keep
+only journal notes."
+  (pcase-let* ((`(,this-month ,today-day) (my/dashboards--today-month-day))
                (target-day (or day today-day))
+               (target-month (or month this-month))
                (current-year (nth 5 (decode-time (current-time))))
                (entries (delq nil (mapcar #'my/dashboards--entry
                                            (my/dashboards--all-note-files)))))
     (sort
      (seq-filter
       (lambda (e)
-        (and (= (plist-get e :month) month)
+        (and (= (plist-get e :month) target-month)
              (= (plist-get e :day) target-day)
              (< (plist-get e :year) current-year)
              (or (not journals-only) (plist-get e :journal))))
@@ -357,25 +403,27 @@ previewed notes."
 ;; INTERACTIVE COMMANDS
 ;; ============================================================
 
-(defun my/dashboards-open-this-day-history (day)
-  "Open the newest note from DAY of today's month in previous years.
+(defun my/dashboards-open-this-day-history (&optional day month)
+  "Open the newest note from DAY of MONTH in previous years.
 
-Interactively, prompts for DAY; RET without input uses today's day of
-the month."
-  (interactive (list (my/dashboards--read-day-of-month)))
+Interactively, prompts for the day, with or without a month; RET
+without input is today.  Without MONTH, the current month."
+  (interactive (my/dashboards--read-day-and-month))
   (my/dashboards--open-first-and-show-nav
-   (my/dashboards--collect-this-day-history nil day)
-   "This Day in History — all notes"))
+   (my/dashboards--collect-this-day-history nil day month)
+   (format "This Day in History — all notes, %s"
+           (my/dashboards--day-label day month))))
 
-(defun my/dashboards-open-this-day-history-journals (day)
-  "Open the newest journal note from DAY of today's month in previous years.
+(defun my/dashboards-open-this-day-history-journals (&optional day month)
+  "Open the newest journal note from DAY of MONTH in previous years.
 
-Interactively, prompts for DAY; RET without input uses today's day of
-the month."
-  (interactive (list (my/dashboards--read-day-of-month)))
+Interactively, prompts for the day, with or without a month; RET
+without input is today.  Without MONTH, the current month."
+  (interactive (my/dashboards--read-day-and-month))
   (my/dashboards--open-first-and-show-nav
-   (my/dashboards--collect-this-day-history t day)
-   "This Day in History — journals"))
+   (my/dashboards--collect-this-day-history t day month)
+   (format "This Day in History — journals, %s"
+           (my/dashboards--day-label day month))))
 
 (defun my/dashboards-open-same-day-every-month (day)
   "Open the most recent note whose day-of-month matches DAY,

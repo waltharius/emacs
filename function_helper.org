@@ -1510,12 +1510,25 @@ Module: =modules/800-overview/821-dashboards.el=
 
 | Key | Function                                     | Description                                        |
 |-----+----------------------------------------------+----------------------------------------------------|
-| t   | =my/dashboards-open-this-day-history=          | All silos: chosen day of the current month, previous years only |
+| t   | =my/dashboards-open-this-day-history=          | All silos: chosen day, of the current or a given month, previous years only |
 | j   | =my/dashboards-open-this-day-history-journals= | Same, journals only                                |
 
-Only the day is asked for; the month stays the current one, so =t= with
-=14= answers "what was written on the 14th of this month, in earlier
-years". The exclusion of the current year is unchanged, which means a
+One prompt asks for the day, with its month if another than the current
+one is wanted:
+
+| Typed                     | Day shown                                |
+|---------------------------+------------------------------------------|
+| =RET= alone               | today                                    |
+| =14=                      | the 14th of the current month            |
+| =10.12=, =10/12=, =10 12= | 10 December (day first)                  |
+| =12-10=                   | 10 December (ISO order, month first)     |
+
+The title of the list names the day shown. A day its month never has
+(=31.4=) is refused; =29.2= is accepted in any year. =org-read-date= is
+not used here because it turns 29 February into 1 March when the current
+year is not a leap year.
+
+The exclusion of the current year is unchanged, which means a
 note written on that day *this* year does not appear — the view is
 about earlier years by definition.
 
@@ -1526,10 +1539,8 @@ about earlier years by definition.
 | m   | =my/dashboards-open-same-day-every-month=          | All silos: chosen day-of-month, any month, any year |
 | M   | =my/dashboards-open-same-day-every-month-journals= | Same, journals only                                 |
 
-Both prompt for the day of the month first, as the =t= / =j= pair
-above does. =RET= on an empty prompt uses today's day, which is what
-all four commands did before the prompt existed, so the habitual
-keystroke sequence is unchanged.
+Both prompt for the day of the month only, since every month is
+searched. =RET= on an empty prompt uses today's day.
 
 Validation covers the range 1–31 and nothing else: non-numeric input
 and a number outside that range raise a =user-error=, while a day that
@@ -1538,14 +1549,13 @@ simply matches nothing in those months. Treating it as an error would
 mean deciding which years the day is being asked about, and the query
 deliberately spans all of them.
 
-Only the source of the day changed. Filtering, sorting and the layout
-of =*Note History*= are the same code as before.
-
 *Note:* "Every Month" excludes today's own date and does not require
 notes to exist for a specific month — it collects whatever notes exist
 for the chosen day across any month/year combination.
 
 Functions: =my/dashboards--read-day-of-month=,
+=my/dashboards--read-day-and-month=,
+=my/dashboards--parse-day-and-month=,
 =my/dashboards--collect-this-day-history=,
 =my/dashboards--collect-same-day-every-month= |
 Module: =modules/800-overview/821-dashboards.el=
